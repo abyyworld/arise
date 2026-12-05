@@ -8,6 +8,7 @@ import * as S from './store';
 import * as EV from './lib/events';
 import { isNative } from './native.js';
 import * as WR from './web-reminders';
+import { keepNudges } from './lib/nudge-topics';
 
 const AHEAD = 24 * 3600_000; // timers for the next day; planned again on every change and visit
 let timers = [];
@@ -61,14 +62,15 @@ async function show(id) {
 }
 
 // Next-step messages from the plan and the early warnings (src/ahead.ts, hooked in by app.js with
-// useNudges): shown while Arise is open, like the rest here.
+// useNudges): shown while Arise is open, like the rest here. Only the topics the Player kept, and
+// only the urgent ones when they asked for that (lib/nudge-topics.ts).
 let nudgeSource = () => [];
 export function useNudges(fn) {
   nudgeSource = fn;
 }
 function nudgesSoon(now) {
   try {
-    return (nudgeSource(now) || []).filter((n) => n && n.at > now && n.at <= now + AHEAD);
+    return keepNudges((nudgeSource(now) || []).filter((n) => n && n.at > now && n.at <= now + AHEAD), S.state.settings);
   } catch {
     return [];
   }

@@ -1,0 +1,29 @@
+/* Needs you on Today (src/needs-ui.js): what needs the Player now. Colour tokens only, so both
+   looks get them. */
+
+.needs .panel-title .qcount { margin-left: auto; }
+.needs-list { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 6px; }
+.need-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+}
+.need-row.clash, .need-row.money { box-shadow: inset 3px 0 0 var(--danger); }
+.need-row.reply, .need-row.todo { box-shadow: inset 3px 0 0 var(--sys); }
+.need-row.warning { box-shadow: inset 3px 0 0 var(--gold); }
+.need-open {
+  display: grid; gap: 2px; min-width: 0; text-align: left; padding: 0; background: none; border: 0;
+  color: inherit; font: inherit; cursor: pointer;
+}
+.need-title { font-weight: 600; overflow-wrap: anywhere; }
+.need-why {
+  color: var(--muted); font-size: 0.82rem; overflow: hidden; display: -webkit-box;
+  -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+}
+.need-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.need-sheet .row { gap: 8px; margin: 10px 0; }
+.need-preview { border-left: 3px solid var(--line-strong); padding-left: 10px; white-space: pre-wrap; }
+.need-draft textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 520px) {
+  .need-row { grid-template-columns: 1fr; }
+  .need-acts { justify-content: flex-start; }
+}

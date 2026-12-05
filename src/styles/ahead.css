@@ -49,3 +49,5 @@
 }
 .dec-q { font-weight: 600; overflow-wrap: anywhere; }
 .ahead-settings .field { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0; }
+.ahead-topics { border: 0; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.ahead-topics legend { padding: 0; margin-bottom: 2px; }

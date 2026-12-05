@@ -5,7 +5,8 @@
 //   Coach: "Help me decide": ask about a choice, see the options side by side with Arise's pick
 //   and reasons, say what you chose and what you expect, and when to check back. Saved decisions
 //   can be opened, changed and deleted.
-//   Settings: how many next-step messages a day, quiet hours, and when you think best.
+//   Settings: how many next-step messages a day, quiet hours, what they may be about (a switch per
+//   topic, and only the urgent ones), and when you think best.
 
 import './styles/ahead.css';
 import * as S from './store';
@@ -14,6 +15,7 @@ import * as AI from './ai.js';
 import { hours } from './lib/ahead';
 import { OUTCOME_TEXT } from './lib/decisions';
 import { BOXES } from './lib/priorities';
+import { TOPICS, cleanTopics } from './lib/nudge-topics';
 import * as REVIEW from './review';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
 
@@ -340,6 +342,10 @@ export function settingsHTML() {
       <select data-set="nudges">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${st.nudges === n ? 'selected' : ''}>${n === 0 ? 'None' : n}</option>`).join('')}</select></label>
     <label class="field"><span>Quiet from</span><input type="time" data-set="quietFrom" value="${esc(st.quietFrom)}"></label>
     <label class="field"><span>Quiet until</span><input type="time" data-set="quietTo" value="${esc(st.quietTo)}"></label>
+    <fieldset class="ahead-topics"><legend class="small">What they may be about</legend>
+      ${TOPICS.map((t) => `<label class="check"><input type="checkbox" data-set="topic" value="${t.key}" ${(st.nudgeOff || []).includes(t.key) ? '' : 'checked'}> ${esc(t.label)} <span class="muted small">· ${esc(t.hint)}</span></label>`).join('')}
+    </fieldset>
+    <label class="check"><input type="checkbox" data-set="nudgeUrgent" ${st.nudgeUrgent ? 'checked' : ''}> Only when it matters <span class="muted small">· a deadline close, money due, a date today</span></label>
     <label class="field"><span>I think best in</span>
       <select data-set="bestTime">${[
         ['', 'Work it out from when I wake'],
@@ -371,6 +377,12 @@ globalThis.document?.addEventListener('change', (e) => {
   else if ((key === 'quietFrom' || key === 'quietTo') && TIME.test(el.value)) st[key] = el.value;
   else if (key === 'bestTime' && ['', 'morning', 'afternoon', 'evening'].includes(el.value)) st.bestTime = el.value;
   else if (key === 'briefAt' && (el.value === '' || TIME.test(el.value))) st.briefAt = el.value;
+  else if (key === 'topic') {
+    const off = new Set(st.nudgeOff || []);
+    if (el.checked) off.delete(el.value);
+    else off.add(el.value);
+    st.nudgeOff = cleanTopics([...off]);
+  } else if (key === 'nudgeUrgent') st.nudgeUrgent = !!el.checked;
   else if (key === 'review') {
     REVIEW.setOn(el.value === 'on');
     toast('Saved.');
