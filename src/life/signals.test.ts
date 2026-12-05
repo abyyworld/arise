@@ -486,7 +486,8 @@ describe('sleep, from what the sources really send', () => {
       const d = byDay(signalsFrom([code('2026-10-24', 21, 50, 35), code('2026-10-25', 7, 0, 30)], '2026-10-25', '2026-10-25', st()))['2026-10-25'];
       expect(d).toMatchObject({ sleepMin: 570, bedtime: -90, wake: 420 });
     } finally {
-      process.env.TZ = zone;
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
     }
   });
 });
@@ -572,5 +573,20 @@ describe("Android's unlocks", () => {
     const unlocks = ev({ id: 'android:unlocks:2026-10-14', source: 'android', kind: 'app', at: T('2026-10-14', 0, 0, 0), end: T('2026-10-15', 0, 0, 0), title: 'Unlocked the phone 54 times', value: 54, unit: 'unlocks', tier: 2, meta: { via: 'unlocks' } });
     const [day] = signalsFrom([unlocks, macApp('2026-10-14', 9, 0, 50, 'Code', 'com.microsoft.VSCode')], '2026-10-14', '2026-10-14', st());
     expect(day.screenMin).toBe(50);
+  });
+});
+
+describe('pages opened at night with nobody at the computer', () => {
+  it("don't cut the night short: an AI at work at 3 am isn't the Player awake", () => {
+    const agent = [5, 9, 14, 40].map((m, n) => ev({ id: `browser:agent:${n}`, source: 'browser', kind: 'visit', at: T('2026-10-14', 3, m), title: 'Search results', url: 'https://shop.example.com/results', tier: 3, meta: { site: 'shop.example.com', browser: 'Chrome on Windows' } }));
+    const d = byDay(signalsFrom([...BROWSER, ...agent], '2026-10-13', '2026-10-14', st()))['2026-10-14'];
+    expect(d).toMatchObject({ sleepMin: 455, bedtime: -30, wake: 425 });
+    expect(d.lateMin).toBe(0);
+  });
+
+  it('still counts a page opened on the phone at 3 am', () => {
+    const phone = ev({ id: 'browser:phone:1', source: 'browser', kind: 'visit', at: T('2026-10-14', 3, 5), title: 'News', url: 'https://bbc.co.uk/news', tier: 3, meta: { site: 'bbc.co.uk', browser: 'Chrome on Windows', otherDevice: true } });
+    const d = byDay(signalsFrom([...BROWSER, phone], '2026-10-13', '2026-10-14', st()))['2026-10-14'];
+    expect(d.sleepMin).not.toBe(455);
   });
 });

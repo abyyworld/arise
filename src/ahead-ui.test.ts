@@ -155,3 +155,20 @@ describe('next-step messages', () => {
     }
   });
 });
+
+describe('what matters, and when', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
+  it("leaves out today's events that are already over", async () => {
+    vi.setSystemTime(new Date(2026, 10, 24, 14, 0));
+    const { S, AH } = await boot();
+    S.addEvent({ id: 'ev-morning', title: 'Morning standup', start: '2026-11-24T09:00', end: '2026-11-24T09:30' });
+    S.addEvent({ id: 'ev-now', title: 'Design review', start: '2026-11-24T13:30', end: '2026-11-24T15:00' });
+    S.addEvent({ id: 'ev-later', title: 'Dinner with Sam', start: '2026-11-24T19:00', end: '2026-11-24T21:00' });
+    S.addEvent({ id: 'ev-day', title: 'Holiday', start: '2026-11-24', allDay: true });
+    const titles = JSON.stringify(AH.priorities(Date.now()));
+    expect(titles).not.toContain('Morning standup');
+    for (const t of ['Design review', 'Dinner with Sam', 'Holiday']) expect(titles).toContain(t);
+  });
+});
