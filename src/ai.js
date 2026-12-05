@@ -1765,7 +1765,7 @@ function peopleFor(e, compact = false, most = 3) {
 }
 
 // More sections worked out on this device, each registered by its own id (habits that learn:
-// src/life/habits.ts; the money summary: src/life/money.ts): `fn(cap, compact)` gives only what
+// src/life/habits.ts; the money summary: src/life/money.ts; meals: src/life/meals.ts): `fn(cap, compact)` gives only what
 // that AI may read, as { text, tier }.
 const more = new Map();
 export function useMore(id, fn) {

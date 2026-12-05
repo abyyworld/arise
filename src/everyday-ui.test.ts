@@ -283,6 +283,54 @@ describe('part paid and undo', () => {
   });
 });
 
+describe('meals', () => {
+  it("saves a meal from the box with its rough guess, shows today's meals and total, and the coach reads the days", async () => {
+    await boot();
+    expect(text('#mealsCard')).toBe('');
+    await write('had porridge with banana for breakfast');
+    expect(text('#captureWhat')).toBe('A meal for breakfast: about 360 kcal and 11 g protein.');
+    await submit('[data-form="capture"]');
+    await vi.waitFor(() => expect(text('#mealsCard')).toContain('Breakfast: porridge with banana'));
+    expect(text('#mealsCard')).toContain('In all: about 360 kcal and 11 g protein.');
+    expect(text('#toast')).toContain('Added to breakfast.');
+
+    await write('ate xyz stuff and 2 eggs');
+    expect(text('#captureWhat')).toContain('Not sure about "xyz stuff", so that\'s not counted.');
+    await submit('[data-form="capture"]');
+    await vi.waitFor(() => expect(text('#mealsCard')).toContain('xyz stuff'));
+    expect(text('#mealsCard')).toContain('In all: about 510 kcal and 24 g protein.');
+    expect(text('#mealsCard')).toContain("Not counted, as Arise isn't sure what it is: xyz stuff.");
+
+    // The coach: each day's totals, only for an AI that may read everyday activity.
+    const M = await import('./life/meals');
+    expect(M.contextFor(2).text).toContain('- 2026-11-24: about 510 kcal, 24 g protein (2 meals, 1 not fully known)');
+    expect(M.contextFor(1).text).toBe('');
+
+    await tap('[data-act="meal-del"]');
+    await vi.waitFor(() => expect(text('#mealsCard')).not.toContain('porridge'));
+    expect(text('#mealsCard')).toContain('In all: about 150 kcal and 13 g protein.');
+  });
+
+  it('can save any words as a meal, picked by hand', async () => {
+    await boot();
+    await write('plov with non');
+    expect(text('#captureWhat')).toBe('A note for today, in your life log.');
+    await tap('[data-act="capture-kind"][data-v="meal"]');
+    expect(text('#captureWhat')).toBe('A meal for breakfast: about 850 kcal and 27 g protein.');
+    await submit('[data-form="capture"]');
+    await vi.waitFor(() => expect(text('#mealsCard')).toContain('Breakfast: plov with non'));
+  });
+});
+
+describe('push to talk from outside', () => {
+  it('opens Today at #talk and starts the voice box (here: says it cannot work on this device)', async () => {
+    await boot({}, 'talk');
+    expect(location.hash).toBe('#today');
+    expect($('#captureCard')).toBeTruthy();
+    expect(text('#voice-captureIn')).toContain("can't work on this device");
+  });
+});
+
 describe('Write it my way', () => {
   it('writes from rough notes on Coach, keeps the sample of how you write, and copies the result', async () => {
     const { S, AI } = await boot({}, 'coach');

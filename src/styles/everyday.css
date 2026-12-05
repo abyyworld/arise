@@ -65,3 +65,5 @@
 .money-later summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
 .debt-part { display: flex; gap: 6px; margin-top: 4px; }
 .debt-part input { width: 7em; }
+/* Meals on Today (meals-ui.js). */
+.meals .meal-total { margin: 8px 0 4px; }

@@ -1,10 +1,14 @@
 // On Today: the box to write anything (lib/capture.ts works out what it is, on the device, and
-// shows it before saving: a to-do, groceries, money owed, a question for the coach or a note for
-// the day), and the card with money owed and groceries (lib/everyday.ts).
+// shows it before saving: a to-do, groceries, money owed, a meal, a question for the coach or a
+// note for the day), and the card with money owed and groceries (lib/everyday.ts). Meals go to
+// the life log through meals-ui.js.
 
 import * as S from './store';
 import * as AI from './ai.js';
 import { classify, asKind } from './lib/capture';
+import { guessText } from './lib/food';
+import { MEAL_NAMES } from './lib/meals';
+import { saveMeal, removeMeal } from './meals-ui.js';
 import { questions, questionsLeft, threeThings } from './lib/questions';
 import { looseEnds } from './lib/loose';
 import * as BRIEF from './brief';
@@ -38,6 +42,7 @@ const KINDS = [
   ['todo', 'To-do'],
   ['grocery', 'Groceries'],
   ['debt', 'Money owed'],
+  ['meal', 'Meal'],
   ['question', 'Ask'],
   ['note', 'Note'],
 ];
@@ -47,7 +52,7 @@ export function captureCard() {
   return `<section class="panel capture" id="captureCard">
     <form data-form="capture">
       <label class="sr-only" for="captureIn">Write anything</label>
-      <textarea id="captureIn" rows="2" maxlength="2000" placeholder="Write anything: a to-do, milk and eggs, Sam owes me 10, a question, or how your day went"></textarea>
+      <textarea id="captureIn" rows="2" maxlength="2000" placeholder="Write anything: a to-do, milk and eggs, Sam owes me 10, had plov for lunch, a question, or how your day went"></textarea>
       <p class="capture-what muted small" id="captureWhat" aria-live="polite"></p>
       <div class="capture-kinds chips" id="captureKinds" hidden role="group" aria-label="Save it as">${KINDS.map(([k, label]) => `<button type="button" class="chip" data-act="capture-kind" data-v="${k}" aria-pressed="false">${label}</button>`).join('')}</div>
       <div class="row capture-row">
@@ -76,6 +81,12 @@ function whatText(c, file) {
       return `Groceries: ${c.items.map((x) => (x.qty ? `${x.qty} ${x.name}` : x.name)).join(', ')}.`;
     case 'debt':
       return c.who && c.amount ? `${c.dir === 'owed' ? `${c.who} owes you` : `You owe ${c.who}`} ${money(c.amount, c.cur || S.currency())}${c.what ? ` for ${c.what}` : ''}${c.day ? `, by ${dayText(c.day)}` : ''}.` : 'Money owed: you fill in who and how much next.';
+    case 'meal': {
+      const name = MEAL_NAMES[c.meal || 'snack'].toLowerCase();
+      const g = c.guess;
+      if (!g?.items.length) return `A meal for ${name}: "${c.food || c.text}". Arise doesn't know this food, so there's no guess.`;
+      return `A meal for ${name}: ${guessText(g)}.${g.unsure.length ? ` Not sure about "${g.unsure.join('", "')}", so that's not counted.` : ''}`;
+    }
     case 'question':
       return 'A question for your coach.';
     default:
@@ -210,6 +221,10 @@ async function capture() {
         clear();
         return;
       }
+    } else if (c.kind === 'meal') {
+      const id = await saveMeal(c);
+      if (!id) throw new Error("That couldn't be saved.");
+      toast(`Added to ${MEAL_NAMES[c.meal || 'snack'].toLowerCase()}.`, undoWith(() => void removeMeal(id)));
     } else if (c.kind === 'question') {
       if (!hooks.ask(c.text)) return;
     }
