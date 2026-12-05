@@ -67,7 +67,7 @@ const declined = {
 const message = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   threadId: id,
-  labelIds: ['UNREAD', 'CATEGORY_PERSONAL', 'INBOX', 'Label_12'],
+  labelIds: ['UNREAD', 'IMPORTANT', 'CATEGORY_PERSONAL', 'INBOX', 'Label_12'],
   snippet: 'Hi! Don&#39;t forget the match on Saturday &amp; bring boots.',
   payload: {
     mimeType: 'multipart/alternative',
@@ -135,7 +135,7 @@ describe('turning Google answers into life events', () => {
       title: 'Email from Jane Doe: Saturday',
       detail: "Hi! Don't forget the match on Saturday & bring boots.",
       tier: 3,
-      meta: { app: 'gmail', from: '"Jane Doe" <jane@example.com>', unread: true, labels: 'Unread, Primary, Inbox, Football', thread: '18c2f0a1b2c3d4e5' },
+      meta: { app: 'gmail', from: '"Jane Doe" <jane@example.com>', unread: true, labels: 'Unread, Important, Primary, Inbox, Football', thread: '18c2f0a1b2c3d4e5' },
     });
   });
 
@@ -147,6 +147,18 @@ describe('turning Google answers into life events', () => {
     expect(G.gmailEvent(sent)!.title).toBe('Emailed Sam and 1 more: Plans');
     for (const l of ['DRAFT', 'SPAM', 'TRASH']) expect(G.gmailEvent(message('18c2f0a1b2c3d4e7', { labelIds: [l] }))).toBeNull();
     expect(G.gmailEvent({ id: '<script>' })).toBeNull();
+  });
+
+  it('keeps only the mail that matters: sent, starred, or important outside offers and updates', () => {
+    expect(G.mailMatters(['SENT'])).toBe(true);
+    expect(G.mailMatters(['STARRED', 'CATEGORY_PROMOTIONS'])).toBe(true);
+    expect(G.mailMatters(['IMPORTANT', 'INBOX', 'CATEGORY_PERSONAL'])).toBe(true);
+    expect(G.mailMatters(['IMPORTANT', 'INBOX'])).toBe(true);
+    for (const c of ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS']) expect(G.mailMatters(['IMPORTANT', 'INBOX', c])).toBe(false);
+    expect(G.mailMatters(['INBOX', 'CATEGORY_PERSONAL', 'UNREAD'])).toBe(false);
+    expect(G.mailMatters(['SPAM', 'STARRED'])).toBe(false);
+    expect(G.gmailEvent(message('18c2f0a1b2c3d4e8', { labelIds: ['INBOX', 'CATEGORY_PROMOTIONS', 'IMPORTANT'] }))).toBeNull();
+    expect(G.gmailEvent(message('18c2f0a1b2c3d4e8', { labelIds: ['INBOX', 'CATEGORY_PERSONAL'] }))).toBeNull();
   });
 
   it('reads names out of email headers', () => {
@@ -243,7 +255,7 @@ describe('syncing Gmail', () => {
     const st = signedIn(['mail']);
     await G.sync(st, ctx, NOW);
     const list = new URL(net.urls().find((u) => u.includes('/messages?'))!);
-    expect(list.searchParams.get('q')).toBe(`after:${Math.floor((NOW - G.MAIL_BACK) / 1000)}`);
+    expect(list.searchParams.get('q')).toBe(`after:${Math.floor((NOW - G.MAIL_BACK) / 1000)} {in:sent is:starred is:important}`);
     expect(net.urls().filter((u) => /messages\/[0-9a-f]+\?/.test(u)).every((u) => u.includes('format=metadata'))).toBe(true);
     expect(net.urls().some((u) => /format=(full|raw)/.test(u))).toBe(false);
     // One turn takes MAIL_RUN emails; the rest wait for the next sync.
@@ -268,7 +280,8 @@ describe('syncing Gmail', () => {
       return {
         body: {
           history: [
-            { id: '123461', messagesAdded: [{ message: { id: '18c2f0a1b2c3d4e5', threadId: '18c2f0a1b2c3d4e5', labelIds: ['UNREAD', 'INBOX'] } }] },
+            { id: '123461', messagesAdded: [{ message: { id: '18c2f0a1b2c3d4e5', threadId: '18c2f0a1b2c3d4e5', labelIds: ['UNREAD', 'INBOX', 'IMPORTANT'] } }] },
+            { id: '123463', messagesAdded: [{ message: { id: '18c2f0a1b2c3d4ea', threadId: '18c2f0a1b2c3d4ea', labelIds: ['UNREAD', 'INBOX', 'CATEGORY_PROMOTIONS'] } }] },
             { id: '123462', messagesAdded: [{ message: { id: '18c2f0a1b2c3d4e9', threadId: '18c2f0a1b2c3d4e9', labelIds: ['DRAFT'] } }] },
           ],
           historyId: '123470',
@@ -289,9 +302,23 @@ describe('syncing Gmail', () => {
     net.on(/\/messages\?/, { body: { messages: [{ id: '18c2f0a1b2c3d4e5', threadId: '18c2f0a1b2c3d4e5' }] } });
     await G.sync(st, ctx, NOW);
     const list = new URL(net.urls().find((u) => u.includes('/messages?'))!);
-    expect(list.searchParams.get('q')).toBe(`after:${Math.floor((st.last - 86400_000) / 1000)}`);
+    expect(list.searchParams.get('q')).toBe(`after:${Math.floor((st.last - 86400_000) / 1000)} {in:sent is:starred is:important}`);
     expect(st.cursors['mail.history']).toBe('123456');
     expect(life.events.size).toBe(1);
+  });
+
+  it('once, takes back the mail that came in before only the mail that matters did', async () => {
+    const mail = (id: string, labels: string) => ({ id: `email:gmail:${id}`, source: 'email' as const, kind: 'message' as const, at: NOW - 86400_000, title: 'x', tier: 3 as const, meta: { app: 'gmail', labels } });
+    await life.store.addEvents([mail('a1', 'Unread, Promotions, Inbox'), mail('a2', 'Sent'), mail('a3', 'Important, Primary, Inbox'), mail('a4', 'Inbox'), mail('a5', 'Starred, Updates')]);
+    net.on(/\/messages\?/, { body: { messages: [] } });
+    const st = signedIn(['mail']);
+    await G.sync(st, ctx, NOW);
+    expect([...life.events.keys()].sort()).toEqual(['email:gmail:a2', 'email:gmail:a3', 'email:gmail:a5']);
+    expect(st.cursors['mail.swept']).toBe('1');
+    await life.store.addEvents([mail('a6', 'Inbox')]);
+    net.on(/\/history\?/, { body: { historyId: '123480' } });
+    await G.sync(st, ctx, NOW + 600_000);
+    expect(life.events.has('email:gmail:a6')).toBe(true); // only once
   });
 
   it('skips an email deleted between listing and fetching it', async () => {
@@ -313,7 +340,7 @@ describe('signing in again (the name is cleared then)', () => {
     // The old mailbox's history id isn't used on the new one.
     expect(net.urls().some((u) => u.includes('/history?'))).toBe(false);
     const list = new URL(net.urls().find((u) => u.includes('/messages?'))!);
-    expect(list.searchParams.get('q')).toBe(`after:${Math.floor((NOW - G.MAIL_BACK) / 1000)}`);
+    expect(list.searchParams.get('q')).toBe(`after:${Math.floor((NOW - G.MAIL_BACK) / 1000)} {in:sent is:starred is:important}`);
     expect(st).toMatchObject({ account: 'work@example.com', user: 'work@example.com' });
     expect(st.cursors['mail.history']).toBe('555');
   });

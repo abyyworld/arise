@@ -194,6 +194,11 @@ export function spansOf(e: LifeEvent): Span[] {
     }
     case 'visit':
     case 'search':
+      // A page opened in the browser on this computer may have been an AI at work, or a page
+      // changing its own address, while the Player slept: the extension's time on a site (only
+      // counted while they're at the computer) shows when they were up. Pages from their phone's
+      // browser, Safari and imports still count.
+      if (e.source === 'browser' && e.meta?.otherDevice !== true) return [];
       return [point(e.at, e, true)];
     case 'message':
       return e.meta?.direction === 'out' && e.meta?.channel !== 'email' ? [point(e.at, e, true)] : [];

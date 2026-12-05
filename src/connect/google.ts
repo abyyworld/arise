@@ -19,7 +19,7 @@
 import { GOOGLE } from '../connect-config';
 import type { LifeEvent } from '../life/types';
 import { ConnectError, arr, obj, request, retryAfter, text, type Res } from './http';
-import { goOn, hand, hash, takeBack } from './sink';
+import { goOn, hand, hash, sink, takeBack } from './sink';
 import { syncDrive } from './drive';
 import type { SvcState } from './state';
 
@@ -238,6 +238,27 @@ const SYSTEM: Record<string, string> = {
   CATEGORY_FORUMS: 'Forums',
 };
 const SKIP = ['DRAFT', 'SPAM', 'TRASH', 'CHAT'];
+const MAIL_NOISE = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS'];
+
+// Only the mail that matters comes in: what the Player sent or starred, and what Gmail marks
+// important outside Promotions, Social, Updates and Forums. Offers, newsletters, alerts and scams
+// stay out of the life log.
+export function mailMatters(labelIds: readonly unknown[]): boolean {
+  if (labelIds.some((l) => SKIP.includes(l as string))) return false;
+  if (labelIds.includes('SENT') || labelIds.includes('STARRED')) return true;
+  return labelIds.includes('IMPORTANT') && !labelIds.some((l) => MAIL_NOISE.includes(l as string));
+}
+
+// The same, for an email already in the life log, from the label names kept with it.
+export function keptMailMatters(e: LifeEvent): boolean {
+  const names = typeof e.meta?.labels === 'string' ? e.meta.labels.split(', ') : [];
+  const ids = Object.entries(SYSTEM)
+    .filter(([, name]) => names.includes(name))
+    .map(([id]) => id);
+  return mailMatters(ids);
+}
+// Gmail's own search for the same, so the catching up asks for no more than it keeps.
+const MATTERS_Q = '{in:sent is:starred is:important}';
 
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 // Gmail's snippet comes with HTML entities (&#39;, &amp;).
@@ -266,7 +287,7 @@ export function gmailEvent(raw: unknown, labels: Map<string, string> = new Map()
   const m = obj(raw);
   const id = typeof m.id === 'string' && /^[0-9a-f]{6,40}$/i.test(m.id) ? m.id : '';
   const labelIds = arr(m.labelIds).filter((l): l is string => typeof l === 'string');
-  if (!id || labelIds.some((l) => SKIP.includes(l))) return null;
+  if (!id || !mailMatters(labelIds)) return null;
   const at = Number(m.internalDate);
   if (!(at > 0)) return null;
   const head: Record<string, string> = {};
@@ -317,7 +338,20 @@ async function startFrom(st: SvcState, since: number) {
   st.cursors['mail.n'] = '0';
 }
 
+// Once: the mail that came in before only the mail that matters did goes again.
+async function sweepMail(st: SvcState, ctx: Ctx) {
+  if (st.cursors['mail.swept']) return;
+  const s = await sink();
+  if (s.eventsFrom && s.removeIds) {
+    const gone = (await s.eventsFrom('email')).filter((e) => e.meta?.app === 'gmail' && !keptMailMatters(e)).map((e) => e.id);
+    await takeBack('google', gone);
+  }
+  st.cursors['mail.swept'] = '1';
+  ctx.save();
+}
+
 async function syncMail(st: SvcState, ctx: Ctx, now: number) {
+  await sweepMail(st, ctx);
   const labels = await labelNames(st);
   if (!st.cursors['mail.history']) {
     await startFrom(st, now - MAIL_BACK);
@@ -347,7 +381,7 @@ async function mailHistory(st: SvcState, labels: Map<string, string>) {
       for (const added of arr(h.messagesAdded).map(obj)) {
         const msg = obj(added.message);
         const lab = arr(msg.labelIds);
-        if (typeof msg.id === 'string' && !lab.some((l) => SKIP.includes(l as string))) ids.add(msg.id);
+        if (typeof msg.id === 'string' && mailMatters(lab)) ids.add(msg.id);
       }
     }
     if (data.historyId) latest = String(data.historyId);
@@ -362,7 +396,7 @@ async function mailBackfill(st: SvcState, ctx: Ctx, labels: Map<string, string>)
   let got = 0;
   let n = Number(st.cursors['mail.n']) || 0;
   while (st.cursors['mail.back'] && got < MAIL_RUN && n < MAIL_MAX) {
-    const q = new URLSearchParams({ maxResults: '100', q: `after:${st.cursors['mail.since'] || 0}` });
+    const q = new URLSearchParams({ maxResults: '100', q: `after:${st.cursors['mail.since'] || 0} ${MATTERS_Q}` });
     if (st.cursors['mail.back'] !== '-') q.set('pageToken', st.cursors['mail.back']);
     const data = await api(st, `${GM}/messages?${q}`);
     const ids = arr(data.messages)
