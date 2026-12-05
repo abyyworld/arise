@@ -6,7 +6,9 @@
 //   - their own commits, into their days ("Committed to my-portfolio: Fix the navbar"). The first
 //     time, the last 90 days; then whatever is new.
 //   - its Markdown files at the top level (README.md, goals.md…), into the life log as notes, so
-//     the coach and what Arise knows learn from them. A file that changed replaces its note.
+//     the coach and what Arise knows learn from them. A file that changed replaces its notes. A
+//     long file (an ABOUT-ME.md with everything about the Player) becomes one note per few
+//     sections, so all of it is read, not only its start.
 // Read straight from this device: GitHub's API allows requests from web pages, so it works on the
 // web and in the phone apps. The key stays on this device, never synced, never in a backup.
 //
@@ -15,7 +17,7 @@
 
 import type { LifeEvent } from '../life/types';
 import { ConnectError, arr, obj, request, retryAfter, text, type Res } from './http';
-import { goOn, hand, hash } from './sink';
+import { goOn, hand, hash, takeBack } from './sink';
 import type { SvcState } from './state';
 
 const API = 'https://api.github.com';
@@ -26,7 +28,8 @@ const FIRST_DAYS = 90;
 const LOOKBACK = 14 * 86_400_000;
 const MAX_REPOS = 12;
 const MAX_DOCS = 12; // Markdown files per repository
-const MAX_DOC = 3900; // characters kept of one file (the life log keeps 4,000 of a detail)
+const MAX_DOC = 3900; // characters of one note (the life log keeps 4,000 of a detail)
+const MAX_PARTS = 30; // notes from one file: about 117,000 characters
 const PAGES = 5; // of 100 commits, per repository per sync
 
 export interface Ctx {
@@ -127,22 +130,64 @@ async function commits(token: string, login: string, full: string, since: string
 
 // ---------- the Markdown files at the top of each repository
 
-export function docEvent(full: string, path: string, body: string, at: number): LifeEvent {
-  const kept = body.length > MAX_DOC ? `${body.slice(0, MAX_DOC)}\n\n(The rest is in the repository.)` : body;
-  return {
-    // (A hash: a file's name may have spaces or letters the life log's ids don't take.)
-    id: `other:github:doc:${hash(`${full.toLowerCase()}/${path}`)}`,
-    source: 'other',
-    kind: 'note',
-    at,
-    title: `${shortRepo(full)}: ${path}`,
-    detail: kept,
-    url: `https://github.com/${full}/blob/HEAD/${encodeURI(path)}`,
-    // What people keep in their own repositories can be personal (a journal, plans): sensitive,
-    // so only the private AI and the AI on the device read it.
-    tier: 3,
-    meta: { app: 'github', repo: full, file: path },
-  };
+// A long file cut into pieces of at most MAX_DOC characters, each starting at a heading where it
+// can: whole sections together while they fit, a section too long on its own at its paragraphs.
+export function docParts(body: string): { heading: string; text: string }[] {
+  if (body.length <= MAX_DOC) return [{ heading: '', text: body }];
+  const sections = body.split(/\n(?=#{1,3} )/);
+  const pieces: string[] = [];
+  for (const sec of sections) {
+    if (sec.length <= MAX_DOC) {
+      pieces.push(sec);
+      continue;
+    }
+    let cur = '';
+    for (const para of sec.split(/\n{2,}/)) {
+      for (let i = 0; i < para.length; i += MAX_DOC) {
+        const bit = para.slice(i, i + MAX_DOC);
+        if (cur && cur.length + 2 + bit.length > MAX_DOC) {
+          pieces.push(cur);
+          cur = '';
+        }
+        cur = cur ? `${cur}\n\n${bit}` : bit;
+      }
+    }
+    if (cur) pieces.push(cur);
+  }
+  const parts: string[] = [];
+  for (const piece of pieces) {
+    const last = parts.length - 1;
+    if (last >= 0 && parts[last].length + 1 + piece.length <= MAX_DOC) parts[last] += `\n${piece}`;
+    else parts.push(piece);
+  }
+  return parts.map((t) => ({ heading: (/^#{1,3} +(.+)/.exec(t.trim())?.[1] || '').trim().slice(0, 80), text: t.trim() }));
+}
+
+const docId = (full: string, path: string, i: number) => `other:github:doc:${hash(`${full.toLowerCase()}/${path}${i ? `#${i}` : ''}`)}`;
+
+// One note per part of a file. The first part keeps the id the whole file had before, so a file
+// read before this still has one note for its start, now replaced.
+export function docEvents(full: string, path: string, body: string, at: number): LifeEvent[] {
+  const parts = docParts(body);
+  const shown = parts.slice(0, MAX_PARTS);
+  return shown.map((p, i) => {
+    const more = i === shown.length - 1 && parts.length > shown.length ? '\n\n(The rest is in the repository.)' : '';
+    const name = parts.length === 1 ? '' : `, ${p.heading || `part ${i + 1}`}`;
+    return {
+      // (A hash: a file's name may have spaces or letters the life log's ids don't take.)
+      id: docId(full, path, i),
+      source: 'other',
+      kind: 'note',
+      at,
+      title: `${shortRepo(full)}: ${path}${name}`,
+      detail: p.text + more,
+      url: `https://github.com/${full}/blob/HEAD/${encodeURI(path)}`,
+      // What people keep in their own repositories can be personal (a journal, plans): sensitive,
+      // so only the private AI and the AI on the device read it.
+      tier: 3,
+      meta: { app: 'github', repo: full, file: path, ...(parts.length > 1 ? { part: i + 1 } : {}) },
+    } satisfies LifeEvent;
+  });
 }
 
 const decode = (b64: string) => {
@@ -150,7 +195,8 @@ const decode = (b64: string) => {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 };
 
-// The blob sha of each file as last read, for one repository.
+// The blob sha of each file as last read, for one repository, with how many notes it made when
+// more than one ("<sha> <count>").
 function seenDocs(st: SvcState, full: string): Record<string, string> {
   try {
     const v = JSON.parse(st.cursors[cursorKey('docs', full)] || '{}');
@@ -160,7 +206,7 @@ function seenDocs(st: SvcState, full: string): Record<string, string> {
   }
 }
 
-async function docs(token: string, full: string, st: SvcState, now: number): Promise<LifeEvent[]> {
+async function docs(token: string, full: string, st: SvcState, now: number): Promise<{ events: LifeEvent[]; gone: string[] }> {
   goOn('github');
   const { data } = await get(token, `/repos/${full}/contents/`, full);
   const files = arr(data)
@@ -168,14 +214,16 @@ async function docs(token: string, full: string, st: SvcState, now: number): Pro
     .filter((f) => f.type === 'file' && /\.(md|markdown|txt)$/i.test(text(f.name, 200)) && Number(f.size) > 0 && Number(f.size) < 500_000)
     .slice(0, MAX_DOCS);
   const out: LifeEvent[] = [];
+  const gone: string[] = [];
   const seen = seenDocs(st, full);
   const next: Record<string, string> = {};
   for (const f of files) {
     const path = text(f.path, 200);
     const sha = text(f.sha, 64);
     if (!path) continue;
-    if (seen[path] === sha) {
-      next[path] = sha; // unchanged since last time
+    const [was, count] = (seen[path] || '').split(' ');
+    if (was === sha) {
+      next[path] = seen[path]; // unchanged since last time
       continue;
     }
     goOn('github');
@@ -189,11 +237,14 @@ async function docs(token: string, full: string, st: SvcState, now: number): Pro
       continue;
     }
     if (!body) continue;
-    out.push(docEvent(full, path, body, now));
-    next[path] = sha;
+    const made = docEvents(full, path, body, now);
+    out.push(...made);
+    // A file that got shorter: the notes for the parts it no longer has go.
+    for (let i = made.length; i < (Number(count) || 1); i++) gone.push(docId(full, path, i));
+    next[path] = made.length > 1 ? `${sha} ${made.length}` : sha;
   }
   st.cursors[cursorKey('docs', full)] = JSON.stringify(next);
-  return out;
+  return { events: out, gone };
 }
 
 // ---------- the sync
@@ -216,7 +267,9 @@ export async function sync(st: SvcState, ctx: Ctx, now = Date.now()) {
     // a merged branch brings older ones), never from a date still to come.
     st.cursors[key] = new Date(Math.max(Date.parse(since) || 0, now - LOOKBACK)).toISOString();
     ctx.save();
-    await hand('github', await docs(token, full, st, now), { replace: true });
+    const { events, gone } = await docs(token, full, st, now);
+    await hand('github', events, { replace: true });
+    await takeBack('github', gone);
     ctx.save();
   }
 }
