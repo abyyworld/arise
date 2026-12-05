@@ -30,6 +30,7 @@ import { normalizePlan, plain } from './lib/clean';
 import * as G from './lib/goals';
 import * as DC from './lib/decisions';
 import * as EVD from './lib/everyday';
+import * as NE from './lib/needs';
 import * as VP from './lib/voice-profile';
 import * as LC from './lib/life-check';
 import * as Device from './lib/on-device';
@@ -1765,7 +1766,7 @@ function peopleFor(e, compact = false, most = 3) {
 }
 
 // More sections worked out on this device, each registered by its own id (habits that learn:
-// src/life/habits.ts; the money summary: src/life/money.ts): `fn(cap, compact)` gives only what
+// src/life/habits.ts; the money summary: src/life/money.ts; meals: src/life/meals.ts): `fn(cap, compact)` gives only what
 // that AI may read, as { text, tier }.
 const more = new Map();
 export function useMore(id, fn) {
@@ -2498,6 +2499,7 @@ export const WRITE_KINDS = {
   email: 'an email, with a subject line first ("Subject: ...")',
   post: 'a social media post',
   comment: 'a reply or comment',
+  reply: 'a reply to an email I got, with no subject line',
 };
 
 // Rough notes turned into a message, email, post or comment that sounds like them. Only what's
@@ -2522,6 +2524,14 @@ export async function writeMyWay(notes, kind = 'message', { to = '', signal } = 
   const out = plain(text || '').trim();
   if (!out) throw new AIError('format', `${answerer()} sent an empty answer. Try again.`);
   return out;
+}
+
+// A draft reply to an email waiting on them (Needs you, needs-ui.js), through Write it my way.
+// Only who it's from, its subject and Gmail's preview go, and only to an AI that may read the life
+// log's mail (tier 3, life/policy.ts). Arise never sends it: they copy it or open Gmail.
+export async function draftReply(mail, { signal } = {}) {
+  if (lifeCap() < 3) throw new AIError('tier', "The AI you use now can't read your mail. The private AI can, or you can let less private AIs read your life log in What Arise knows.");
+  return writeMyWay(NE.replyNotes(mail), 'reply', { to: mail.name || '', signal });
 }
 
 // ---------- Write it better (life/story-ui.js, a day's story)

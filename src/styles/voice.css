@@ -6,6 +6,8 @@
 .voice.wide progress { width: 100%; }
 .voice .voice-btns { margin-top: 0; align-items: center; }
 .voice-mic svg { vertical-align: -3px; }
+/* Held down to talk: no text selection, page scroll or phone menu from a long press. */
+.voice-mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .voice-rec { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .voice-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: voice-pulse 1.2s ease-in-out infinite; }
 @keyframes voice-pulse { 50% { opacity: 0.35; } }

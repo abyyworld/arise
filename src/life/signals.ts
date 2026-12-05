@@ -25,6 +25,7 @@ import { hasLifeStore } from './store-port';
 import { addDays, dayEnd, dayKey, dayStart } from './dates';
 import { siteOf as siteName } from './diary';
 import { rowsFrom, wentThrough } from './rows';
+import { isMeal, mealOf, MEAL_TIER, type Meal } from '../lib/meals';
 import type { LifeEvent, LifeKind, LifeTier } from './types';
 
 import { SOURCE_ORDER } from './areas';
@@ -54,6 +55,8 @@ export type SignalField =
   | 'meetingsMin'
   | 'lateMin'
   | 'spent'
+  | 'kcal'
+  | 'protein'
   | 'quests'
   | 'trained'
   | 'mood';
@@ -83,6 +86,8 @@ export interface DaySignals {
   lateMin?: number; // time on a device between midnight and 5 am
   spent?: number; // money out, from bank statements
   spentUnit?: string; // its currency, as the statement had it
+  kcal?: number; // rough calories of the meals they wrote down (lib/meals.ts), on days with one
+  protein?: number; // and grams of protein
   due?: number; // quests due that day (rows.ts)
   done?: number;
   questsBy?: Partial<Record<GoalCategory, { due: number; done: number }>>; // the same, by the goal's kind
@@ -851,6 +856,16 @@ export function signalsFrom(events: readonly LifeEvent[], fromKey: string, toKey
       set('spent', 3, ['bank statements']);
     }
 
+    // Meals they wrote down, with their rough guesses. Only on days with one: a day without isn't
+    // a day without food.
+    const meals = day.map(mealOf).filter((m): m is Meal => !!m);
+    if (meals.length) {
+      sig.kcal = Math.round(meals.reduce((n, m) => n + m.kcal, 0));
+      sig.protein = Math.round(meals.reduce((n, m) => n + m.protein, 0));
+      set('kcal', MEAL_TIER, ['Arise']);
+      set('protein', MEAL_TIER, ['Arise']);
+    }
+
     // Quests and their own check-in.
     if (r.due) {
       sig.due = r.due;
@@ -934,8 +949,9 @@ export function rowsOf(signals: readonly DaySignals[]): DayRow[] {
 }
 
 // What the life log needs to be read for: everything that can show a day, except what's in it
-// for other reasons (body measures, notifications, notes, the rest).
+// for other reasons (body measures, notifications, notes, the rest). Of 'other', only meals.
 const KINDS: ReadonlySet<LifeKind> = new Set(['sleep', 'steps', 'workout', 'app', 'call', 'message', 'mood', 'event', 'visit', 'search', 'place', 'trip', 'watch', 'listen', 'play', 'purchase', 'quest']);
+const wanted = (e: LifeEvent) => KINDS.has(e.kind) || isMeal(e);
 
 // Signals for the days from `fromKey` to `toKey`, from the life log on this device (a week at a
 // time, each read in one go, so a busy log is read in full and quickly) and the app's data.
@@ -947,7 +963,7 @@ export async function daySignals(fromKey: string, toKey: string): Promise<DaySig
       // From noon the day before: the first night started then.
       const end = dayEnd(toKey);
       for (let t = dayStart(fromKey) - 12 * HOUR; t < end; t += 7 * 24 * HOUR) {
-        for (const e of await L.eventsBetween(t, Math.min(t + 7 * 24 * HOUR, end), { limit: 100000 })) if (KINDS.has(e.kind)) events.push(e);
+        for (const e of await L.eventsBetween(t, Math.min(t + 7 * 24 * HOUR, end), { limit: 100000 })) if (wanted(e)) events.push(e);
       }
     } catch {
       events.length = 0;

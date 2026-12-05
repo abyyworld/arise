@@ -10,6 +10,9 @@
 // With "Keep the recording" on, the recording goes in the box's file picker, so it's saved with
 // the note in Photos and files, locked on the device first, like any other file.
 //
+// Push to talk: hold Talk while speaking and let go to stop, or tap it to start and tap Stop.
+// talkNow starts it from outside (Arise opened at #talk, from a phone Shortcut).
+//
 // The model and its download: voice/model.ts. Recording: voice/record.ts.
 
 import { esc, toast } from '../ui.js';
@@ -46,6 +49,8 @@ export function _setDeps(d) {
   deps = d ? { ...real, ...d } : { ...real };
   for (const s of slots.values()) clearInterval(s.timer);
   slots.clear();
+  press = null;
+  letGo = null;
   Object.assign(state, { dl: null, abort: null, error: '', need: null, needing: false });
 }
 
@@ -89,7 +94,7 @@ function inner(s) {
       return `<span class="small">Voice notes can't work on this device: it can't record sound, or it can't run the voice model. You can still type.</span>
         <span class="row voice-btns"><button type="button" class="link small" data-act="voice-close" ${at(s)}>OK</button></span>`;
     default:
-      return `<button type="button" class="btn ghost small voice-mic" data-act="voice-mic" ${at(s)} aria-label="Talk instead of typing">${MIC} <span>Talk</span></button>`;
+      return `<button type="button" class="btn ghost small voice-mic" data-act="voice-mic" ${at(s)} aria-label="Talk instead of typing" title="Tap to start, or hold while you talk">${MIC} <span>Talk</span></button>`;
   }
 }
 
@@ -145,21 +150,24 @@ export function recordingName(type, when = new Date()) {
 
 async function mic(box, file) {
   const s = slot(box, file);
-  if (s.mode !== 'idle') return;
+  if (s.mode !== 'idle' || s.starting) return;
   if (!deps.canRun()) {
     s.mode = 'cant';
     return paint(s);
   }
-  if (!(await deps.downloaded())) {
-    s.mode = state.dl ? 'dl' : 'offer';
-    if (state.need == null) state.need = await deps.toDownload().catch(() => null);
-    return paint(s);
-  }
+  s.starting = true;
   try {
+    if (!(await deps.downloaded())) {
+      s.mode = state.dl ? 'dl' : 'offer';
+      if (state.need == null) state.need = await deps.toDownload().catch(() => null);
+      return paint(s);
+    }
     s.rec = await deps.start();
   } catch (err) {
     toast(err?.message || "The microphone couldn't start.");
     return;
+  } finally {
+    s.starting = false;
   }
   s.mode = 'rec';
   paint(s);
@@ -168,6 +176,47 @@ async function mic(box, file) {
     .then(() => deps.transcriber())
     .catch(() => {});
   s.timer = setInterval(() => tick(s), 500);
+}
+
+// ---------- push to talk
+
+// Held at least this long, letting go stops it; a shorter press is a tap, and it listens until Stop.
+export const HOLD_MS = 400;
+let press = null; // { box, at }: Talk is held down
+let letGo = null; // { box, at }: when it was let go, so the click that follows doesn't start again
+
+function down(e) {
+  const b = e.target?.closest?.('[data-act="voice-mic"]');
+  if (!b || (typeof e.button === 'number' && e.button > 0)) return;
+  const box = b.dataset.box || '';
+  if (!box) return;
+  press = { box, at: Date.now() };
+  void mic(box);
+}
+
+function up() {
+  if (!press) return;
+  const { box, at: from } = press;
+  press = null;
+  letGo = { box, at: Date.now() };
+  const s = slots.get(box);
+  // (Still starting, maybe asking to use the microphone: it keeps listening until Stop.)
+  if (s?.mode === 'rec' && Date.now() - from >= HOLD_MS) void stop(s);
+}
+
+// The click after a press is the same press.
+const sameAsPress = (box) => (press && press.box === box) || (letGo && letGo.box === box && Date.now() - letGo.at < 800);
+
+// Starts listening in a box from outside (Arise opened at #talk): brought into view first. With no
+// voice model yet, it offers the download in its place.
+export function talkNow(box, file = '') {
+  const el = doc()?.getElementById(`voice-${box}`);
+  if (!el) return false;
+  try {
+    doc().getElementById(box)?.scrollIntoView?.({ block: 'center' });
+  } catch {}
+  void mic(box, file);
+  return true;
 }
 
 function tick(s) {
@@ -306,7 +355,7 @@ export function handleAction(act, el) {
   const s = box ? slot(box) : null;
   switch (act) {
     case 'voice-mic':
-      void mic(box);
+      if (!sameAsPress(box)) void mic(box);
       break;
     case 'voice-stop':
       if (s) void stop(s);
@@ -347,4 +396,11 @@ export function handleAction(act, el) {
 
 doc()?.addEventListener('change', (e) => {
   if (e.target?.id === 'voiceLang') MODEL.setPrefs({ lang: e.target.value });
+});
+doc()?.addEventListener('pointerdown', down);
+doc()?.addEventListener('pointerup', up);
+doc()?.addEventListener('pointercancel', up);
+// A long press on Talk is for talking, not the phone's menu.
+doc()?.addEventListener('contextmenu', (e) => {
+  if (e.target?.closest?.('.voice-mic')) e.preventDefault();
 });

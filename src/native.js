@@ -6,6 +6,7 @@ import * as S from './store';
 import * as R from './reminders.js';
 import * as LOCK from './lib/lock';
 import * as EV from './lib/events';
+import { keepNudges } from './lib/nudge-topics';
 
 const cap = window.Capacitor;
 export const isNative = !!cap?.isNativePlatform?.();
@@ -93,13 +94,15 @@ export function eventReminders(now = new Date(), until = S.addDays(S.todayKey(),
 }
 
 // Where the next-step messages come from (app.js: src/ahead.ts nudges). None until it's set.
+// Only the topics the Player kept, and only the urgent ones when they asked for that
+// (lib/nudge-topics.ts).
 let nudgeSource = () => [];
 export function useNudges(fn) {
   nudgeSource = fn;
 }
 function nudgeList(now) {
   try {
-    return (nudgeSource(now.getTime()) || []).filter((n) => n && n.at > now.getTime()).slice(0, 15);
+    return keepNudges((nudgeSource(now.getTime()) || []).filter((n) => n && n.at > now.getTime()), S.state.settings).slice(0, 15);
   } catch {
     return [];
   }
