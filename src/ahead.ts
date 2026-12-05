@@ -180,8 +180,10 @@ export function priorities(now = Date.now()): PR.Grid {
   const items: PR.Item[] = [];
   for (const t of Object.values(st.todos)) if (!t.gone && !t.done) items.push({ id: `t:${t.id}`, kind: 'todo', title: t.title, ...(t.day ? { day: t.day } : {}), ...(t.big ? { big: true } : {}), ...(t.time ? { note: t.time } : {}) });
   const mid = S.parseKey(today).getTime();
-  for (const o of S.eventsBetween(mid, mid + (PR.HORIZON + 1) * DAY_MS)) items.push({ id: `e:${o.id}:${o.key}`, kind: 'event', title: o.title, day: S.keyOf(new Date(o.start)) });
-  for (const b of logBusy) if (b.start >= mid) items.push({ id: `l:${b.title}:${b.start}`, kind: 'event', title: b.title, day: S.keyOf(new Date(b.start)) });
+  // Events already over (this morning's meeting) are done, not still to come.
+  const over = (start: number, end: number, allDay = false) => (allDay ? false : (end > start ? end : start) <= now);
+  for (const o of S.eventsBetween(mid, mid + (PR.HORIZON + 1) * DAY_MS)) if (!over(o.start, o.end, o.allDay)) items.push({ id: `e:${o.id}:${o.key}`, kind: 'event', title: o.title, day: S.keyOf(new Date(o.start)) });
+  for (const b of logBusy) if (b.start >= mid && !over(b.start, b.end)) items.push({ id: `l:${b.title}:${b.start}`, kind: 'event', title: b.title, day: S.keyOf(new Date(b.start)) });
   for (const g of S.activeGoals()) for (const m of g.milestones) if (!m.done && m.due) items.push({ id: `m:${m.id}`, kind: 'milestone', title: m.title, day: m.due, note: `For ${g.title}` });
   for (const d of Object.values(st.debts)) if (!d.gone && !d.settled && d.dir === 'owe') items.push({ id: `d:${d.id}`, kind: 'debt', title: `Pay ${d.who} back ${money(leftOf(d), d.cur)}`, ...(d.due ? { day: d.due } : {}), ...(d.what ? { note: d.what } : {}) });
   return PR.grid(items, today);

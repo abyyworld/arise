@@ -9,6 +9,7 @@ export const CHANGES: { version: string; notes: string[] }[] = [
       'Gmail now brings in only the mail that matters: what you sent, starred, or Gmail marks important. Offers, newsletters, alerts and scams stay out, and the ones already in are taken back.',
       'Your sleep is no longer cut short by pages your browser opened while you slept, like an AI at work. Only time you spent on a site counts as you being up.',
       'Your most-visited sites count a visit once, however many pages it opens, leave out pages opened while nobody was at the computer, and show your time on each.',
+      "What matters no longer lists today's calendar events once they're over.",
     ],
   },
   {
