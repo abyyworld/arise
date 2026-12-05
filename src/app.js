@@ -78,6 +78,9 @@ import * as SITEUI from './site-ui.js';
 import * as HABITS from './habits-ui.js';
 import { initHabits } from './life/habits';
 import { initMoney } from './life/money';
+import * as MEALS from './meals-ui.js';
+import { initMeals } from './life/meals';
+import * as VOICE from './voice/voice-ui.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app');
@@ -216,7 +219,7 @@ function render() {
 // Training, with the rest of it.
 function renderToday() {
   const k = S.todayKey();
-  const main = [FOCUSUI.bar(), PAUSEUI.todayCard(), EVERYDAY.captureCard(), dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard(), ...AHEAD.todayCards(), PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard(), `<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
+  const main = [FOCUSUI.bar(), PAUSEUI.todayCard(), EVERYDAY.captureCard(), dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard(), ...AHEAD.todayCards(), PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard(), `<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
   const life = S.state.profile?.life;
   const side = isSystem() ? [statusWindow(), quoteCard(k)] : [SIDE.todaySide(), TOP.slot(), SIDE.gameLine(), life && (life.values?.length || life.hope) ? mattersCard(life) : quoteCard(k)];
 
@@ -2390,6 +2393,7 @@ document.addEventListener('click', async (e) => {
       if (STUDY.handleAction(d.act, el)) break;
       if (TODOS.handleAction(d.act, el)) break;
       if (EVERYDAY.handleAction(d.act, el)) break;
+      if (MEALS.handleAction(d.act, el)) break;
       if (FOCUSUI.handleAction(d.act, el)) break;
       if (AHEAD.handleAction(d.act, el)) break;
       if (CAL.handleAction(d.act, el)) break;
@@ -2601,6 +2605,11 @@ window.addEventListener('hashchange', () => {
     return;
   }
   const v = location.hash.slice(1);
+  if (v === TALK_HASH) {
+    go('today');
+    talk();
+    return;
+  }
   const journal = JOURNAL_HASH.exec(v);
   if (journal) LIFE.openJournal(journal[1] || S.todayKey());
   else if (v !== view && VIEWS[v]) go(v);
@@ -2608,6 +2617,12 @@ window.addEventListener('hashchange', () => {
 
 // A day's journal: #journal=2026-10-16 (a tapped notification opens one), or #journal for today's.
 const JOURNAL_HASH = /^journal(?:=(\d{4}-\d{2}-\d{2}))?$/;
+// Push to talk from outside (a phone Shortcut opens Arise at #talk): Today, listening in the box,
+// or offering the voice model first. Not while the app is locked.
+const TALK_HASH = 'talk';
+function talk() {
+  if (!LOCK.isLocked()) VOICE.talkNow('captureIn');
+}
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 // The iPhone and Android app's notifications (native.js), and the web app's, through its service
 // worker when the app is already open.
@@ -2692,7 +2707,8 @@ const startPlan = isPlanHash(location.hash) ? location.hash : '';
 const startView = startStudy ? 'study' : startPlan ? CAL.VIEW : location.hash.slice(1);
 const startJournal = JOURNAL_HASH.exec(startView);
 if (startJournal) LIFE.openJournal(startJournal[1] || S.todayKey());
-else go(VIEWS[startView] ? startView : S.state.active ? 'workout' : 'today', { scroll: false });
+else go(startView === TALK_HASH ? 'today' : VIEWS[startView] ? startView : S.state.active ? 'workout' : 'today', { scroll: false });
+if (startView === TALK_HASH) talk();
 if (startPlan) PLANUI.takeLink(startPlan);
 if (SYS.needsOnboarding() && !S.state.sessions.length && !SYNC.hasAccount()) SYS.startOnboarding();
 setInterval(tick, 250);
@@ -2752,6 +2768,9 @@ initMemory();
 initInsight();
 initHabits();
 initMoney();
+// Meals on Today and for the coach: read from the life log a few seconds after opening.
+initMeals();
+MEALS.initMealsUI();
 initAhead();
 // People: when they were last in touch, from the life log, read a few seconds after opening.
 initPeople();

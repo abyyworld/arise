@@ -245,6 +245,8 @@ The original weekly split (four workouts over six fixed weekdays, Thursday off) 
 - People (Me): who to reach out to, people you mark close, birthdays and dates with reminders.
 - Habits that learn (Me) and Money (Me): what came with your best days, and where your money went, from bank statements, on your device.
 - Talk instead of typing: voice notes turned into text on your device after a one-time download (about 54 MB, or 40 MB with search by meaning on).
+- Push to talk: hold Talk in the box on Today while you speak, and let go. Or tap it to start and tap Stop. To start from a phone Shortcut, open Arise's web address with `#talk` at the end.
+- Meals: write "had plov for lunch", "ate 2 eggs and toast" or "breakfast: porridge" in the box on Today. Arise guesses the calories and protein from a food table on your device, shows today's meals and total on Today, and your coach can see the last week's totals. It's a rough guess, and food it doesn't know isn't counted.
 - Loose ends: Arise notices "I'll..." and "need to..." in your notes and asks later whether it happened. On quiet days, one getting-to-know-you question.
 - Coach chats: separate chats you can rename, delete or forget all at once, and Ask how I'm doing.
 - Descriptions of your notes and files (Settings, Your life log, off until you turn it on): a one-line description, a tidy copy and tags, with the private AI.
@@ -252,7 +254,7 @@ The original weekly split (four workouts over six fixed weekdays, Thursday off) 
 - The browser extension can save the page you're on and show your reminders even with Arise closed.
 - Passkeys (Settings, Account, More): sign in with your face, fingerprint or screen lock, and where your device can, unlock your data with it too.
 - System health (Setup and connections): one check of sync, the AI, reminders, AI apps, calendars and storage.
-- One box on Today: write anything, and Arise works out on your device if it's a to-do (with its day and time), groceries, money owed, a question for your coach or a note for your day. It shows what it will save first, and you can pick another kind.
+- One box on Today: write anything, and Arise works out on your device if it's a to-do (with its day and time), groceries, money owed, a meal, a question for your coach or a note for your day. It shows what it will save first, and you can pick another kind.
 - Who owes whom: money you lent or borrowed, per person and currency, with a day to pay it back. Tap a person to mark things paid back.
 - Groceries: a shopping list on Today. Tick things as you buy them, then clear them.
 - What matters, and when: tap What matters on your plan to see the next 14 days in four boxes (Do now, Plan ahead, Keep it light, Can wait), from your to-dos, calendar, goals and money you owe. Tick Matters a lot on a to-do to move it up.

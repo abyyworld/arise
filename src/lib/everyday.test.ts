@@ -93,6 +93,37 @@ describe('the box on Today', () => {
     expect(classify('Had a lovely walk by the river with Sam', now).kind).toBe('note');
   });
 
+  it('works out a meal: "had X for lunch", "ate X", "breakfast: X"', () => {
+    const two = new Date(2026, 10, 24, 14, 0);
+    expect(classify('had porridge with banana for breakfast', two)).toMatchObject({ kind: 'meal', meal: 'breakfast', food: 'porridge with banana', guess: { kcal: 360, protein: 11 } });
+    expect(classify('ate a chicken burrito', two)).toMatchObject({ kind: 'meal', meal: 'lunch', food: 'a chicken burrito', guess: { kcal: 650 } });
+    expect(classify('Breakfast: 2 eggs and toast', two)).toMatchObject({ kind: 'meal', meal: 'breakfast', food: '2 eggs and toast' });
+    expect(classify('Lunch - plov', two)).toMatchObject({ kind: 'meal', meal: 'lunch', food: 'plov' });
+    expect(classify('had pie for tea', two)).toMatchObject({ kind: 'meal', meal: 'dinner', food: 'pie' });
+    expect(classify('just had 2 eggs', two)).toMatchObject({ kind: 'meal', meal: 'lunch', food: '2 eggs' });
+    // A time earlier today is when it was eaten.
+    const sushi = classify('had sushi at 1pm', two);
+    expect(sushi).toMatchObject({ kind: 'meal', meal: 'lunch', food: 'sushi', at: new Date(2026, 10, 24, 13, 0).getTime() });
+    // Eaten, even when Arise doesn't know the food: no guess, and it says so.
+    expect(classify('ate something weird', two)).toMatchObject({ kind: 'meal', food: 'something weird', guess: { items: [], unsure: ['something weird'] } });
+    // "had" with things that aren't food, doing something about food, another day, or a question.
+    expect(classify('had a call with Sam', two).kind).toBe('note');
+    expect(classify('Had lunch', two).kind).toBe('note');
+    expect(classify('book a table for dinner', two).kind).toBe('todo');
+    expect(classify('Call mum for dinner', two).kind).toBe('todo');
+    expect(classify('cook pasta for dinner', two).kind).not.toBe('meal');
+    expect(classify('pizza for dinner tomorrow', two).kind).toBe('todo');
+    expect(classify('what should I have for dinner?', two).kind).toBe('question');
+    expect(classify('buy chicken for dinner', two).kind).toBe('grocery');
+    expect(classify('Sam owes me 12 for lunch', two).kind).toBe('debt');
+  });
+
+  it('can save any words as a meal when picked', () => {
+    const c = asKind(classify('porridge and a banana', now), 'meal', now);
+    expect(c).toMatchObject({ kind: 'meal', meal: 'breakfast', food: 'porridge and a banana', guess: { kcal: 360 } });
+    expect(asKind(classify('Had lunch', now), 'meal', now)).toMatchObject({ kind: 'meal', food: 'lunch' });
+  });
+
   it('can be turned into another kind', () => {
     const c = classify('milk tomorrow', now);
     expect(c.kind).toBe('todo');

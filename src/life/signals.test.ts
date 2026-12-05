@@ -406,6 +406,21 @@ describe('reading the life log', () => {
     const d = byDay(await daySignals('2026-10-13', '2026-10-14'))['2026-10-14'];
     expect(d).toMatchObject({ sleepMin: 430, people: 3, focusMin: 140, lateMin: 15, meetingsMin: 60 });
   });
+
+  it('adds up the meals written down, only on days with one', async () => {
+    vi.resetModules();
+    globalThis.indexedDB = new IDBFactory();
+    localStorage.clear();
+    localStorage.setItem('pit-data-v1', JSON.stringify({}));
+    const L = await import('./log');
+    const { mealEvent } = await import('../lib/meals');
+    const other = ev({ id: 'manual:other:1', source: 'manual', kind: 'other', at: T('2026-10-14', 9), title: 'Something else' });
+    await L.addEvents([mealEvent({ food: 'porridge with banana', meal: 'breakfast', at: T('2026-10-14', 8) }), mealEvent({ food: 'plov', at: T('2026-10-14', 13) }), other]);
+    const { daySignals } = await import('./signals');
+    const days = byDay(await daySignals('2026-10-13', '2026-10-14'));
+    expect(days['2026-10-14']).toMatchObject({ kcal: 1010, protein: 31, tier: { kcal: 2, protein: 2 }, from: { kcal: ['Arise'] } });
+    expect(days['2026-10-13'].kcal).toBeUndefined();
+  });
 });
 
 // ---------- 1.16 review: each case as the sources really send it
