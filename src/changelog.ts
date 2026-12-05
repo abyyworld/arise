@@ -4,6 +4,16 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.40.0',
+    notes: [
+      'Needs you, on Today: replies you owe, money due soon, clashes, loose ends and late to-dos in one list. Do it, snooze it or drop it with one tap.',
+      'Draft a reply from Needs you in your own words, then send it yourself from Gmail or the app.',
+      'Choose which next-step messages reach you: money, people, health, work or plans, or only the ones that matter.',
+      'Meals: write "had plov for lunch" in the box on Today and Arise saves it with a rough calorie and protein guess, worked out on your device.',
+      'Hold Talk to say a note and let go when you are done. Open Arise at #talk to start listening straight away.',
+    ],
+  },
+  {
     version: '1.39.1',
     notes: [
       'Gmail now brings in only the mail that matters: what you sent, starred, or Gmail marks important. Offers, newsletters, alerts and scams stay out, and the ones already in are taken back.',

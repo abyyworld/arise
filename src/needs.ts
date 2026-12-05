@@ -53,7 +53,8 @@ export function chatOf(e: LifeEvent): NE.Chat | null {
   if (dir !== 'in' && dir !== 'out') return null;
   const who = personOf(e);
   if (!who) return null;
-  return { who, name: personName(e), at: e.at, out: dir === 'out', ...(e.meta?.group === true ? { group: true } : {}) };
+  const named = typeof e.meta?.name === 'string' ? e.meta.name.trim().slice(0, 60) : '';
+  return { who, name: named || personName(e), at: e.at, out: dir === 'out', ...(e.meta?.group === true ? { group: true } : {}) };
 }
 
 // Reads them again when older than `maxAge`. Quietly does nothing in a build without the life log.
