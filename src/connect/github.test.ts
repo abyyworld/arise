@@ -109,6 +109,49 @@ describe('GitHub', () => {
     expect(cleanLifeEvent(note)).not.toBeNull();
   });
 
+  it('reads all of a long file, one note per few sections, and drops the parts a shorter file lost', async () => {
+    const section = (n: number) => `## Part ${n}\n${`Fact ${n}. `.repeat(200)}`;
+    const long = `# About me\n\n${Array.from({ length: 8 }, (_, i) => section(i + 1)).join('\n\n')}`;
+    expect(long.length).toBeGreaterThan(12_000);
+    net
+      .on(/\/repos\/sam\/my-goals-and-networks\/contents\/$/, { body: [{ type: 'file', name: 'ABOUT-ME.md', path: 'ABOUT-ME.md', sha: 'a1', size: long.length }] })
+      .on(/\/contents\/ABOUT-ME\.md/, { body: { content: b64(long) } });
+    const st = user();
+    await GH.sync(st, ctx, NOW);
+    const notes = () => life.list().filter((e) => e.meta?.file === 'ABOUT-ME.md');
+    const first = notes();
+    expect(first.length).toBeGreaterThan(3);
+    expect(first.every((e) => e.detail!.length <= 4000)).toBe(true);
+    // Every section is somewhere, each note starting at a heading.
+    for (let n = 1; n <= 8; n++) expect(first.some((e) => e.detail!.includes(`Fact ${n}.`))).toBe(true);
+    expect(first.map((e) => e.title)).toContain('my-goals-and-networks: ABOUT-ME.md, About me');
+    // Its first note keeps the id the whole file had, so the old cut-off note is replaced.
+    expect(first.map((e) => e.id)).toContain(GH.docEvents('sam/my-goals-and-networks', 'ABOUT-ME.md', 'x', 0)[0].id);
+    // Unchanged: not read again, and its count survives a reload.
+    const kept = clean(JSON.parse(JSON.stringify(st)));
+    net.calls.length = 0;
+    await GH.sync(kept, ctx, NOW + 3600_000);
+    expect(net.urls().some((u) => u.includes('/contents/ABOUT-ME.md'))).toBe(false);
+    // Shorter now: one note, the others gone.
+    net
+      .on(/\/repos\/sam\/my-goals-and-networks\/contents\/$/, { body: [{ type: 'file', name: 'ABOUT-ME.md', path: 'ABOUT-ME.md', sha: 'a2', size: 20 }] })
+      .on(/\/contents\/ABOUT-ME\.md/, { body: { content: b64('# About me\nShort now.') } });
+    await GH.sync(kept, ctx, NOW + 7200_000);
+    expect(notes().map((e) => [e.title, e.detail])).toEqual([['my-goals-and-networks: ABOUT-ME.md', '# About me\nShort now.']]);
+  });
+
+  it('cuts a section too long on its own at its paragraphs, and a file too long says so', () => {
+    const big = `## One\n\n${Array.from({ length: 6 }, (_, i) => `Paragraph ${i} `.repeat(150)).join('\n\n')}`;
+    const parts = GH.docParts(big);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((p) => p.text.length <= 3900)).toBe(true);
+    expect(parts.map((p) => p.text).join(' ')).toContain('Paragraph 5');
+    const huge = Array.from({ length: 60 }, (_, i) => `## S${i}\n${'y'.repeat(3800)}`).join('\n');
+    const events = GH.docEvents('sam/x', 'big.md', huge, NOW);
+    expect(events).toHaveLength(30);
+    expect(events[29].detail).toMatch(/The rest is in the repository\.\)$/);
+  });
+
   it('says what to do when GitHub refuses', async () => {
     net.on(/\/repos\/sam\/my-portfolio\/commits/, { status: 404, body: { message: 'Not Found' } });
     await expect(GH.sync(user('sam/my-portfolio'), ctx, NOW)).rejects.toThrow("isn't open to this key");
