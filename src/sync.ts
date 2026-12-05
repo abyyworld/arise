@@ -67,7 +67,9 @@ const TIMEOUT = 45_000;
 // 17: Your website's pages and look (site), which 1.37 would drop.
 // 18: part of a debt paid back (debts[].paid) and plans shared with people (events[].plan), which
 // 1.38 would drop.
-export const SCHEMA = 18;
+// 19: the topics of next-step messages and "only when it matters" (settings.nudgeOff,
+// settings.nudgeUrgent), which 1.39 would drop.
+export const SCHEMA = 19;
 
 interface Meta {
   uid?: string;

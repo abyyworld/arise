@@ -10,6 +10,7 @@ import * as AI from './ai.js';
 import * as A from './lib/ahead';
 import * as PR from './lib/priorities';
 import { leftOf, money } from './lib/everyday';
+import { moneyNudge } from './lib/needs';
 import * as G from './lib/goals';
 import * as INS from './life/insight';
 import * as L from './life/log';
@@ -245,7 +246,7 @@ export const week = (now = Date.now()) => A.planWeek(gather(now));
 export const rules = (): A.NudgeRules => ({ max: S.state.settings.nudges, quietFrom: S.state.settings.quietFrom, quietTo: S.state.settings.quietTo, details: !!S.state.settings.notifyDetails });
 
 // The next-step messages from `now` for `days` days (today first). A decision to check back on is
-// one of them, on its day.
+// one of them, on its day, and so is money they owe that's due that day.
 export function nudges(now = Date.now(), days = 3): A.Nudge[] {
   const r = rules();
   if (r.max <= 0) return [];
@@ -260,7 +261,9 @@ export function nudges(now = Date.now(), days = 3): A.Nudge[] {
       .filter((d) => d.checkOn === day || i === 0)
       .slice(0, 1)
       .map((d) => ({ at: mid + 18 * 3600_000, title: r.details ? 'How did it go?' : 'A question from Arise', body: r.details ? `You decided: ${d.chose}. Tell Arise how it turned out.` : 'Open Arise to answer it.', tag: `decision-${d.id}` }));
-    out.push(...A.nudgesFor(plan, warns, r, now, mid, back));
+    // Money they owe that's due that day, in the morning.
+    const pay = moneyNudge(Object.values(S.state.debts), day, mid + 10 * 3600_000, r.details);
+    out.push(...A.nudgesFor(plan, warns, r, now, mid, [...back, ...pay]));
   }
   return out;
 }

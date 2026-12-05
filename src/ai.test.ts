@@ -778,4 +778,29 @@ describe('Write it my way', () => {
     expect(all).not.toContain('Secret plan');
     expect(all).not.toContain('Player data');
   });
+
+  it("drafts a reply from only the email's sender, subject and preview, and only with an AI that may read mail", async () => {
+    const { S, AI } = await load({ signedIn: true });
+    const P = await import('./life/policy');
+    AI.useMemory({ cap: (e: 'private' | 'device' | 'free' | 'own' | null) => P.capFor(e) });
+    S.addTodo({ title: 'Secret plan for Friday' });
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Hi Jane, clause 4 is fine.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 4 } }));
+    });
+    const mail = { from: '"Jane Doe" <jane@example.com>', name: 'Jane Doe', subject: 'The contract', preview: 'Could you look at clause 4?', thread: 'ff01' };
+    // The free AI, with the life log kept from it: no draft, and nothing sent.
+    S.state.settings.aiEngine = 'free';
+    AI.agreeFree();
+    await expect(AI.draftReply(mail)).rejects.toThrow("can't read your mail");
+    expect(sent).toEqual([]);
+    // The private AI may read it.
+    S.state.settings.aiEngine = 'private';
+    expect(await AI.draftReply(mail)).toBe('Hi Jane, clause 4 is fine.');
+    const all = JSON.stringify(sent[0]);
+    for (const part of ['Jane Doe', 'The contract', 'clause 4', 'no subject line']) expect(all).toContain(part);
+    expect(all).not.toContain('jane@example.com');
+    expect(all).not.toContain('Secret plan');
+  });
 });
