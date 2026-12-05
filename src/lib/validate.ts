@@ -140,7 +140,7 @@ export function cleanSettings(raw: unknown, d: Settings): Settings {
     nudges: int(s.nudges ?? d.nudges, 0, 5, d.nudges),
     quietFrom: pick(s.quietFrom, (x) => typeof x === 'string' && TIME.test(x), d.quietFrom),
     quietTo: pick(s.quietTo, (x) => typeof x === 'string' && TIME.test(x), d.quietTo),
-    nudgeOff: s.nudgeOff === undefined ? [...d.nudgeOff] : cleanTopics(s.nudgeOff),
+    nudgeOff: s.nudgeOff === undefined ? cleanTopics(d.nudgeOff) : cleanTopics(s.nudgeOff),
     nudgeUrgent: pick(s.nudgeUrgent, isBool, d.nudgeUrgent),
     bestTime: pick(s.bestTime, (x) => ['', 'morning', 'afternoon', 'evening'].includes(x as string), d.bestTime),
     currency: pick(s.currency, (x) => x === '' || (typeof x === 'string' && /^[A-Z]{3}$/.test(x)), d.currency),
