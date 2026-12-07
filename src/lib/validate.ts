@@ -23,6 +23,7 @@ import { cleanTodos, type Todos } from './todos';
 import { cleanDebts, cleanGroceries, type Debts, type Groceries } from './everyday';
 import { cleanEvents, type CalEvents } from './events';
 import { cleanDecisions, cleanDismissed, type Decisions, type Dismissed } from './decisions';
+import { cleanTopics, type Topic } from './nudge-topics';
 import { cleanOwnStorage, type OwnStorage } from './own-storage';
 import { cleanPlaceNames, type PlaceNames } from './place-names';
 import { cleanPeople, type People } from './people';
@@ -93,6 +94,8 @@ export interface Settings {
   nudges: number; // 0 to 5
   quietFrom: string;
   quietTo: string;
+  nudgeOff: Topic[]; // topics of next-step messages turned off (lib/nudge-topics.ts)
+  nudgeUrgent: boolean; // only the urgent next-step messages
   bestTime: '' | 'morning' | 'afternoon' | 'evening'; // when they think best ('' = worked out)
   currency: string; // for money owed: ISO code ('' = from the device's region)
   voice: string; // a sample of how they write, for Write it my way ('' = none)
@@ -137,6 +140,8 @@ export function cleanSettings(raw: unknown, d: Settings): Settings {
     nudges: int(s.nudges ?? d.nudges, 0, 5, d.nudges),
     quietFrom: pick(s.quietFrom, (x) => typeof x === 'string' && TIME.test(x), d.quietFrom),
     quietTo: pick(s.quietTo, (x) => typeof x === 'string' && TIME.test(x), d.quietTo),
+    nudgeOff: s.nudgeOff === undefined ? cleanTopics(d.nudgeOff) : cleanTopics(s.nudgeOff),
+    nudgeUrgent: pick(s.nudgeUrgent, isBool, d.nudgeUrgent),
     bestTime: pick(s.bestTime, (x) => ['', 'morning', 'afternoon', 'evening'].includes(x as string), d.bestTime),
     currency: pick(s.currency, (x) => x === '' || (typeof x === 'string' && /^[A-Z]{3}$/.test(x)), d.currency),
     briefAt: pick(s.briefAt, (x) => x === '' || (typeof x === 'string' && TIME.test(x)), d.briefAt),

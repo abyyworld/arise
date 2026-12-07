@@ -1,11 +1,14 @@
 // The box on Today: write anything, and Arise works out what it is, on the device, with no AI.
-// A to-do (with its day and time if the words have one), groceries, money owed, a question for the
-// coach, or else a note for the day. The person sees what it will be before it's saved and can pick
+// A to-do (with its day and time if the words have one), groceries, money owed, a meal (with a
+// rough guess of its calories and protein: lib/food.ts), a question for the coach, or else a note
+// for the day. The person sees what it will be before it's saved and can pick
 // another kind (everyday-ui.js).
 
 import { type Dir, line } from './everyday';
+import { allFood, guessFood, type Guess } from './food';
+import { mealAt, type MealTime } from './meals';
 
-export type Kind = 'todo' | 'grocery' | 'debt' | 'question' | 'note';
+export type Kind = 'todo' | 'grocery' | 'debt' | 'meal' | 'question' | 'note';
 
 export interface Capture {
   kind: Kind;
@@ -19,6 +22,10 @@ export interface Capture {
   cur?: string;
   dir?: Dir;
   what?: string;
+  meal?: MealTime; // meal: breakfast, lunch, dinner or a snack
+  food?: string; // meal: what was eaten, in their words
+  guess?: Guess; // meal: its rough calories and protein
+  at?: number; // meal: when, if the words said a time earlier today
 }
 
 // ---------- days and times
@@ -190,6 +197,80 @@ export function findGroceries(text: string): { name: string; qty?: string }[] | 
   return items.length ? items : null;
 }
 
+// ---------- meals
+
+const MEAL_WORD = '(breakfast|brekkie|brunch|lunch|dinner|supper|tea|a snack|snack)';
+// At the start ("lunch: X"), where "tea" would be the drink.
+const MEAL_FIRST = '(breakfast|brekkie|brunch|lunch|dinner|supper|snack)';
+const mealOfWord = (w: string): MealTime => {
+  const x = w.toLowerCase().replace(/^a /, '');
+  if (x === 'breakfast' || x === 'brekkie') return 'breakfast';
+  if (x === 'lunch' || x === 'brunch') return 'lunch';
+  if (x === 'dinner' || x === 'supper' || x === 'tea') return 'dinner';
+  return 'snack';
+};
+// Doing something about food, not eating it: a to-do.
+const NOT_EATEN = /^(cook|make|bake|prep|prepare|get|grab|order|book|plan|buy|pick up|need|want|try|going to|gonna|will|should)\b/i;
+
+interface MealFound {
+  meal: MealTime;
+  food: string;
+  guess: Guess;
+  at?: number;
+}
+
+// "had X for lunch", "ate X", "breakfast: X", "X for dinner". With "had" and no meal word, only
+// when every part of it is food it knows ("had a call with Sam" is not a meal). `force`: the
+// person picked Meal, so any words will do.
+export function findMeal(text: string, now = new Date(), force = false): MealFound | null {
+  // (From midnight, so "at 1pm" is today even once it's gone.)
+  const when = findWhen(text, new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  // A meal is now or earlier today, never another day.
+  if (when.day && when.day !== keyOf(now) && !force) return null;
+  let t = (when.time || when.day ? when.rest : text).trim().replace(/[.!]+$/, '');
+  if (/\?$/.test(t) && !force) return null;
+  let meal: MealTime | undefined;
+  let sure = force;
+  let m = new RegExp(`^${MEAL_FIRST}(?:\\s*[:–-]\\s*|\\s+was\\s+)(.+)$`, 'i').exec(t);
+  if (m) {
+    meal = mealOfWord(m[1]);
+    t = m[2];
+    sure = true;
+  }
+  m = new RegExp(`^(.+?)\\s+(?:for|as)\\s+${MEAL_WORD}$`, 'i').exec(t);
+  if (m) {
+    meal = mealOfWord(m[2]);
+    t = m[1];
+    sure = true;
+  }
+  if (!force && (NOT_EATEN.test(t) || DOING.test(t))) return null;
+  m = /^(?:i\s+)?(?:just\s+|also\s+)?(had|have had|ate|eaten|have eaten|was eating|snacked on|drank|grabbed)\s+(.+)$/i.exec(t);
+  let had = false;
+  if (m) {
+    t = m[2];
+    if (/^had$|^have had$|^grabbed$/i.test(m[1])) had = true;
+    else sure = true;
+    // "had lunch: X", "had dinner with X": the meal word, and the food after it.
+    const w = new RegExp(`^${MEAL_WORD}(?:\\s*:\\s*|\\s+(?:of|was)\\s+)(.+)$`, 'i').exec(t);
+    if (w) {
+      meal = mealOfWord(w[1]);
+      t = w[2];
+      sure = true;
+    }
+  } else if (!sure) return null;
+  const food = line(t.replace(/^[,.:\s]+|[,.:\s]+$/g, ''), 200);
+  if (!food) return null;
+  const guess = guessFood(food);
+  if (!sure && !(had && allFood(guess))) return null;
+  let at: number | undefined;
+  if (when.time) {
+    const [h, min] = when.time.split(':').map(Number);
+    const x = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, min).getTime();
+    if (x <= now.getTime()) at = x;
+  }
+  return { meal: meal || mealAt(at ?? now.getTime()), food, guess, ...(at ? { at } : {}) };
+}
+
 // ---------- the kind
 
 const QUESTION = /^(what|whats|what's|how|why|when|where|who|which|should (?:i|we)|can (?:i|you|we)|could (?:i|you|we)|do (?:i|you|we)|does|did (?:i|you|we)|is|are|am i|will (?:i|you|we)|would|was|were|have (?:i|you|we)|has|tell me|help me|explain)\b/i;
@@ -205,6 +286,9 @@ export function classify(raw: string, now = new Date()): Capture {
 
   const items = findGroceries(text);
   if (items) return { kind: 'grocery', text, items };
+
+  const meal = findMeal(text, now);
+  if (meal) return { kind: 'meal', text, ...meal };
 
   if (/\?\s*$/.test(text) || (QUESTION.test(text) && text.split(' ').length > 2)) return { kind: 'question', text };
 
@@ -229,6 +313,10 @@ export function asKind(c: Capture, kind: Kind, now = new Date()): Capture {
   if (kind === 'debt') {
     const d = findDebt(findWhen(text, now).rest || text);
     return d ? { kind, text, ...d } : { kind, text };
+  }
+  if (kind === 'meal') {
+    const m = findMeal(text, now, true);
+    return m ? { kind, text, ...m } : { kind, text, meal: mealAt(now), food: line(text, 200), guess: guessFood(text) };
   }
   return { kind, text };
 }

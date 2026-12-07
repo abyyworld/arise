@@ -150,6 +150,57 @@ describe('talking into the box', () => {
   });
 });
 
+describe('push to talk', () => {
+  const pointer = (type: string, el: EventTarget) => el.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+  const click = () => V.handleAction('voice-mic', { dataset: { box: 'box' } } as unknown as HTMLElement);
+
+  it('listens while Talk is held, and lets go to stop', async () => {
+    const start = vi.fn(async () => rec);
+    setUp({ start });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      pointer('pointerdown', $('[data-act="voice-mic"]')!);
+      await vi.waitFor(() => expect($('[data-act="voice-stop"]')).not.toBeNull());
+      vi.setSystemTime(Date.now() + V.HOLD_MS + 100);
+      pointer('pointerup', document);
+      await vi.waitFor(() => expect(box().value).toBe('Buy milk and eggs'));
+      expect(rec.stop).toHaveBeenCalledTimes(1);
+      // The click that comes with letting go doesn't start it again.
+      click();
+      await Promise.resolve();
+      expect(start).toHaveBeenCalledTimes(1);
+      expect($('[data-act="voice-mic"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps listening after a quick tap, until Stop', async () => {
+    const start = vi.fn(async () => rec);
+    setUp({ start });
+    pointer('pointerdown', $('[data-act="voice-mic"]')!);
+    await vi.waitFor(() => expect($('[data-act="voice-stop"]')).not.toBeNull());
+    pointer('pointerup', document);
+    click();
+    await Promise.resolve();
+    expect(rec.stop).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
+    tap('voice-stop');
+    await vi.waitFor(() => expect(box().value).toBe('Buy milk and eggs'));
+  });
+
+  it('starts from outside (Arise opened at #talk), or offers the voice model first', async () => {
+    expect(V.talkNow('nowhere')).toBe(false);
+    expect(V.talkNow('box')).toBe(true);
+    await vi.waitFor(() => expect($('[data-act="voice-stop"]')).not.toBeNull());
+    tap('voice-cancel');
+    setUp({ downloaded: async () => false });
+    V.talkNow('box');
+    await vi.waitFor(() => expect($('[data-act="voice-get"]')).not.toBeNull());
+    expect($('#voice-box')?.textContent).toContain('never leaves it');
+  });
+});
+
 describe('before the model is here', () => {
   it('offers the download with its size, and Talk works once it is done', async () => {
     let done = false;
