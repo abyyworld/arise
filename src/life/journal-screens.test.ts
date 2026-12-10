@@ -293,6 +293,9 @@ describe("the day's story", () => {
     // What Arise saw stays under your words, and there's nothing more to write better.
     expect(text('#lifeDay .day-story-saw .day-story')).toBe(STORY);
     expect($('#lifeDay [data-act="story-better"]')).toBeNull();
+    // The screens redraw a moment after the memory changes (250 ms): let that land here, not on the
+    // next test's page.
+    await new Promise((r) => setTimeout(r, 500));
   });
 
   it('closes with nothing kept when you say not now', async () => {
