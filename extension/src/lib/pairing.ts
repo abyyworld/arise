@@ -17,6 +17,7 @@
 
 import { type SealedBatch, isSealedBatch } from './seal';
 import type { GeminiRequest } from './gemini';
+import type { DoitRequest } from './doit-run';
 import { randomId, sha256, toB64url } from './bytes';
 import { WORDS } from './words';
 
@@ -42,7 +43,9 @@ export type PageRequest =
   | { t: 'remindOn'; link: string; on: boolean }
   | { t: 'remind'; link: string; box: SealedBatch }
   // Gemini in your browser: checked by gemini.ts's own parseGeminiRequest, not parseRequest.
-  | GeminiRequest;
+  | GeminiRequest
+  // Do it for me: checked by doit-run.ts's own parseDoitRequest.
+  | DoitRequest;
 
 export type Push = { t: 'paired' | 'declined' | 'ready' | 'unlinked'; link: string };
 

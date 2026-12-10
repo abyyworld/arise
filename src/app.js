@@ -49,6 +49,8 @@ import * as TODOS from './todos-ui.js';
 import * as AHEAD from './ahead-ui.js';
 import * as NEEDSUI from './needs-ui.js';
 import * as EVERYDAY from './everyday-ui.js';
+import * as DOITUI from './do-it-ui.js'; // Do it for me, on Coach (web only)
+import { forgetDoItLog, stop as stopDoIt } from './do-it';
 import * as TABS from './tabs.js';
 import * as BRIEF from './brief';
 import * as REVIEW from './review';
@@ -2395,6 +2397,7 @@ document.addEventListener('click', async (e) => {
       if (STUDY.handleAction(d.act, el)) break;
       if (TODOS.handleAction(d.act, el)) break;
       if (EVERYDAY.handleAction(d.act, el)) break;
+      if (DOITUI.handleAction(d.act, el)) break;
       if (MEALS.handleAction(d.act, el)) break;
       if (FOCUSUI.handleAction(d.act, el)) break;
       if (AHEAD.handleAction(d.act, el)) break;
@@ -2447,6 +2450,8 @@ async function eraseDevice(signedIn) {
   forgetAIKey('');
   AI.forgetConsent(); // the next person is asked again
   forgetSent(); // and the list of what was sent to an AI
+  stopDoIt(); // a task on a website stops, and its log goes
+  forgetDoItLog();
   PLAN.forgetPlan();
   await eraseLifeLog().catch(() => {}); // the life log and what Arise learned from it
   forgetLifePrefs();
@@ -2807,6 +2812,7 @@ S.onReset(() => CONNECT.forgetAll());
 // Linked browsers (the Arise extension) hand over what they recorded while Arise is open here.
 // Their keys are sealed with the account's data key while signed in.
 if (!N.isNative) {
+  DOITUI.initDoItUI();
   BROWSER.initBrowserUI({
     accountKey: async () => {
       const u = SYNC.status.user;

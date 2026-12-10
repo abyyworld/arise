@@ -17,7 +17,10 @@ describe('the manifest', () => {
       expect(m.host_permissions).toBeUndefined();
       expect(m.optional_permissions).toBeUndefined();
       // Gemini in your browser: one site, asked for only when the person turns it on (allow.html).
-      expect(m.optional_host_permissions).toEqual(['https://gemini.google.com/*']);
+      // Do it for me: the one site of a task, asked for in doit.html when the task starts and
+      // given back when it ends (lib/doit-run.ts). Only https, never at install.
+      expect(m.optional_host_permissions).toEqual(['https://gemini.google.com/*', 'https://*/*']);
+      expect(m.optional_host_permissions.every((p: string) => p.startsWith('https://'))).toBe(true);
       expect(m.web_accessible_resources).toBeUndefined();
       expect(m.externally_connectable).toBeUndefined();
       expect(JSON.stringify(m)).not.toContain('<all_urls>');
@@ -55,7 +58,7 @@ describe('the manifest', () => {
 
   it('allows only its own scripts on its pages', () => {
     expect(base.content_security_policy.extension_pages).toBe("script-src 'self'; object-src 'none'; base-uri 'none'");
-    for (const page of ['../popup.html', '../allow.html']) {
+    for (const page of ['../popup.html', '../allow.html', '../doit.html']) {
       const html = readFileSync(new URL(page, import.meta.url), 'utf8');
       expect(html).not.toMatch(/<script>(?!<)/); // no inline script
       expect(html).not.toMatch(/https?:\/\//);
