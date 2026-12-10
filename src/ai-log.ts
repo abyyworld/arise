@@ -6,7 +6,7 @@
 // and erasing this device's data does too.
 
 export type SentAI = 'private' | 'device' | 'local' | 'free' | 'own' | 'tab';
-export type Purpose = 'chat' | 'daily' | 'reflect' | 'plan' | 'quests' | 'decision' | 'write' | 'ideas' | 'reminders' | 'memory' | 'story' | 'reads' | 'test' | 'other';
+export type Purpose = 'chat' | 'daily' | 'reflect' | 'plan' | 'quests' | 'decision' | 'write' | 'tracker' | 'ideas' | 'reminders' | 'memory' | 'story' | 'reads' | 'test' | 'other';
 export type Answer = 'yes' | 'no' | 'stopped';
 
 export const AI_NAMES: Record<SentAI, string> = {
@@ -26,6 +26,7 @@ export const PURPOSES: Record<Purpose, string> = {
   quests: 'Quest ideas',
   decision: 'Help me decide',
   write: 'Write it my way',
+  tracker: 'Make a tracker',
   ideas: 'Post ideas',
   reminders: 'Reminder texts',
   memory: 'Learning from your days',
@@ -132,6 +133,7 @@ const ASKED: Partial<Record<Purpose, string>> = {
   story: 'Your day from the life log',
   reads: 'The note or file to describe',
   write: 'Your notes and writing sample',
+  tracker: 'Your description of the tracker',
   test: 'A test line',
 };
 

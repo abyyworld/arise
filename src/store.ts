@@ -18,6 +18,7 @@ import * as PN from './lib/place-names';
 import { mergePeople } from './lib/people';
 import { cleanSite, mergeSite, type Site } from './lib/site';
 import * as MN from './lib/money';
+import * as TK from './lib/trackers';
 import * as CH from './lib/chats';
 
 export type { Goal, Quest };
@@ -1212,7 +1213,7 @@ export function exportData() {
 
 // Nothing of the Player's own yet: no history and no real goal (an intro that was skipped
 // doesn't count). A backup loaded into a device like this is a full restore.
-export const isEmpty = (s: State = state) => !s.sessions.length && !Object.keys(s.logs).length && !s.body.entries.length && !s.profile?.goal && !s.goals.length && !Object.keys(s.checks).length && !ST.hasStudy(s.study) && !Object.keys(s.todos).length && !Object.keys(s.events).length && !Object.keys(s.decisions).length && !Object.keys(s.debts).length && !Object.keys(s.groceries).length;
+export const isEmpty = (s: State = state) => !s.sessions.length && !Object.keys(s.logs).length && !s.body.entries.length && !s.profile?.goal && !s.goals.length && !Object.keys(s.checks).length && !ST.hasStudy(s.study) && !Object.keys(s.todos).length && !Object.keys(s.events).length && !Object.keys(s.decisions).length && !Object.keys(s.debts).length && !Object.keys(s.groceries).length && !Object.keys(s.trackers).length;
 
 // Anything at all of the Player's own: history of any kind, a workout in progress, a goal, a
 // plan, the coach's chat, reminder texts asked for, an answer in the profile. Not what a device
@@ -1234,7 +1235,7 @@ export function introOnly(s: State = state) {
 // Nothing done yet: no history of any kind (goals, a profile and settings may be set up, and the
 // weigh-in the intro saves with them).
 export function nothingDone(s: Omit<State, 'active' | 'updatedAt'>) {
-  return !s.sessions.length && !Object.keys(s.logs).length && (!s.body.entries.length || introWeighIn(s)) && !Object.keys(s.checks).length && !Object.keys(s.values).length && !s.football.length && !s.rests.length && !s.easyWeeks.length && !s.customPlan && !s.ai.chat.length && !ST.hasStudy(s.study) && !Object.keys(s.todos).length && !Object.keys(s.events).length && !Object.keys(s.decisions).length && !Object.keys(s.debts).length && !Object.keys(s.groceries).length;
+  return !s.sessions.length && !Object.keys(s.logs).length && (!s.body.entries.length || introWeighIn(s)) && !Object.keys(s.checks).length && !Object.keys(s.values).length && !s.football.length && !s.rests.length && !s.easyWeeks.length && !s.customPlan && !s.ai.chat.length && !ST.hasStudy(s.study) && !Object.keys(s.todos).length && !Object.keys(s.events).length && !Object.keys(s.decisions).length && !Object.keys(s.debts).length && !Object.keys(s.groceries).length && !Object.keys(s.trackers).length;
 }
 // The intro saves the weight it asks for as a weigh-in, just before its goal (system.js): the only
 // one, on the day a goal was made, from before that goal was last saved.
@@ -1348,6 +1349,7 @@ export function importData(raw: unknown): number {
   state.people = mergePeople(state.people, data.people);
   state.moneyCats = MN.mergeMoneyCats(state.moneyCats, data.moneyCats);
   state.site = mergeSite(state.site, data.site);
+  state.trackers = TK.mergeTrackers(state.trackers, data.trackers);
   state.events = EV.mergeEvents(state.events, data.events);
   state.decisions = DC.mergeDecisions(state.decisions, data.decisions);
   state.dismissed = DC.mergeDismissed(state.dismissed, data.dismissed);
@@ -1481,6 +1483,105 @@ export function saveSite(next: Site) {
   if (next === state.site) return;
   state.site = cleanSite(next);
   save();
+}
+
+// ---------- your own trackers (lib/trackers.ts), synced with the rest
+
+export const trackersList = () => TK.liveTrackers(state.trackers);
+export const tracker = (id: string): TK.Tracker | null => (state.trackers[id] && !state.trackers[id].gone ? state.trackers[id] : null);
+
+function putTracker(t: TK.Tracker | null): TK.Tracker | null {
+  if (!t) return null;
+  state.trackers = TK.cleanTrackers({ ...state.trackers, [t.id]: t });
+  save();
+  return state.trackers[t.id] || null;
+}
+
+// A new tracker from a layout (a template's, an AI's or a plain count). Null if it couldn't be made.
+export function addTracker(layout: TK.Layout, { pinned = false } = {}): TK.Tracker | null {
+  if (TK.liveTrackers(state.trackers).length >= TK.MAX_TRACKERS) return null;
+  const t = TK.trackerFrom(layout);
+  if (!t) return null;
+  return putTracker(pinned ? { ...t, pinned: true } : t);
+}
+
+// Its name, blocks or pin changed.
+export function editTracker(id: string, patch: { title?: string; blocks?: TK.Block[]; pinned?: boolean }): TK.Tracker | null {
+  const t = tracker(id);
+  if (!t) return null;
+  const { pinned: _p, ...rest } = t;
+  const pinned = patch.pinned ?? !!t.pinned;
+  return putTracker(TK.cleanTracker({ ...rest, ...(patch.title != null ? { title: patch.title } : {}), ...(patch.blocks ? { blocks: patch.blocks } : {}), ...(pinned ? { pinned: true } : {}), at: Date.now() }));
+}
+
+// Deletes it; gives back what was there, for Undo (restoreTracker).
+export function removeTracker(id: string): TK.Tracker | null {
+  const t = tracker(id);
+  if (!t) return null;
+  state.trackers = TK.cleanTrackers({ ...state.trackers, [id]: { id, title: '', blocks: [], created: t.created, at: Date.now(), gone: true, entries: {}, items: {} } });
+  save();
+  return t;
+}
+export const restoreTracker = (t: TK.Tracker) => putTracker({ ...t, at: Date.now() });
+
+export function addTrackerEntry(id: string, b: string, n: number, { day = todayKey(), note = '' }: { day?: string; note?: string } = {}): TK.Entry | null {
+  const t = tracker(id);
+  if (!t || !t.blocks.some((x) => x.id === b && (x.kind === 'count' || x.kind === 'log'))) return null;
+  const e = TK.cleanEntry({ id: `e${TK.newId()}`, b, day, n, note, at: Date.now() });
+  if (!e) return null;
+  putTracker({ ...t, entries: { ...t.entries, [e.id]: e } });
+  return e;
+}
+
+// Takes an entry away; gives it back, for Undo (restoreTrackerEntry).
+export function removeTrackerEntry(id: string, eid: string): TK.Entry | null {
+  const t = tracker(id);
+  const e = t?.entries[eid];
+  if (!t || !e || e.gone) return null;
+  putTracker({ ...t, entries: { ...t.entries, [eid]: { id: eid, b: e.b, day: e.day, n: 0, at: Date.now(), gone: true } } });
+  return e;
+}
+export function restoreTrackerEntry(id: string, e: TK.Entry) {
+  const t = tracker(id);
+  if (t) putTracker({ ...t, entries: { ...t.entries, [e.id]: { ...e, at: Date.now() } } });
+}
+
+// Adds to a list or checklist; how many were added.
+export function addTrackerItems(id: string, b: string, texts: string[]): number {
+  const t = tracker(id);
+  if (!t || !t.blocks.some((x) => x.id === b && (x.kind === 'list' || x.kind === 'check'))) return 0;
+  const now = Date.now();
+  const items = { ...t.items };
+  let n = 0;
+  for (const text of texts) {
+    const item = TK.cleanItem({ id: `i${TK.newId()}${n}`, b, text, created: now + n, at: now });
+    if (!item) continue;
+    items[item.id] = item;
+    n++;
+  }
+  if (n) putTracker({ ...t, items });
+  return n;
+}
+
+export function tickTrackerItem(id: string, iid: string, done: boolean) {
+  const t = tracker(id);
+  const i = t?.items[iid];
+  if (!t || !i || i.gone) return;
+  const now = Date.now();
+  const { done: _d, ...rest } = i;
+  putTracker({ ...t, items: { ...t.items, [iid]: { ...rest, ...(done ? { done: now } : {}), at: now } } });
+}
+
+export function removeTrackerItem(id: string, iid: string): TK.Item | null {
+  const t = tracker(id);
+  const i = t?.items[iid];
+  if (!t || !i || i.gone) return null;
+  putTracker({ ...t, items: { ...t.items, [iid]: { id: iid, b: i.b, text: '', created: i.created, at: Date.now(), gone: true } } });
+  return i;
+}
+export function restoreTrackerItem(id: string, i: TK.Item) {
+  const t = tracker(id);
+  if (t) putTracker({ ...t, items: { ...t.items, [i.id]: { ...i, at: Date.now() } } });
 }
 
 // ---------- money owed and groceries (lib/everyday.ts)

@@ -1,0 +1,52 @@
+/* Trackers (src/trackers-ui.js): the card on Today, the list, a tracker's page and its chart.
+   Colour tokens only, so both looks get them. */
+
+.tk-card .panel-head { align-items: center; margin-bottom: 6px; }
+.tk-today, .tk-list, .tk-entries, .tk-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tk-today-row, .tk-list li { display: flex; align-items: center; gap: 8px; }
+.tk-open {
+  flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 8px 10px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--text); font: inherit;
+}
+.tk-open b { overflow-wrap: anywhere; }
+.tk-open:focus-visible, .tk-check:focus-visible { outline: 2px solid var(--line-strong); outline-offset: 2px; }
+.tk-plus { min-width: 3.2em; }
+.tk-tick { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-pin { opacity: 0.5; }
+.tk-pin.on { opacity: 1; color: var(--sys); }
+
+.tk-bar { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 4px 0; }
+.tk-bar > span { display: block; height: 100%; background: var(--sys); border-radius: 3px; }
+.tk-bar.cap > span { background: var(--gold); }
+.tk-bar.over > span { background: var(--danger); }
+
+.tk-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.tk-big b { font-size: 2rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tk-met { color: var(--sys); margin: 4px 0; }
+.tk-over { color: var(--danger); margin: 4px 0; }
+.tk-steps { margin-top: 8px; }
+.tk-form { display: grid; gap: 8px; margin-top: 10px; }
+.tk-form .btn { justify-self: start; }
+.tk-inline { display: flex; gap: 8px; align-items: center; }
+.tk-inline input { flex: 1; min-width: 0; }
+.tk-examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.tk-entries { margin-top: 10px; }
+.tk-entries li, .tk-items li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.tk-items li { justify-content: flex-start; }
+.tk-item-text { flex: 1; min-width: 0; }
+.tk-items li.done .tk-item-text { text-decoration: line-through; color: var(--muted); }
+.tk-check {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: 6px; background: transparent; color: transparent;
+}
+.tk-check[aria-pressed='true'] { color: var(--sys); border-color: var(--sys); }
+.tk-check svg { width: 16px; height: 16px; }
+.tk-end { flex-wrap: wrap; margin-top: 14px; }
+
+.tk-chart { width: 100%; height: auto; display: block; margin-top: 4px; }
+.tk-chart .tk-bar-r { fill: var(--sys); opacity: 0.75; }
+.tk-chart .tk-bar-r.met { opacity: 1; }
+.tk-chart .tk-bar-r.over { fill: var(--danger); }
+.tk-chart .tk-axis { stroke: var(--line); stroke-width: 1; }
+.tk-chart .tk-goal { stroke: var(--gold); stroke-width: 1; stroke-dasharray: 4 3; }
+.tk-chart .tk-lab { fill: var(--muted); font-size: 10px; }
