@@ -83,6 +83,16 @@ describe('the Coach tab', () => {
     expect(text('.quick [data-v="plan"]')).toBe('Personalise my workout plan →');
   });
 
+  it('offers Do it for me, which needs the extension linked in this browser before it starts', async () => {
+    await boot('coach');
+    expect(text('#doitCard .panel-title')).toBe('Do it for me');
+    await tap('#doitCard [data-act="doit-open"]');
+    expect(text('.doit-sheet .sheet-title')).toBe('A task on a website');
+    expect(text('#doitBody .error')).toContain('needs the Arise extension in this browser');
+    expect(($('#doitBody button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(text('#doitBody')).toContain('Card numbers, passwords, codes and bank details never go to Arise or the AI');
+  });
+
   it('welcomes any question in an empty chat', async () => {
     await boot('coach');
     expect(text('.chat-empty p:not(.sys-line)')).toBe(

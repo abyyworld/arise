@@ -4,6 +4,15 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.42.0',
+    notes: [
+      'Make a tracker: describe it, like "water I drink" or "books this year", and Arise builds a small page with counts, lists, checklists and a chart. It fills in what Arise already knows, like steps, sleep, meals or calls.',
+      'Pin a tracker to Today to add to it with one tap, and save any tracker as a spreadsheet file.',
+      'Do it for me, on a computer with the Arise extension: ask Arise to do a task on a website, and it does it in your own browser, one step at a time.',
+      'Arise always asks before anything that sends, pays, signs or deletes, and you can stop it at any time. Passwords, card numbers and codes are left for you to type; Arise never reads them.',
+    ],
+  },
+  {
     version: '1.41.0',
     notes: [
       'AI apps on the web can read your mail if you let them: turn on Mail for one app, and Claude can check your inbox through Arise. It gets who wrote, the subject, the date and a short preview from your linked Gmail and Outlook, never the whole email.',
