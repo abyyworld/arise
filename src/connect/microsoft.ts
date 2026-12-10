@@ -15,6 +15,12 @@
 // the subject, the date and Outlook's short preview. Never the body. An email that leaves the
 // folder later (archived, filed or deleted) stays in the life log, as with Gmail. Calendar: a year
 // back and a year ahead, then only what changed.
+//
+// Teams chats, only when the Player ticks them (Chat.Read, which a person can allow for themself;
+// an organisation may still turn that off): for each chat message of the last 30 days, then only
+// what's new, who wrote, when, which chat and a short text (at most 300 characters). Channel
+// messages need an administrator's consent (ChannelMessage.Read.All), so Arise doesn't ask for
+// them. When the organisation refuses Teams, mail and calendar go on, and Accounts says so.
 
 import { MICROSOFT } from '../connect-config';
 import type { LifeEvent } from '../life/types';
@@ -23,11 +29,16 @@ import { goOn, hand, hash, takeBack } from './sink';
 import type { SvcState } from './state';
 
 // Only what the parts the Player picked need (User.Read: the account's name, to show it).
-export const scopeFor = (parts: string[]) => ['offline_access', 'User.Read', ...(parts.includes('mail') ? ['Mail.Read'] : []), ...(parts.includes('calendar') ? ['Calendars.Read'] : [])].join(' ');
+export const scopeFor = (parts: string[]) =>
+  ['offline_access', 'User.Read', ...(parts.includes('mail') ? ['Mail.Read'] : []), ...(parts.includes('calendar') ? ['Calendars.Read'] : []), ...(parts.includes('teams') ? ['Chat.Read'] : [])].join(' ');
 const ALL = ['calendar', 'mail'];
 const partsOf = (st: SvcState) => (st.parts.length ? st.parts : ALL);
 const DAY = 86_400_000;
 export const MAIL_BACK = 90 * DAY;
+export const TEAMS_BACK = 30 * DAY;
+export const TEAMS_CHATS = 40; // chats read per sync, those with the newest messages first
+// Set (in the cursors) when the organisation refused Teams: Accounts says so, and Arise stops asking.
+export const TEAMS_REFUSED = 'teams.refused';
 export const CAL_SPAN = 365 * DAY;
 const CAL_REFRESH = 30 * DAY;
 const PAGES = 20; // per part and sync, so a sync never runs long; the next one carries on
@@ -186,6 +197,7 @@ export async function sync(st: SvcState, ctx: Ctx, now = Date.now()) {
   }
   if (st.parts.includes('mail')) for (const f of FOLDERS) await syncFolder(st, ctx, f, now);
   if (st.parts.includes('calendar')) await syncCalendar(st, ctx, now);
+  if (st.parts.includes('teams') && !st.cursors[TEAMS_REFUSED]) await syncTeams(st, ctx, now);
 }
 
 // Follows one round of delta pages. Saves where it got to after each page.
@@ -313,4 +325,87 @@ async function syncCalendar(st: SvcState, ctx: Ctx, now: number) {
     await hand('microsoft', items.map(outlookCalendarEvent).filter((e): e is LifeEvent => !!e), { replace: true });
     await takeBack('microsoft', items.filter((e) => isGone(e) && typeof e.id === 'string').map((e) => `calendar:ms:${hash(e.id as string)}`));
   });
+}
+
+// ---------- Teams chats
+
+// A message's text, without its HTML, on one line.
+export function plainText(html: string): string {
+  return html
+    .replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// A chat's name: its topic, or who it's with (not the Player).
+export function chatName(raw: unknown, me: string): string {
+  const c = obj(raw);
+  const topic = text(c.topic, 120);
+  if (topic) return topic;
+  const others = arr(c.members)
+    .map(obj)
+    .filter((m) => m.userId !== me)
+    .map((m) => text(m.displayName, 60))
+    .filter(Boolean);
+  if (others.length) return others.length > 3 ? `${others.slice(0, 3).join(', ')} and ${others.length - 3} more` : others.join(', ');
+  return c.chatType === 'meeting' ? 'Meeting chat' : 'Chat';
+}
+
+// One chat message as a life event, or null (system messages, deleted ones, ones without text).
+export function teamsEvent(raw: unknown, chat: string, me: string): LifeEvent | null {
+  const m = obj(raw);
+  const id = typeof m.id === 'string' && m.id.length < 200 ? m.id : '';
+  if (!id || m.messageType !== 'message' || m.deletedDateTime) return null;
+  const at = Date.parse(String(m.createdDateTime || ''));
+  if (!Number.isFinite(at) || at <= 0) return null;
+  const body = obj(m.body);
+  const words = (body.contentType === 'html' ? plainText(String(body.content || '')) : text(body.content, 2000)).slice(0, 300);
+  if (!words) return null;
+  const user = obj(obj(m.from).user);
+  const mine = !!me && user.id === me;
+  const who = text(user.displayName, 120) || 'someone';
+  const meta: Record<string, string | number | boolean> = { app: 'teams', chat, direction: mine ? 'out' : 'in', from: mine ? 'me' : who };
+  if (!mine) meta.name = who;
+  return { id: `other:teams:${hash(`${chat}/${id}`)}`, source: 'other', kind: 'message', at, title: mine ? `Teams, ${chat}: you wrote` : `Teams, ${chat}: ${who} wrote`, detail: words, tier: 3, meta };
+}
+
+async function syncTeams(st: SvcState, ctx: Ctx, now: number) {
+  try {
+    const me = st.cursors['teams.me'] || text((await graph(st, ctx, `${GRAPH}/me?$select=id`, now)).id, 100);
+    st.cursors['teams.me'] = me;
+    const since = Number(st.cursors['teams.at']) || now - TEAMS_BACK;
+    const iso = (t: number) => new Date(t).toISOString().replace(/\.\d+Z$/, 'Z');
+    const list = await graph(st, ctx, `${GRAPH}/me/chats?$expand=members,lastMessagePreview&$orderby=${encodeURIComponent('lastMessagePreview/createdDateTime desc')}&$top=50`, now);
+    const chats = arr(list.value)
+      .map(obj)
+      .filter((c) => typeof c.id === 'string' && /^[\w:@.\-]{1,300}$/.test(c.id) && Date.parse(String(obj(c.lastMessagePreview).createdDateTime || '')) > since - 60_000)
+      .slice(0, TEAMS_CHATS);
+    for (const c of chats) {
+      const name = chatName(c, me);
+      let url = `${GRAPH}/me/chats/${encodeURIComponent(c.id as string)}/messages?$top=50&$orderby=${encodeURIComponent('lastModifiedDateTime desc')}&$filter=${encodeURIComponent(`lastModifiedDateTime gt ${iso(since - 60_000)}`)}`;
+      for (let page = 0; url && page < 4; page++) {
+        const data = await graph(st, ctx, url, now);
+        await hand('microsoft', arr(data.value).map((m) => teamsEvent(m, name, me)).filter((e): e is LifeEvent => !!e));
+        url = graphLink(data['@odata.nextLink']);
+      }
+    }
+    st.cursors['teams.at'] = String(now);
+    ctx.save();
+  } catch (e) {
+    // The organisation doesn't let people allow Teams for an app, or an administrator turned it
+    // off: mail and calendar go on, and Accounts says so.
+    if (e instanceof ConnectError && e.status === 403) {
+      st.cursors[TEAMS_REFUSED] = '1';
+      ctx.save();
+      return;
+    }
+    throw e;
+  }
 }

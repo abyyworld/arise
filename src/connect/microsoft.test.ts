@@ -302,3 +302,72 @@ describe('tokens running out', () => {
     expect(st.account).toBe('me@outlook.com');
   });
 });
+
+describe('Teams chats, when the Player ticks them', () => {
+  const chat = {
+    id: '19:8b081ef6-4792-4def-b2c9-c363a1bf41d5_877192bd-9183-47d3-a74c-8aa0426716cf@unq.gbl.spaces',
+    topic: null,
+    chatType: 'oneOnOne',
+    members: [
+      { userId: 'me-id', displayName: 'Me' },
+      { userId: 'alex-id', displayName: 'Alex Wilber' },
+    ],
+    lastMessagePreview: { createdDateTime: '2026-10-17T11:00:00Z' },
+  };
+  const quiet = { ...chat, id: '19:quiet@thread.v2', topic: 'Old project', chatType: 'group', lastMessagePreview: { createdDateTime: '2026-08-01T10:00:00Z' } };
+  const msg = (id: string, at: string, from: string, fromId: string, content: string, extra: Record<string, unknown> = {}) => ({ id, messageType: 'message', createdDateTime: at, lastModifiedDateTime: at, deletedDateTime: null, from: { user: { id: fromId, displayName: from } }, body: { contentType: 'html', content }, ...extra });
+
+  it('asks for Chat.Read only when Teams is ticked, and never for channel messages', () => {
+    expect(MS.scopeFor(['mail', 'calendar'])).not.toContain('Chat');
+    expect(MS.scopeFor(['mail', 'teams'])).toBe('offline_access User.Read Mail.Read Chat.Read');
+    expect(MS.scopeFor(['mail', 'calendar', 'teams'])).not.toContain('ChannelMessage');
+  });
+
+  it("turns a chat message into who, when, which chat and a short text, and skips system and deleted ones", () => {
+    const e = MS.teamsEvent(msg('1', '2026-10-17T11:00:00Z', 'Alex Wilber', 'alex-id', '<p>Are we still on for the <b>lab</b> at 3?&nbsp;</p>'), 'Alex Wilber', 'me-id')!;
+    expect(e).toMatchObject({ source: 'other', kind: 'message', at: Date.parse('2026-10-17T11:00:00Z'), title: 'Teams, Alex Wilber: Alex Wilber wrote', detail: 'Are we still on for the lab at 3?', tier: 3, meta: { app: 'teams', chat: 'Alex Wilber', direction: 'in', from: 'Alex Wilber', name: 'Alex Wilber' } });
+    expect(e.id).toMatch(/^other:teams:/);
+    expect(MS.teamsEvent(msg('2', '2026-10-17T11:01:00Z', 'Me', 'me-id', 'Yes!'), 'Alex Wilber', 'me-id')).toMatchObject({ title: 'Teams, Alex Wilber: you wrote', meta: { direction: 'out', from: 'me' } });
+    expect(MS.teamsEvent(msg('3', '2026-10-17T11:02:00Z', 'Me', 'me-id', 'x', { messageType: 'systemEventMessage' }), 'c', 'me-id')).toBeNull();
+    expect(MS.teamsEvent(msg('4', '2026-10-17T11:02:00Z', 'Me', 'me-id', 'x', { deletedDateTime: '2026-10-17T11:03:00Z' }), 'c', 'me-id')).toBeNull();
+    expect(MS.teamsEvent(msg('5', '2026-10-17T11:02:00Z', 'Me', 'me-id', '<p> </p>'), 'c', 'me-id')).toBeNull();
+    expect(MS.teamsEvent(msg('6', '2026-10-17T11:02:00Z', 'Me', 'me-id', 'y'.repeat(2000)), 'c', 'me-id')!.detail).toHaveLength(300);
+    expect(MS.chatName(quiet, 'me-id')).toBe('Old project');
+    expect(MS.chatName(chat, 'me-id')).toBe('Alex Wilber');
+  });
+
+  it('reads the chats with new messages, then only what is new', async () => {
+    net.on(/\/me\?\$select=id/, { body: { id: 'me-id' } });
+    net.on(/\/me\/chats\?/, (c) => {
+      expect(decodeURIComponent(c.url)).toContain('$orderby=lastMessagePreview/createdDateTime desc');
+      return { body: { value: [chat, quiet] } };
+    });
+    net.on(/\/me\/chats\/.+\/messages/, (c) => {
+      expect(decodeURIComponent(c.url)).toContain(`/me/chats/${chat.id}/messages`);
+      expect(decodeURIComponent(c.url)).toContain('$filter=lastModifiedDateTime gt 2026-09-17T11:59:00Z');
+      return { body: { value: [msg('1', '2026-10-17T11:00:00Z', 'Alex Wilber', 'alex-id', 'Lab at 3?'), msg('2', '2026-10-17T11:01:00Z', 'Me', 'me-id', 'Yes')] } };
+    });
+    const st = signedIn(['teams']);
+    await MS.sync(st, web, NOW);
+    expect(life.titles()).toEqual(['Teams, Alex Wilber: Alex Wilber wrote', 'Teams, Alex Wilber: you wrote']);
+    expect(st.cursors['teams.at']).toBe(String(NOW));
+    // (The quiet chat had nothing new, so it wasn't opened.)
+    expect(net.urls().filter((u) => u.includes('quiet'))).toEqual([]);
+  });
+
+  it("goes on with mail when the organisation refuses Teams, says so, and stops asking", async () => {
+    net.on(/\/me\?\$select=id/, { body: { id: 'me-id' } });
+    net.on(/\/me\/chats\?/, graphError('Forbidden', 403));
+    net.on(/\/me\/mailFolders\/inbox\/messages\/delta\?/, { body: { value: [lunch], '@odata.deltaLink': `${GRAPH}/me/mailFolders('inbox')/messages/delta?$deltatoken=d1` } });
+    net.on(/sentitems/, { body: { value: [], '@odata.deltaLink': `${GRAPH}/me/mailFolders('sentitems')/messages/delta?$deltatoken=s1` } });
+    const st = signedIn(['mail', 'teams']);
+    await MS.sync(st, web, NOW);
+    expect(life.titles()).toEqual(['Email from Alex Wilber: Lunch next week?']);
+    expect(st.cursors[MS.TEAMS_REFUSED]).toBe('1');
+    net.calls.length = 0;
+    net.on(/deltatoken=d1/, { body: { value: [], '@odata.deltaLink': `${GRAPH}/me/mailFolders('inbox')/messages/delta?$deltatoken=d1` } });
+    net.on(/deltatoken=s1/, { body: { value: [], '@odata.deltaLink': `${GRAPH}/me/mailFolders('sentitems')/messages/delta?$deltatoken=s1` } });
+    await MS.sync(st, web, NOW + 600_000);
+    expect(net.urls().some((u) => u.includes('/chats'))).toBe(false);
+  });
+});

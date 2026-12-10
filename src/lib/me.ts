@@ -15,6 +15,7 @@
 import { linkKey, open, seal, type Sealed } from './crypto';
 import { MAX_CT, newShareRef } from './share';
 import { cleanMeFiles, fileName, type MeFile } from './me-files';
+import { cleanMailRef, type MeMailRef } from './me-mail';
 import type { LifeTier } from '../life/types';
 
 export const FORMAT = 'arise.me/v1';
@@ -126,6 +127,7 @@ export interface MePayload {
   web?: MeWeb;
   rules?: MeRules;
   files?: MeFile[]; // the folder the Player shares with an AI app on the web (lib/me-files.ts)
+  mail?: MeMailRef; // their recent mail, sealed in parts, for an AI app on the web they let read it (lib/me-mail.ts)
   updated: number;
 }
 // Only on an app's web page: its own page and key, separate from its link, made when the Player
@@ -158,7 +160,7 @@ const webOut = (w: Partial<MeWeb> & Record<string, unknown>): MeWeb => {
 };
 const HEX64 = /^[0-9a-f]{64}$/;
 // Everything a payload may hold. Nothing else is ever sent (me.test.ts checks it).
-export const PAYLOAD_FIELDS = ['format', 'name', 'about', 'facts', 'goals', 'today', 'days', 'web', 'rules', 'files', 'updated'] as const;
+export const PAYLOAD_FIELDS = ['format', 'name', 'about', 'facts', 'goals', 'today', 'days', 'web', 'rules', 'files', 'mail', 'updated'] as const;
 
 // ---------- the Player's rules for one app
 
@@ -344,8 +346,9 @@ function withoutTopics(src: MeSource, topics: RuleTopic[]): MeSource {
   };
 }
 
-// `files`: the shared folder's files, only on an AI app's web page that may read them.
-export function buildMe(all: MeSource, c: MeChoice, now = Date.now(), web: MeWeb | null = null, rulesIn?: MeRules, files: MeFile[] | null = null): MePayload {
+// `files`: the shared folder's files, only on an AI app's web page that may read them. `mail`:
+// where its mail pack is, only on an AI app's web page that may read mail.
+export function buildMe(all: MeSource, c: MeChoice, now = Date.now(), web: MeWeb | null = null, rulesIn?: MeRules, files: MeFile[] | null = null, mail: MeMailRef | null = null): MePayload {
   const rules = cleanRules(rulesIn);
   const src = withoutTopics(all, (rules?.never || []).filter((a): a is RuleTopic => RULE_TOPICS.includes(a as RuleTopic)));
   const has = (s: Section) => c.sections.includes(s);
@@ -370,6 +373,7 @@ export function buildMe(all: MeSource, c: MeChoice, now = Date.now(), web: MeWeb
     ...(web ? { web: webOut(web as MeWeb & Record<string, unknown>) } : {}),
     ...(rules ? { rules } : {}),
     ...(web?.files?.read && files ? { files } : {}),
+    ...(web && mail ? { mail } : {}),
     updated: now,
   };
 }
@@ -421,6 +425,8 @@ export function cleanMe(raw: unknown): MePayload | null {
   const w = r.web && typeof r.web === 'object' ? (r.web as Record<string, unknown>) : null;
   if (w) out.web = webOut(w);
   if (out.web?.files?.read && Array.isArray(r.files)) out.files = cleanMeFiles(r.files);
+  const mail = out.web ? cleanMailRef(r.mail) : undefined;
+  if (mail) out.mail = mail;
   const rules = cleanRules(r.rules);
   if (rules) out.rules = rules;
   if (Array.isArray(r.days)) out.days = items(r.days, 31).flatMap((d) => (isDay(d.day) && lines(d.text, 1500) ? [{ day: d.day, text: lines(d.text, 1500) }] : []));

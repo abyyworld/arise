@@ -25,6 +25,8 @@ import * as ME from './lib/me';
 import { cleanAboutChoice, cleanFeedLog, cleanMeAsks, cleanMeLinks, cleanOffLater, MAX_FEED_SHOWN, MAX_ME_LINKS, type FeedLog, type LinkWeb, type MeAsk, type MeLink, type OffLater, type SharedParts } from './lib/validate';
 import { feedKey, newFeedToken, openEntry, tokenHash, type FeedEntry, type SealedEntry } from './lib/feed';
 import { FILE_MAX, filesKey, fromB64, INLINE_MAX, INLINE_TOTAL, MAX_FILES, newUpload, PART_BYTES, partCount, partId, sealPart, SHARED_MAX, toB64, type MeFile, type SavedFile } from './lib/me-files';
+import { accountsIn, chatItemOf, mailItemOf, MAIL_ID, packBytes, packMail, type Accounts, type MailPick, type MeChatItem, type MeMailItem, type MeMailRef } from './lib/me-mail';
+import { load as loadAccount } from './connect/state';
 import { CONNECTOR } from './connector-config';
 import { lifeStore, hasLifeStore } from './life/store-port';
 import type { LifeEvent } from './life/types';
@@ -282,7 +284,8 @@ export async function setChoice(id: string, choice: ME.MeChoice): Promise<boolea
 // from the app's link. Off, that page is emptied for good, after taking what the app left there.
 // True once the page says so; throws if it couldn't be updated.
 // The switches (lib/validate.ts LinkWeb): `read` (on unless false), `notes`, and for one folder
-// (`dir`), `fread` and `fwrite`. Those left out stay as they are (a new page: reading on, files off).
+// (`dir`), `fread` and `fwrite`, and `mail` (what of their mail, or null for none). Those left out
+// stay as they are (a new page: reading on, files and mail off).
 export interface WebPicks {
   notes: boolean;
   until?: number;
@@ -290,13 +293,15 @@ export interface WebPicks {
   dir?: string;
   fread?: boolean;
   fwrite?: boolean;
+  mail?: MailPick | null;
 }
-const picksOf = (web: WebPicks, was: Partial<LinkWeb> = {}): Pick<LinkWeb, 'notes' | 'read' | 'dir' | 'fread' | 'fwrite'> => {
+const picksOf = (web: WebPicks, was: Partial<LinkWeb> = {}): Pick<LinkWeb, 'notes' | 'read' | 'dir' | 'fread' | 'fwrite' | 'mail'> => {
   const read = web.read ?? was.read !== false;
   const dir = web.dir !== undefined ? web.dir || undefined : was.dir;
   const fread = (web.fread ?? !!was.fread) && !!dir;
   const fwrite = (web.fwrite ?? !!was.fwrite) && !!dir;
-  return { notes: web.notes === true, read: read ? undefined : false, dir, fread: fread || undefined, fwrite: fwrite || undefined };
+  const mail = web.mail !== undefined ? web.mail || undefined : was.mail;
+  return { notes: web.notes === true, read: read ? undefined : false, dir, fread: fread || undefined, fwrite: fwrite || undefined, mail };
 };
 const tidy = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
@@ -324,7 +329,7 @@ export async function setWeb(id: string, web: WebPicks | null): Promise<boolean>
     const { doc, sig } = await page(ref, full, user.uid);
     const { fb } = A.firebase();
     await fb.setDoc(pageRef(ref.id), doc);
-    const next: LinkWeb = { ...base, sig: base.fread || base.fwrite ? undefined : sig, sent: doc.updated };
+    const next: LinkWeb = { ...base, sig: base.fread || base.fwrite || base.mail ? undefined : sig, sent: doc.updated };
     saveLinks(links().map((x) => (x.id === l.id && x.key === l.key ? { ...x, web: tidy(next) } : x)));
   }
   await refresh();
@@ -487,6 +492,8 @@ async function updateWeb(l: MeLink, uid: string) {
     return;
   }
   const { folder, files, parts } = await shared(w, uid);
+  const mail = await mailShared(l, w, uid);
+  if (mail.parts) parts[MAIL_ID] = mail.parts;
   const web = webNow(l, Date.now(), folder);
   // Parts made just now are noted first, so they can be turned off whatever happens next; those
   // they replace go off with the next update, once the page points to the new ones.
@@ -496,7 +503,7 @@ async function updateWeb(l: MeLink, uid: string) {
     if (replaced.length) putOff(replaced.map((id) => ({ id, owner: uid })));
     patchWeb(l.id, w.id, { parts: kept });
   }
-  const full = ME.buildMe(sourceNow(), webChoice(l), Date.now(), web, l.rules, files);
+  const full = ME.buildMe(sourceNow(), webChoice(l), Date.now(), web, l.rules, files, mail.ref);
   const sig = sigOf(full);
   const stale = Object.entries(kept).filter(([id]) => !parts[id]);
   if (w.sig === sig && !stale.length) return;
@@ -523,6 +530,51 @@ async function updateWeb(l: MeLink, uid: string) {
     patchWeb(l.id, w.id, { parts: Object.keys(parts).length ? parts : undefined });
   }
 }
+
+// ---------- mail an app on the web may read (lib/me-mail.ts)
+
+const DAY_MS = 86_400_000;
+// Mail comes in all day: a new pack goes up at most this often, unless what was picked changed.
+const MAIL_GAP = 10 * 60_000;
+const mailSent = new Map<string, { at: number; key: string; v: string; ref: MeMailRef }>(); // by web page
+
+// Which account each app's mail came from, as Accounts shows it.
+function mailAccounts(): Accounts {
+  const g = loadAccount('google');
+  const m = loadAccount('microsoft');
+  return { ...(g.account ? { gmail: g.account } : {}), ...(m.account ? { outlook: m.account, teams: m.account } : {}) };
+}
+
+const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+// The app's mail pack, from the life log, and its parts, sent now if it changed. Nothing while
+// Mail is off for the app, or in a build without the life log.
+async function mailShared(l: MeLink, w: LinkWeb, uid: string): Promise<{ ref: MeMailRef | null; parts?: SharedParts }> {
+  if (!w.mail || !hasLifeStore()) return { ref: null };
+  const now = Date.now();
+  const had = w.parts?.[MAIL_ID];
+  const never = (l.rules?.never || []).filter((a): a is ME.RuleTopic => ME.RULE_TOPICS.includes(a as ME.RuleTopic));
+  const key = JSON.stringify([w.mail, never]);
+  const last = mailSent.get(w.id);
+  if (had && last && last.key === key && last.v === had.v && now - last.at < MAIL_GAP) return { ref: last.ref, parts: had };
+  const L = await import('./life/log');
+  const events = await L.eventsBetween(now - w.mail.days * DAY_MS, now + 3_600_000, { sources: ['email', 'other'], kinds: ['message'], limit: 20000 });
+  const accounts = mailAccounts();
+  const src = {
+    mail: events.map((e) => mailItemOf(e, accounts)).filter((m): m is MeMailItem => !!m),
+    teams: events.map((e) => chatItemOf(e, accounts)).filter((c): c is MeChatItem => !!c),
+  };
+  const pack = packMail(src, w.mail, now, (t) => ME.aboutTopic(t, never), never.includes('health'));
+  const bytes = await packBytes(pack);
+  const h = hex(await crypto.subtle.digest('SHA-256', bytes));
+  const parts = had && had.h === h ? had : await sendParts(w, uid, MAIL_ID, bytes, h);
+  const ref: MeMailRef = { v: parts.v, n: parts.n, size: bytes.length, days: w.mail.days, count: pack.mail.length, ...(w.mail.teams ? { chats: pack.teams.length } : {}), accounts: accountsIn(pack) };
+  if (mailSent.size > 50) mailSent.clear();
+  mailSent.set(w.id, { at: now, key, v: parts.v, ref });
+  return { ref, parts };
+}
+// Whether any app on the web reads mail now, so the pages follow new mail by themselves.
+const readsMail = () => links().some((l) => l.web?.mail && !l.web.off);
 
 // ---------- the folder shared with an app on the web (lib/me-files.ts)
 
@@ -636,12 +688,15 @@ export const connectorAddress = (l: Pick<MeLink, 'web'>) => (l.web ? `${CONNECTO
 let reachable: boolean | null = null;
 let keepsRules: boolean | null = null;
 let doesFiles: boolean | null = null;
+let doesMail: boolean | null = null;
 let checking: Promise<boolean> | null = null;
 export const connectorReachable = () => reachable;
 export const connectorKeepsRules = () => keepsRules;
 // Whether it serves files (its /health says `files`, from 1.2.0). Until it does, the file
 // switches wait for its update.
 export const connectorDoesFiles = () => doesFiles;
+// Whether it serves mail (its /health says `mail`, from 1.3.0).
+export const connectorDoesMail = () => doesMail;
 export function checkConnector(): Promise<boolean> {
   if (!CONNECTOR.server) return Promise.resolve((reachable = false));
   checking ||= fetch(`${CONNECTOR.server.replace(/\/+$/, '')}/health`, { cache: 'no-store', credentials: 'omit' })
@@ -650,6 +705,7 @@ export function checkConnector(): Promise<boolean> {
       if (h?.name !== 'arise-connector') return false;
       keepsRules = Array.isArray(h.features) && h.features.includes('rules');
       doesFiles = Array.isArray(h.features) && h.features.includes('files');
+      doesMail = Array.isArray(h.features) && h.features.includes('mail');
       return true;
     })
     .catch(() => false)
@@ -872,4 +928,8 @@ export function initMe() {
     .catch(() => []);
   // Today's quests and the last 7 days move on by themselves.
   soon();
+  // New mail comes into the life log from the linked accounts: an app that reads mail follows it.
+  setInterval(() => {
+    if (readsMail() && document.visibilityState === 'visible') soon();
+  }, 15 * 60_000);
 }

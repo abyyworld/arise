@@ -215,7 +215,7 @@ describe('Connected apps', () => {
     // A switch for each thing it may do: only reading is on to start with, and the file switches
     // wait for a connector that serves files.
     const perms = () => [...document.querySelectorAll<HTMLButtonElement>('.sheet-body [data-act="me-web-perm"]')].map((b) => `${b.dataset.p} ${b.getAttribute('aria-pressed')}${b.disabled ? ' disabled' : ''}`);
-    expect(perms()).toEqual(['read true', 'notes false', 'fread false disabled', 'fwrite false disabled']);
+    expect(perms()).toEqual(['read true', 'notes false', 'fread false disabled', 'fwrite false disabled', 'mail false disabled']);
     expect(text('.sheet-body')).toContain("Needs the connector update. Until it's there, apps on the web can't read or save files.");
     expect(text('.sheet-body [data-act="me-web-days"][aria-pressed="true"]')).toBe('A month');
     expect(ME.links()[0].web).toBeUndefined(); // nothing changes until Turn it on
@@ -359,7 +359,7 @@ describe('Connected apps', () => {
     let sealed: object[] = [];
     vi.stubGlobal('fetch', async (u: string) => {
       const url = String(u);
-      if (url.endsWith('/health')) return new Response(JSON.stringify({ ok: true, name: 'arise-connector', version: '1.2.0', features: ['rules', 'files'] }));
+      if (url.endsWith('/health')) return new Response(JSON.stringify({ ok: true, name: 'arise-connector', version: '1.3.0', features: ['rules', 'files', 'mail'] }));
       if (/\/feed\/[^/]+$/.test(url)) return new Response(JSON.stringify({ entries: sealed }));
       return new Response('{}');
     });
@@ -380,17 +380,17 @@ describe('Connected apps', () => {
     const perms = () => [...document.querySelectorAll<HTMLButtonElement>('.sheet-body [data-act="me-web-perm"]')].map((b) => `${b.dataset.p} ${b.getAttribute('aria-pressed')}${b.disabled ? ' disabled' : ''}`);
     // The file switches wait for a folder.
     await vi.waitFor(() => expect(document.querySelector('#meWebDir option[value]:not([value=""])')).not.toBeNull());
-    expect(perms()).toEqual(['read true', 'notes false', 'fread false disabled', 'fwrite false disabled']);
+    expect(perms()).toEqual(['read true', 'notes false', 'fread false disabled', 'fwrite false disabled', 'mail false']);
     expect(text('.sheet-body')).not.toContain('Needs the connector update');
     const pick = document.getElementById('meWebDir') as HTMLSelectElement;
     pick.value = dir;
     pick.dispatchEvent(new Event('change', { bubbles: true }));
-    await vi.waitFor(() => expect(perms()).toEqual(['read true', 'notes false', 'fread false', 'fwrite false']));
+    await vi.waitFor(() => expect(perms()).toEqual(['read true', 'notes false', 'fread false', 'fwrite false', 'mail false']));
     expect(text('.sheet-body [data-act="me-web-perm"][data-p="fread"] small')).toBe('Only the files in the one folder you pick below, up to 1 MB each, sealed for this app. Nothing else of Photos and files.');
     click('.sheet-body [data-act="me-web-perm"][data-p="read"]');
     click('.sheet-body [data-act="me-web-perm"][data-p="fread"]');
     click('.sheet-body [data-act="me-web-perm"][data-p="fwrite"]');
-    expect(perms()).toEqual(['read false', 'notes false', 'fread true', 'fwrite true']);
+    expect(perms()).toEqual(['read false', 'notes false', 'fread true', 'fwrite true', 'mail false']);
     expect(ME.links()[0].web).toBeUndefined(); // nothing changes until Turn it on
     click('.sheet-body [data-act="me-web-on"]');
     await vi.waitFor(() => expect(document.getElementById('meWebIn')).not.toBeNull(), { timeout: 5000 });
@@ -453,8 +453,9 @@ describe('Connected apps', () => {
     await vi.waitFor(() => expect(ME.connectorDoesFiles()).toBe(false));
     await vi.waitFor(() => expect(document.querySelector('#meWebDir option[value]:not([value=""])')).not.toBeNull());
     expect((document.getElementById('meWebDir') as HTMLSelectElement).disabled).toBe(true);
-    expect([...document.querySelectorAll<HTMLButtonElement>('.sheet-body [data-act="me-web-perm"]')].map((b) => `${b.dataset.p} ${b.disabled}`)).toEqual(['read false', 'notes false', 'fread true', 'fwrite true']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.sheet-body [data-act="me-web-perm"]')].map((b) => `${b.dataset.p} ${b.disabled}`)).toEqual(['read false', 'notes false', 'fread true', 'fwrite true', 'mail true']);
     expect(text('.sheet-body')).toContain("Needs the connector update. Until it's there, apps on the web can't read or save files.");
+    expect(text('.sheet-body')).toContain("Needs the connector update. Until it's there, apps on the web can't read your mail.");
     click('.sheet-body [data-act="me-web-on"]');
     await vi.waitFor(() => expect(document.getElementById('meWebIn')).not.toBeNull(), { timeout: 5000 });
     expect(ME.links()[0].web).not.toHaveProperty('fread');

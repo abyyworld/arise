@@ -68,6 +68,7 @@ function card(id: ServiceId): string {
     lines.push(`<small>Connected${who}${what ? ` (${esc(what)})` : ''}. ${st.last ? `Last sync ${ago(st.last)}` : 'Not synced yet'}. ${items(st.count)} so far.</small>`);
     if (st.needs === 'reconnect') buttons.push(btn('acct-connect', id, 'Connect again', 'primary'));
     else buttons.push(`<button class="btn small primary" data-act="acct-sync" data-s="${id}" ${busy(id) ? 'disabled' : ''}>${icon('refresh')} Sync now</button>`);
+    if (id === 'microsoft' && st.parts.includes('teams') && st.cursors[MS.TEAMS_REFUSED]) lines.push("<small>Teams: your organisation doesn't let Arise read your chats. Mail and calendar still sync.</small>");
     if (id === 'google' && st.needs !== 'reconnect') {
       if (st.parts.includes('drive')) {
         const n = DRIVE.picks(st).length;
@@ -249,6 +250,7 @@ async function signInDevice(parts: string[]) {
       if (r === 'slow') wait += 5000;
       if (r === 'done') {
         st.parts = parts;
+        delete st.cursors[MS.TEAMS_REFUSED];
         st.account = ''; // who it is: checked on the first sync (another account starts afresh)
         closeSheet();
         toast('Microsoft is linked. Getting your data…');

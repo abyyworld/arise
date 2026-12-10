@@ -38,10 +38,11 @@ export const INFO: Record<ServiceId, Info> = {
   },
   microsoft: {
     name: 'Microsoft (Outlook)',
-    reads: 'Outlook calendar events, and for each email: who wrote, the subject, date and a short preview. Never the whole email. Work, school or personal accounts.',
+    reads: 'Outlook calendar events, and for each email: who wrote, the subject, date and a short preview. Never the whole email. If you like, your Teams chats: who wrote, when and a short text. Work, school or personal accounts. If Microsoft asks for an administrator\'s approval, connect again without Teams chats.',
     parts: [
       { id: 'calendar', label: 'Calendar' },
       { id: 'mail', label: 'Outlook email' },
+      { id: 'teams', label: 'Teams chats', off: true },
     ],
     gap: 10 * 60_000,
   },
@@ -176,6 +177,7 @@ export async function finish(done: Done): Promise<boolean> {
       const code = params.get('code');
       if (!code || !pending.verifier) throw new ConnectError('auth', "The sign-in didn't work. Try again.");
       st.parts = pending.parts.length ? pending.parts : ['calendar', 'mail'];
+      delete st.cursors[MS.TEAMS_REFUSED];
       await MS.redeem(st, code, pending.verifier, redirectUri(), st.parts);
     } else return false;
   } catch (e) {

@@ -28,7 +28,7 @@ const unb64url = (s: string) => unb64(s.replace(/-/g, '+').replace(/_/g, '/') + 
 // to ask them about first. Arise only adds it once they allow it. (An Arise from before rules
 // doesn't know 'ask', so it leaves such an entry alone rather than add it.) 'save_file' carries the
 // file the app saved, for the folder the Player shares with it.
-export const FEED_TOOLS = ['about_me', 'my_goals', 'recent_days', 'search', 'fetch', 'add_note', 'add_todo', 'ask', 'list_files', 'read_file', 'save_file'] as const;
+export const FEED_TOOLS = ['about_me', 'my_goals', 'recent_days', 'search', 'fetch', 'add_note', 'add_todo', 'ask', 'list_files', 'read_file', 'save_file', 'recent_mail', 'search_mail', 'recent_teams'] as const;
 export type FeedTool = (typeof FEED_TOOLS)[number];
 export const ASK_WANTS = ['add_note', 'add_todo', 'save_file'] as const;
 export type AskWant = (typeof ASK_WANTS)[number];
@@ -146,6 +146,9 @@ export const TOOL_WORDS: Record<FeedTool, string> = {
   list_files: 'listed your shared files',
   read_file: 'read a file',
   save_file: 'saved a file',
+  recent_mail: 'read your recent mail',
+  search_mail: 'searched your mail',
+  recent_teams: 'read your Teams chats',
 };
 
 // A request in a few words: "add a to-do", "save a file".

@@ -15,6 +15,7 @@ import { meHTML, exactHTML } from '../me-html';
 import { esc, icon, openSheet, closeSheet, toast } from '../ui.js';
 import { TOOL_WORDS, WANT_WORDS } from '../lib/feed';
 import { FILE_MAX, SAVE_MAX } from '../lib/me-files';
+import { MAIL_DAYS, MAIL_DEFAULT, skipList } from '../lib/me-mail';
 import { hasLifeStore } from './store-port';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
@@ -166,13 +167,13 @@ function webLine(l) {
   const last = ME.feedOf(l.id).at(-1);
   const ended = !ME.webNow(l);
   const w = l.web;
-  const may = [w.read === false ? "doesn't read about you" : '', w.notes ? 'may add notes and to-dos' : '', w.fread ? 'may read your shared files' : '', w.fwrite ? 'may save files' : ''].filter(Boolean);
+  const may = [w.read === false ? "doesn't read about you" : '', w.notes ? 'may add notes and to-dos' : '', w.fread ? 'may read your shared files' : '', w.fwrite ? 'may save files' : '', w.mail ? 'may read your mail' : ''].filter(Boolean);
   return `<p class="muted small">${ended ? `On the web${w.until ? ` until ${esc(whenDay(w.until))}` : ''}, now ended.` : `On the web${w.until ? ` until ${esc(whenDay(w.until))}` : ''}${may.length ? `, ${may.join(', ')}` : ''}.`}${last ? ` Last used ${esc(when(last.at))}.` : ''}</p>`;
 }
 
 // What an app on the web may do, in a sentence.
 function mayText(w) {
-  const can = [w.read !== false ? 'read what you picked' : '', w.notes ? 'add notes and to-dos' : '', w.fread ? 'read the files in your shared folder' : '', w.fwrite ? (w.fread ? 'save files there' : 'save files in your shared folder') : ''].filter(Boolean);
+  const can = [w.read !== false ? 'read what you picked' : '', w.notes ? 'add notes and to-dos' : '', w.fread ? 'read the files in your shared folder' : '', w.fwrite ? (w.fread ? 'save files there' : 'save files in your shared folder') : '', w.mail ? `read your mail of the last ${w.mail.days} days` : ''].filter(Boolean);
   if (!can.length) return 'It may do nothing yet. Turn on what it may do below.';
   if (can.length === 1 && w.read !== false) return 'It only reads.';
   return `It may ${can.length > 1 ? `${can.slice(0, -1).join(', ')} and ${can.at(-1)}` : can[0]}.`;
@@ -433,6 +434,27 @@ function sheetHTML() {
 
 // What the app may do, a switch for each, and for how long it's on.
 const NEEDS_FILES_UPDATE = "Needs the connector update. Until it's there, apps on the web can't read or save files.";
+const NEEDS_MAIL_UPDATE = "Needs the connector update. Until it's there, apps on the web can't read your mail.";
+
+// Mail: off, or on with how far back, what to leave out, and the two ticks of its own.
+function mailPicksHTML(w) {
+  const ok = ME.connectorDoesMail() === true;
+  const m = w.mail;
+  const head = switchRow(
+    'mail',
+    !!m,
+    'Read your mail',
+    'Recent email from the Gmail and Outlook accounts you linked in Accounts: who wrote, the subject, the date, a short preview and which account. Never the whole email. Mail from the NHS, your GP, pharmacies and clinics stays out.',
+    !ok && !m,
+  );
+  if (!m) return `${head}${ok ? '' : `<p class="error small">${esc(NEEDS_MAIL_UPDATE)}</p>`}`;
+  return `${head}
+    <div class="seg" role="group" aria-label="How far back">${MAIL_DAYS.map((d) => `<button class="${m.days === d ? 'on' : ''}" data-act="me-web-mdays" data-d="${d}" aria-pressed="${m.days === d}">Last ${d} days</button>`).join('')}</div>
+    <label class="field"><span class="k">Leave out</span><input id="meWebSkip" type="text" maxlength="600" autocomplete="off" placeholder="Senders, labels or accounts, with commas" value="${esc(m.skip.join(', '))}"></label>
+    ${switchRow('mhealth', m.health, 'Health mail too', 'Mail from the NHS, your GP, pharmacies, clinics and dentists. Your rules still win: if they say never about your health, it stays out.')}
+    ${switchRow('mteams', m.teams, 'Teams chats too', 'Your Microsoft Teams chat messages, if you ticked Teams chats for Microsoft in Accounts: who wrote, when and a short text.')}
+    ${ok ? '' : `<p class="error small">${esc(NEEDS_MAIL_UPDATE)}</p>`}`;
+}
 const kb = (n) => (n >= 1048576 ? `${Math.round(n / 1048576)} MB` : `${Math.round(n / 1024)} KB`);
 function switchRow(p, on, title, small, disabled = false) {
   return `<button class="toggle-row" data-act="me-web-perm" data-p="${p}" aria-pressed="${on}" ${disabled ? 'disabled' : ''}><span><b>${esc(title)}</b><small>${esc(small)}</small></span><span class="switch ${on ? 'on' : ''}"></span></button>`;
@@ -463,6 +485,7 @@ function webPicksHTML(w) {
     ${folders.length || !files ? '' : '<button class="btn ghost small" data-act="me-web-mkdir">Make a folder for it</button>'}`
         : ''
     }
+    ${life ? mailPicksHTML(w) : ''}
     <p class="label">For how long</p>
     <div class="seg" role="group" aria-label="For how long">${ENDS.map(([d, t]) => `<button class="${w.days === d ? 'on' : ''}" data-act="me-web-days" data-d="${d}" aria-pressed="${w.days === d}">${t}</button>`).join('')}</div>`;
 }
@@ -766,10 +789,20 @@ export async function handleAction(act, el) {
       void ME.checkConnector().then(repaintSheet);
       return true;
     case 'me-web-perm': {
-      if (!sheet || !['read', 'notes', 'fread', 'fwrite'].includes(d.p)) return true;
+      if (!sheet || !['read', 'notes', 'fread', 'fwrite', 'mail', 'mhealth', 'mteams'].includes(d.p)) return true;
       const l = ME.links().find((x) => x.id === sheet.id);
       const w = sheet.mode === 'web' ? sheet.web : l?.web;
       if (!w) return true;
+      if (d.p === 'mail') {
+        await setMail(w.mail ? null : { ...MAIL_DEFAULT }, w.mail ? 'off' : 'on');
+        return true;
+      }
+      if (d.p === 'mhealth' || d.p === 'mteams') {
+        if (!w.mail) return true;
+        const k = d.p === 'mhealth' ? 'health' : 'teams';
+        await setMail({ ...w.mail, [k]: !w.mail[k] }, `${k}-${w.mail[k] ? 'off' : 'on'}`);
+        return true;
+      }
       const on = d.p === 'read' ? w.read === false : !w[d.p];
       await setPerm(d.p, on);
       return true;
@@ -806,15 +839,25 @@ export async function handleAction(act, el) {
       });
       return true;
     }
+    case 'me-web-mdays': {
+      const l = sheet && ME.links().find((x) => x.id === sheet.id);
+      const w = sheet?.mode === 'web' ? sheet.web : l?.web;
+      const days = Number(d.d);
+      if (!w?.mail || !MAIL_DAYS.includes(days) || w.mail.days === days) return true;
+      await setMail({ ...w.mail, days }, 'days');
+      return true;
+    }
     case 'me-web-on':
       await busy(async (s) => {
         const until = untilFor(s.web.days);
         const files = ME.connectorDoesFiles() === true && hasLifeStore() && s.web.dir;
+        const mail = ME.connectorDoesMail() === true && hasLifeStore() && s.web.mail;
         await ME.setWeb(s.id, {
           notes: s.web.notes && hasLifeStore(),
           ...(until ? { until } : {}),
           read: s.web.read !== false,
           ...(files ? { dir: s.web.dir, fread: !!s.web.fread, fwrite: !!s.web.fwrite } : {}),
+          ...(mail ? { mail: s.web.mail } : {}),
         });
         s.mode = 'view';
         s.webDays = s.web.days;
@@ -882,8 +925,42 @@ async function setDir(dir) {
   });
 }
 
+// What of their mail an app on the web may read: on the sheet before the web is on, or straight
+// away once it is. `said`: which change, for the toast.
+async function setMail(mail, said) {
+  const l = sheet && ME.links().find((x) => x.id === sheet.id);
+  if (!l) return;
+  if (sheet.mode === 'web') {
+    sheet.web = { ...sheet.web, mail: mail || undefined };
+    repaintSheet();
+    return;
+  }
+  if (!l.web) return;
+  await busy(async (s) => {
+    await ME.setWeb(s.id, { notes: l.web.notes && hasLifeStore(), ...(l.web.until ? { until: l.web.until } : {}), mail });
+    toast(MAIL_SAID[said]?.(l.app, mail) || `Saved for ${l.app}.`);
+  });
+}
+const MAIL_SAID = {
+  on: (a, m) => `${a} may read your mail of the last ${m.days} days now.`,
+  off: (a) => `${a} can't read your mail now.`,
+  days: (a, m) => `${a} gets your mail of the last ${m.days} days now.`,
+  'health-on': (a) => `${a} gets your health mail too now.`,
+  'health-off': (a) => `${a} doesn't get your health mail now.`,
+  'teams-on': (a) => `${a} gets your Teams chats too now.`,
+  'teams-off': (a) => `${a} doesn't get your Teams chats now.`,
+  skip: (a, m) => (m.skip.length ? `${a} doesn't get mail from: ${m.skip.join(', ')}.` : `${a} gets all your mail now.`),
+};
+
 globalThis.document?.addEventListener('change', (e) => {
   if (e.target?.id === 'meWebDir') void setDir(e.target.value || '');
+  if (e.target?.id === 'meWebSkip' && sheet) {
+    const l = ME.links().find((x) => x.id === sheet.id);
+    const w = sheet.mode === 'web' ? sheet.web : l?.web;
+    if (!w?.mail) return;
+    const skip = skipList(e.target.value);
+    if (skip.join(',') !== w.mail.skip.join(',')) void setMail({ ...w.mail, skip }, 'skip');
+  }
 });
 
 // Typing in the About me text keeps it as typed, until what goes in changes.

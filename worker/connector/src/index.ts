@@ -26,11 +26,17 @@
 // one is in sealed parts, each a page of its own in the cloud, which this fetches and opens only
 // while it answers, with a key made from the page's key. A file the app saves goes into the log,
 // sealed like a note, for their Arise to put in that folder. It keeps no file.
+//
+// Mail (1.3.0), only when the Player turned Mail on for that app: the page says where a pack of
+// their recent email is (src/lib/me-mail.ts): who wrote, the subject, the date and the short
+// preview, never the body, and their Teams chats with their own tick. The pack is in sealed parts
+// like a bigger file, which this fetches and opens only while it answers. It keeps none of it.
 
 import { createServer } from '../../../mcp/core.mjs';
 import { CLOUD, parseMeLink, readMe } from '../../../public/me.js';
 import { clientName, feedKey, sealEntry, tokenHash, type FeedEntry, type FeedTool, type SealedEntry } from '../../../src/lib/feed';
 import { filesKey, fromB64, joinParts, openPart, partId, type MeFile, type SavedFile } from '../../../src/lib/me-files';
+import { cleanMailRef, MAIL_ID, readPack, type MailPack } from '../../../src/lib/me-mail';
 
 export interface Env {
   ALLOWED_ORIGINS: string; // the Arise app's own addresses, comma-separated (for reading the feed back)
@@ -67,9 +73,10 @@ export interface Deps {
 }
 
 // 1.1.0: the Player's rules (ask first, never, house rules). 1.2.0: files (list_files, read_file,
-// save_file). Arise reads `rules` and `files` from /health to know this connector does them.
-export const VERSION = '1.2.0';
-export const FEATURES = ['rules', 'files'] as const;
+// save_file). 1.3.0: mail (recent_mail, search_mail, recent_teams). Arise reads `rules`, `files`
+// and `mail` from /health to know this connector does them.
+export const VERSION = '1.3.0';
+export const FEATURES = ['rules', 'files', 'mail'] as const;
 const MAX_BODY = 1024 * 1024; // (a file to save, in base64, is the biggest thing an app sends)
 const PAGE_MS = 15_000; // a page read is reused this long, so a burst of calls reads it once
 const KEEP_MS = 60 * 86_400_000;
@@ -117,7 +124,10 @@ async function page(link: string, deps: Deps) {
   pages.set(link, { at: now, me });
   return me;
 }
-export const forgetPages = () => pages.clear();
+export const forgetPages = () => {
+  pages.clear();
+  packs.clear();
+};
 
 // The page, if it's on for the web now. Otherwise an error the app is shown.
 async function webPage(link: string, deps: Deps) {
@@ -165,6 +175,31 @@ async function fileBytes(ref: { id: string; key: string }, f: MeFile, deps: Deps
   const bytes = joinParts(parts);
   if (bytes.length !== f.size) throw Object.assign(new Error(GONE), { say: GONE });
   return bytes;
+}
+
+// Their mail pack, from its sealed parts. Kept for a moment by upload, like the page.
+const NO_MAIL = "Their mail isn't there right now. Ask them to open Arise, so it sends it again.";
+const packs = new Map<string, { at: number; pack: MailPack }>();
+async function mailPack(ref: { id: string; key: string }, raw: unknown, deps: Deps): Promise<MailPack> {
+  const m = cleanMailRef(raw);
+  if (!m) throw Object.assign(new Error('no mail'), { say: NO_MAIL });
+  const now = (deps.now || Date.now)();
+  const at = `${ref.id}/${m.v}`;
+  const hit = packs.get(at);
+  if (hit && now - hit.at < PAGE_MS) return hit.pack;
+  const key = await filesKey(ref.id, ref.key);
+  const parts: Uint8Array[] = [];
+  try {
+    for (let i = 0; i < m.n; i++) parts.push(await openPart(key, ref.id, MAIL_ID, m.v, i, m.n, await sealedPage(await partId(ref.id, ref.key, MAIL_ID, m.v, i), deps)));
+  } catch {
+    throw Object.assign(new Error('no mail'), { say: NO_MAIL });
+  }
+  const bytes = joinParts(parts);
+  const pack = bytes.length === m.size ? await readPack(bytes) : null;
+  if (!pack) throw Object.assign(new Error('bad mail'), { say: NO_MAIL });
+  if (packs.size > 50) packs.clear();
+  packs.set(at, { at: now, pack });
+  return pack;
 }
 
 // ---------- /mcp/<id>.<key>
@@ -219,6 +254,7 @@ async function mcp(req: Request, env: Env, ref: { id: string; key: string }, dep
       noted = true;
     },
     readFile: (f: MeFile) => fileBytes(ref, f, deps),
+    readMail: (me: { mail?: unknown }) => mailPack(ref, me?.mail, deps),
     saveFile: async (file: SavedFile) => {
       const { hash, sealed: s } = await sealed({ at: now(), tool: 'save_file', ok: true, ...(client ? { client } : {}), file });
       await append(env, ref.id, hash, s, true, true);
@@ -226,7 +262,7 @@ async function mcp(req: Request, env: Env, ref: { id: string; key: string }, dep
     },
     onCall: async (name: string, ok: boolean) => {
       if ((name === 'add_note' || name === 'add_todo' || name === 'save_file') && noted) return;
-      if (!['about_me', 'my_goals', 'recent_days', 'search', 'fetch', 'add_note', 'add_todo', 'list_files', 'read_file', 'save_file'].includes(name)) return;
+      if (!['about_me', 'my_goals', 'recent_days', 'search', 'fetch', 'add_note', 'add_todo', 'list_files', 'read_file', 'save_file', 'recent_mail', 'search_mail', 'recent_teams'].includes(name)) return;
       // Nothing is logged for a page that isn't on for the web: there's nobody to show it to.
       if (!ok && !pages.get(link)?.me.web) return;
       const { hash, sealed: s } = await sealed({ at: now(), tool: name as FeedTool, ok, ...(client ? { client } : {}) });

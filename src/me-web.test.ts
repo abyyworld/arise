@@ -539,4 +539,60 @@ describe('files on the web', () => {
     expect(page.web).toEqual({ notes: false, feed: w.fh });
     expect(page).not.toHaveProperty('files');
   });
+
+  it('lets the app read the mail picked for it, in sealed parts, and nothing of it once Mail is off', async () => {
+    const c = connector();
+    const a = await device();
+    const L = await import('./life/log');
+    const { gmailEvent } = await import('./connect/google');
+    const { outlookEvent, teamsEvent } = await import('./connect/microsoft');
+    const STATE = await import('./connect/state');
+    STATE.save('google', { ...STATE.blank(), on: true, account: 'sam@example.com', parts: ['mail'] });
+    const now = Date.now();
+    const gm = (id: string, ago: number, from: string, subject: string, snippet: string) =>
+      gmailEvent({ id, internalDate: String(now - ago), labelIds: ['INBOX', 'IMPORTANT'], snippet, payload: { headers: [{ name: 'From', value: from }, { name: 'Subject', value: subject }] } })!;
+    await L.addEvents([
+      gm('aaa111', 2 * 3_600_000, 'Jane <jane@example.com>', 'Lab report due Friday', 'A reminder that the report is due.'),
+      gm('bbb222', 3_600_000, 'NHS App <noreply@nhs.net>', 'Appointment confirmed', 'Your appointment'),
+      gm('ccc333', 40 * DAY, 'Old <old@example.com>', 'From long ago', 'x'),
+      outlookEvent({ id: 'o1', receivedDateTime: new Date(now - 4 * 3_600_000).toISOString(), subject: 'Timetable change', bodyPreview: 'Room moved', from: { emailAddress: { name: 'School', address: 'office@uni.ac.uk' } } }, 'inbox')!,
+      teamsEvent({ id: 't1', messageType: 'message', createdDateTime: new Date(now - 600_000).toISOString(), from: { user: { id: 'x', displayName: 'Alex' } }, body: { contentType: 'text', content: 'Lab at 3?' } }, 'Robotics group', 'me')!,
+    ]);
+    const l = await a.ME.connect('Claude', LINK_DEFAULT);
+    await a.ME.setWeb(l.id, { notes: false, mail: { days: 30, skip: [], health: false, teams: false } });
+    const w = a.ME.links()[0].web!;
+    expect(w.mail).toEqual({ days: 30, skip: [], health: false, teams: false });
+    const page = await read(w);
+    expect(page.mail).toMatchObject({ days: 30, count: 2, accounts: ['Gmail (sam@example.com)', 'Outlook'] });
+    expect(page.mail).not.toHaveProperty('chats');
+    // Only the parts' address in the page; the parts are sealed pages of their own.
+    const parts = w.parts!['arise-mail-pack-000000'];
+    expect(parts.ids).toHaveLength(page.mail!.n);
+    for (const id of parts.ids) expect((cloud.docs.get(`shares/${id}`) as { ct: string }).ct).not.toContain('Lab report');
+    expect(await read(l)).not.toHaveProperty('mail'); // not the link's own page
+    const address = a.ME.connectorAddress(a.ME.links()[0]);
+    const out = (await c.ask(address, 'recent_mail')).content[0].text;
+    expect([...out.matchAll(/Subject: (.*)/g)].map((x) => x[1])).toEqual(['Lab report due Friday', 'Timetable change']); // (not the one from 40 days ago)
+    expect(out).not.toContain('Appointment'); // health mail stays out without its tick
+
+    // Teams and health ticked, a sender left out: a new pack.
+    await a.ME.setWeb(l.id, { notes: false, mail: { days: 30, skip: ['uni.ac.uk'], health: true, teams: true } });
+    forgetPages();
+    const w2 = a.ME.links()[0].web!;
+    expect(w2.parts!['arise-mail-pack-000000'].v).not.toBe(parts.v);
+    await a.ME.refresh(); // (the parts a new pack replaces go off with the next update, as a changed file's do)
+    for (const id of parts.ids) expect(cloud.docs.get(`shares/${id}`)).toMatchObject({ off: true });
+    const again = (await c.ask(address, 'recent_mail')).content[0].text;
+    expect([...again.matchAll(/Subject: (.*)/g)].map((x) => x[1])).toEqual(['Appointment confirmed', 'Lab report due Friday']);
+    expect((await c.ask(address, 'recent_teams')).content[0].text).toContain('Robotics group: Alex wrote: Lab at 3?');
+
+    // Mail off: the pack's parts go off for good, and the tools go.
+    const last = w2.parts!['arise-mail-pack-000000'].ids;
+    await a.ME.setWeb(l.id, { notes: false, mail: null });
+    forgetPages();
+    expect(await read(w)).not.toHaveProperty('mail');
+    for (const id of last) expect(cloud.docs.get(`shares/${id}`)).toMatchObject({ off: true });
+    expect(a.ME.links()[0].web).not.toHaveProperty('mail');
+    expect((await c.ask(address, 'recent_mail')).isError).toBe(true);
+  });
 });
