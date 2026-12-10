@@ -2534,6 +2534,17 @@ export async function draftReply(mail, { signal } = {}) {
   return writeMyWay(NE.replyNotes(mail), 'reply', { to: mail.name || '', signal });
 }
 
+// ---------- Do it for me (do-it.ts, do-it-ui.js)
+
+// The next steps of a task on a website. Only the question goes: the rules, the task, what was
+// done and the page as read (lib/do-it.ts buildPrompt), none of the rest of their data. do-it.ts
+// asks only an AI that may read sensitive notes (browsing is tier 3, life/policy.ts). The answer
+// is only text here: lib/do-it.ts parsePlan reads it, and the extension checks every step.
+export async function planDoIt(prompt, { signal } = {}) {
+  const { text } = await ask({ for: 'doit', bare: true, effort: 'low', maxTokens: 1500, signal, messages: [{ role: 'user', content: prompt }] });
+  return String(text || '');
+}
+
 // ---------- Write it better (life/story-ui.js, a day's story)
 
 // A day's story in warmer words. Only the prompt goes (life/story.ts: the day's facts and the
