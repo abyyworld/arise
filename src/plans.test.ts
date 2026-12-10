@@ -55,7 +55,9 @@ async function on<T>(d: Device, fn: () => Promise<T> | T): Promise<T> {
 
 const PW = 'correct horse battery';
 const cloudText = () => JSON.stringify([...cloud.docs.values()]) + JSON.stringify([...cloud.docs.keys()]);
-const DINNER = { id: 'dinner', title: 'Dinner at Lia and Tom', start: '2026-12-04T19:00', end: '2026-12-04T21:00', tz: 'Europe/London', location: '4 Hill Street', notes: 'Bring the cake. Surprise for Jonathan.', guests: ['sam@example.com'], color: 'red' as const };
+// A week from now, so the plan is never over when the tests run (plans more than a day past aren't followed).
+const DAY_OF = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+const DINNER = { id: 'dinner', title: 'Dinner at Lia and Tom', start: `${DAY_OF}T19:00`, end: `${DAY_OF}T21:00`, tz: 'Europe/London', location: '4 Hill Street', notes: 'Bring the cake. Surprise for Jonathan.', guests: ['sam@example.com'], color: 'red' as const };
 
 // Akbar, with an account, and his dinner planned with someone.
 async function host() {
@@ -152,7 +154,7 @@ describe('a plan between people', () => {
     g.S.updateEvent(id, { ...g.S.state.events[id], remind: [30], notes: 'Take the bus' });
 
     await on(h, async () => {
-      h.S.updateEvent('dinner', { ...h.S.state.events.dinner, start: '2026-12-04T20:00', end: '2026-12-04T22:00', location: 'The Green Cafe' });
+      h.S.updateEvent('dinner', { ...h.S.state.events.dinner, start: `${DAY_OF}T20:00`, end: `${DAY_OF}T22:00`, location: 'The Green Cafe' });
       expect(h.S.state.events.dinner.plan).toBeTruthy(); // a change keeps the plan
       expect(h.P.untold(h.S.state.events.dinner)).toBe(true);
     });
@@ -163,7 +165,7 @@ describe('a plan between people', () => {
     });
     await on(g, async () => {
       expect(await g.P.follow(id)).toBe('changed');
-      expect(g.S.state.events[id]).toMatchObject({ start: '2026-12-04T20:00', end: '2026-12-04T22:00', location: 'The Green Cafe', remind: [30], notes: 'Take the bus', plan: { says: 'yes', guest: true } });
+      expect(g.S.state.events[id]).toMatchObject({ start: `${DAY_OF}T20:00`, end: `${DAY_OF}T22:00`, location: 'The Green Cafe', remind: [30], notes: 'Take the bus', plan: { says: 'yes', guest: true } });
       expect(await g.P.follow(id)).toBe('same');
       expect(await g.P.refresh({ force: true })).toBe(false);
     });

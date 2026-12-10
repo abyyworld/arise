@@ -4,6 +4,14 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.41.0',
+    notes: [
+      'AI apps on the web can read your mail if you let them: turn on Mail for one app, and Claude can check your inbox through Arise. It gets who wrote, the subject, the date and a short preview from your linked Gmail and Outlook, never the whole email.',
+      'Pick the last 30 or 90 days, and senders, labels or accounts to leave out. Mail from the NHS, your GP or a pharmacy stays out unless you tick it, and your health and money rules still win.',
+      'Microsoft can bring in your Teams chats too, if you tick them when you connect: who wrote, when and a short text. Some schools and workplaces don\'t allow this.',
+    ],
+  },
+  {
     version: '1.40.0',
     notes: [
       'Needs you, on Today: replies you owe, money due soon, clashes, loose ends and late to-dos in one list. Do it, snooze it or drop it with one tap.',

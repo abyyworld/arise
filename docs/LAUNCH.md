@@ -101,7 +101,7 @@ Why Drive asks for read-only on all of Drive and not `drive.file` (only the file
 
 1. Azure portal, Microsoft Entra ID, App registrations, **New registration**, for **Accounts in any organizational directory and personal Microsoft accounts**.
 2. Authentication: add a **Single-page application** platform with the redirect URI `https://abyyworld.github.io/arise/` (and `http://localhost:5173/` for development). Set **Allow public client flows** to **Yes**: the iPhone app signs in with a code typed at microsoft.com/devicelogin.
-3. API permissions, Microsoft Graph, Delegated: `User.Read`, `Mail.Read`, `Calendars.Read`, `offline_access`.
+3. API permissions, Microsoft Graph, Delegated: `User.Read`, `Mail.Read`, `Calendars.Read`, `offline_access`, and for Teams chats (1.41) `Chat.Read`. Each can be allowed by a person for themself, though an organisation may turn that off. Arise asks for `Chat.Read` only when they tick Teams chats. Leave out `ChannelMessage.Read.All`: it needs an administrator.
 4. Put the Application (client) ID in `src/connect-config.ts` (`MICROSOFT.clientId`) and push.
 
 Some work or school accounts need their admin to allow the app, and some block the code sign-in.

@@ -93,8 +93,9 @@ beforeEach(() => {
 describe('the web connector', () => {
   it('says it is there, for Arise to check', async () => {
     const res = await handle(new Request('https://x/health', { headers: { origin: 'https://abyyworld.github.io' } }), fakeEnv(), deps);
-    // From 1.1.0 it says it keeps to the Player's rules, and from 1.2.0 that it serves files, so Arise knows it needs no update.
-    expect(await res.json()).toMatchObject({ ok: true, name: 'arise-connector', version: '1.2.0', features: ['rules', 'files'] });
+    // From 1.1.0 it says it keeps to the Player's rules, from 1.2.0 that it serves files, and from
+    // 1.3.0 mail, so Arise knows it needs no update.
+    expect(await res.json()).toMatchObject({ ok: true, name: 'arise-connector', version: '1.3.0', features: ['rules', 'files', 'mail'] });
     expect(res.headers.get('access-control-allow-origin')).toBe('https://abyyworld.github.io');
     const other = await handle(new Request('https://x/health', { headers: { origin: 'https://evil.example' } }), fakeEnv(), deps);
     expect(other.headers.get('access-control-allow-origin')).toBeNull();
@@ -324,6 +325,49 @@ describe('the web connector', () => {
     // The log names each tool, refused or not.
     const { open } = await readFeed(env, { ...ref, token });
     expect(open.map((e) => `${e!.tool} ${e!.ok}`)).toEqual(['read_file true', 'read_file true', 'read_file false', 'read_file false', 'read_file false']);
+  });
+
+  it('reads their mail only with Mail on, from its sealed parts in the cloud, and logs it', async () => {
+    const MM = await import('../../../src/lib/me-mail');
+    const env = fakeEnv();
+    const ref = await newShareRef();
+    const token = newFeedToken();
+    const mail = Array.from({ length: 300 }, (_, i) => ({ at: now - i * 3_600_000, from: `Person ${i} <p${i}@example.com>`, subject: `Subject ${i}`, preview: `Preview ${i} ${[...crypto.getRandomValues(new Uint8Array(75))].map((x) => x.toString(16).padStart(2, '0')).join('')}`, account: 'Gmail (sam@example.com)' }));
+    const pack = MM.packMail({ mail, teams: [{ at: now - 1000, from: 'Alex', chat: 'Robotics group', text: 'Lab at 3?', account: 'Teams' }] }, { ...MM.MAIL_DEFAULT, days: 90, teams: true }, now);
+    const bytes = await MM.packBytes(pack);
+    const v = newUpload();
+    const key = await filesKey(ref.id, ref.key);
+    const n = partCount(bytes.length);
+    expect(n).toBeGreaterThan(1);
+    for (let i = 0; i < n; i++) {
+      const s = await sealPart(key, ref.id, MM.MAIL_ID, v, i, n, bytes.subarray(i * PART_BYTES, (i + 1) * PART_BYTES));
+      cloud.docs.set(`shares/${await partId(ref.id, ref.key, MM.MAIL_ID, v, i)}`, { owner: 'uid1', iv: s.iv, ct: s.ct, v: 1, updated: 1 });
+    }
+    const ref0 = { v, n, size: bytes.length, days: 90, count: pack.mail.length, chats: 1, accounts: MM.accountsIn(pack) };
+    const put = async (mailRef?: object) => {
+      const { sealed } = await ME.sealMe(ref, { ...BASE, web: { notes: false, feed: await tokenHash(token) }, ...(mailRef ? { mail: mailRef } : {}) } as ME.MePayload);
+      cloud.docs.set(`shares/${ref.id}`, { owner: 'uid1', iv: sealed.iv, ct: sealed.ct, v: 1, updated: BASE.updated });
+      forgetPages();
+    };
+    await put(ref0);
+    expect(await toolNames(env, at(ref))).toEqual(expect.arrayContaining(['recent_mail', 'search_mail', 'recent_teams']));
+    const out = (await call(env, at(ref), 'recent_mail', { limit: 3 })).content![0].text;
+    expect([...out.matchAll(/Subject: (.*)/g)].map((x) => x[1])).toEqual(['Subject 0', 'Subject 1', 'Subject 2']);
+    expect((await call(env, at(ref), 'search_mail', { query: 'subject 250' })).content![0].text).toContain('Subject 250');
+    expect((await call(env, at(ref), 'recent_teams')).content![0].text).toContain('Robotics group: Alex wrote: Lab at 3?');
+    // A part turned off: the app is told to wait for Arise.
+    const p0 = `shares/${await partId(ref.id, ref.key, MM.MAIL_ID, v, 0)}`;
+    cloud.docs.set(p0, SHARE_OFF);
+    forgetPages();
+    const gone = await call(env, at(ref), 'recent_mail');
+    expect(gone.isError).toBe(true);
+    expect(gone.content![0].text).toBe("Their mail isn't there right now. Ask them to open Arise, so it sends it again.");
+    // Mail off: no tools, whatever is still in the cloud.
+    await put();
+    expect(await toolNames(env, at(ref))).not.toContain('recent_mail');
+    expect((await call(env, at(ref), 'recent_mail')).isError).toBe(true);
+    const { open } = await readFeed(env, { ...ref, token });
+    expect(open.map((e) => `${e!.tool} ${e!.ok}`)).toEqual(['recent_mail true', 'search_mail true', 'recent_teams true', 'recent_mail false', 'recent_mail false']);
   });
 
   it('takes a saved file only with Save files on, sealed in the log and kept on its own until Arise takes it', async () => {

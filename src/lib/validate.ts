@@ -30,6 +30,7 @@ import { cleanPeople, type People } from './people';
 import { cleanMoneyCats, type MoneyCats } from './money';
 import { cleanSite, type Site } from './site';
 import { CHAT_MAX, FIRST, cleanChatNames, isChatId, type ChatMsg } from './chats';
+import { cleanMailPick, type MailPick } from './me-mail';
 
 export { DATE, isDate } from './clean';
 const ID = /^[a-z0-9]{1,32}$/i;
@@ -982,13 +983,15 @@ export interface MeLink {
 // add notes and to-dos (`notes`), read the files in the folder `dir` they share with it (`fread`)
 // and save files there (`fwrite`). `parts`: the bigger shared files sent as sealed parts, by file
 // id: which upload, how many parts, and the file's SHA-256, so a file is sent again only when it
-// changes (lib/me-files.ts).
+// changes (lib/me-files.ts). `mail`: it may read their recent mail, as picked (lib/me-mail.ts);
+// the mail pack's parts are kept in `parts` too, under MAIL_ID.
 export interface LinkWeb {
   notes: boolean;
   read?: false;
   dir?: string;
   fread?: true;
   fwrite?: true;
+  mail?: MailPick;
   parts?: Record<string, SharedParts>;
   until?: number;
   id: string;
@@ -1010,6 +1013,8 @@ function cleanLinkWeb(raw: unknown): LinkWeb | undefined {
     if (w.fread === true) out.fread = true;
     if (w.fwrite === true) out.fwrite = true;
   }
+  const mail = cleanMailPick(w.mail);
+  if (mail) out.mail = mail;
   const parts = Object.entries(obj(w.parts))
     .slice(0, 100)
     .flatMap(([id, p]): [string, SharedParts][] => {

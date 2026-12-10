@@ -241,12 +241,12 @@ async function pipe(data: Uint8Array<ArrayBuffer>, stream: CompressionStream | D
   return new Uint8Array(await out.arrayBuffer());
 }
 const streams = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
-async function gzip(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+export async function gzip(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   if (streams()) return pipe(data, new CompressionStream('gzip'));
   const { gzipSync } = await import('fflate');
   return new Uint8Array(gzipSync(data));
 }
-async function gunzip(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+export async function gunzip(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   if (streams()) return pipe(data, new DecompressionStream('gzip'));
   const { gunzipSync } = await import('fflate');
   return new Uint8Array(gunzipSync(data));
