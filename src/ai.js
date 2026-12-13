@@ -30,6 +30,7 @@ import { normalizePlan, plain } from './lib/clean';
 import * as G from './lib/goals';
 import * as DC from './lib/decisions';
 import * as EVD from './lib/everyday';
+import * as TK from './lib/trackers';
 import * as NE from './lib/needs';
 import * as VP from './lib/voice-profile';
 import * as LC from './lib/life-check';
@@ -1766,7 +1767,8 @@ function peopleFor(e, compact = false, most = 3) {
 }
 
 // More sections worked out on this device, each registered by its own id (habits that learn:
-// src/life/habits.ts; the money summary: src/life/money.ts; meals: src/life/meals.ts): `fn(cap, compact)` gives only what
+// src/life/habits.ts; the money summary: src/life/money.ts; meals: src/life/meals.ts; trackers:
+// src/life/trackers.ts): `fn(cap, compact)` gives only what
 // that AI may read, as { text, tier }.
 const more = new Map();
 export function useMore(id, fn) {
@@ -2532,6 +2534,40 @@ export async function writeMyWay(notes, kind = 'message', { to = '', signal } = 
 export async function draftReply(mail, { signal } = {}) {
   if (lifeCap() < 3) throw new AIError('tier', "The AI you use now can't read your mail. The private AI can, or you can let less private AIs read your life log in What Arise knows.");
   return writeMyWay(NE.replyNotes(mail), 'reply', { to: mail.name || '', signal });
+}
+
+// ---------- Do it for me (do-it.ts, do-it-ui.js)
+
+// The next steps of a task on a website. Only the question goes: the rules, the task, what was
+// done and the page as read (lib/do-it.ts buildPrompt), none of the rest of their data. do-it.ts
+// asks only an AI that may read sensitive notes (browsing is tier 3, life/policy.ts). The answer
+// is only text here: lib/do-it.ts parsePlan reads it, and the extension checks every step.
+export async function planDoIt(prompt, { signal } = {}) {
+  const { text } = await ask({ for: 'doit', bare: true, effort: 'low', maxTokens: 1500, signal, messages: [{ role: 'user', content: prompt }] });
+  return String(text || '');
+}
+
+// ---------- Make a tracker (trackers-ui.js), when no ready template fits the words
+
+// The blocks for a tracker from the Player's description. Only the description goes, with no
+// system prompt and none of the rest of their data. The answer is checked by lib/trackers.ts
+// (layoutFromAI): anything it can't use gives a plain count, with `ok` false.
+export async function trackerLayout(description, { signal } = {}) {
+  const { json } = await ask({
+    for: 'tracker',
+    bare: true,
+    effort: 'low',
+    maxTokens: 1500,
+    schema: TK.LAYOUT_SCHEMA,
+    signal,
+    messages: [
+      {
+        role: 'user',
+        content: `Design a small tracker page for this description: "${String(description).slice(0, 300)}"\n\nUse 1 to 4 blocks. Kinds:\n- count: a number that one tap adds 1 to, with an optional goal for a period (day, week, month, year or all). Set cap true when the goal is a most, not a least.\n- log: entries with a number (and a note), like minutes, km or money, with an optional goal and period.\n- list: things written down. Give up to 10 starting items if they're obvious.\n- check: a checklist. Give up to 10 starting items if they're obvious.\n- chart: the numbers of the first count or log over time, by its period.\nShort plain titles and units in the language of the description. No em dashes. Reply with JSON only.`,
+      },
+    ],
+  });
+  return TK.layoutFromAI(json, description);
 }
 
 // ---------- Write it better (life/story-ui.js, a day's story)

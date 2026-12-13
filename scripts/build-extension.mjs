@@ -17,8 +17,8 @@ import { TARGETS, ariseUrls, manifestFor, updatesJson } from './extension-manife
 const root = fileURLToPath(new URL('..', import.meta.url));
 const src = join(root, 'extension');
 const out = join(root, 'dist-extension');
-const ENTRIES = ['background', 'content', 'popup', 'gemini', 'allow'];
-const STATIC = ['popup.html', 'allow.html', 'popup.css', 'icons'];
+const ENTRIES = ['background', 'content', 'popup', 'gemini', 'allow', 'doit', 'doit-window'];
+const STATIC = ['popup.html', 'allow.html', 'doit.html', 'popup.css', 'icons'];
 
 // Each script is one self-contained file: content scripts can't load modules.
 async function bundle(dir, { dev }) {
@@ -35,7 +35,7 @@ async function bundle(dir, { dev }) {
         minify: false, // readable, for the stores' reviewers and anyone curious
         sourcemap: false,
         target: 'es2022',
-        lib: { entry: join(src, 'src', `${name}.ts`), formats: ['iife'], name: `arise_${name}`, fileName: () => `${name}.js` },
+        lib: { entry: join(src, 'src', `${name}.ts`), formats: ['iife'], name: `arise_${name.replace(/\W/g, '_')}`, fileName: () => `${name}.js` },
       },
     });
   }

@@ -67,3 +67,8 @@
 .debt-part input { width: 7em; }
 /* Meals on Today (meals-ui.js). */
 .meals .meal-total { margin: 8px 0 4px; }
+/* Do it for me (src/do-it-ui.js). */
+.doit-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 8px 0; }
+.doit-lines { margin: 6px 0; padding-left: 1.3em; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.doit-log summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+.doit-entry { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }

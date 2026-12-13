@@ -49,6 +49,8 @@ import * as TODOS from './todos-ui.js';
 import * as AHEAD from './ahead-ui.js';
 import * as NEEDSUI from './needs-ui.js';
 import * as EVERYDAY from './everyday-ui.js';
+import * as DOITUI from './do-it-ui.js'; // Do it for me, on Coach (web only)
+import { forgetDoItLog, stop as stopDoIt } from './do-it';
 import * as TABS from './tabs.js';
 import * as BRIEF from './brief';
 import * as REVIEW from './review';
@@ -82,6 +84,8 @@ import { initHabits } from './life/habits';
 import { initMoney } from './life/money';
 import * as MEALS from './meals-ui.js';
 import { initMeals } from './life/meals';
+import * as TRACKUI from './trackers-ui.js';
+import { initTrackers } from './life/trackers';
 import * as VOICE from './voice/voice-ui.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -173,6 +177,7 @@ const VIEWS = {
   [WORLD.VIEW]: () => WORLD.renderWorld(app),
   [PEOPLE.VIEW]: () => PEOPLE.renderPeople(app),
   [MONEY.VIEW]: () => MONEY.renderMoney(app),
+  [TRACKUI.VIEW]: () => TRACKUI.renderTrackers(app),
   [SITEUI.VIEW]: () => SITEUI.renderSite(app),
   [IMPORT.VIEW]: () => IMPORT.renderImport(app, { store: loadLifeStore, back: importBack }),
 };
@@ -201,7 +206,7 @@ function render() {
   if (applyLook()) buildNav();
   document.body.dataset.view = view;
   // Screens without a tab of their own light up the one they open from.
-  const tab = (view === 'plan' || view === 'training' || view === 'goals') && !TABS.isShown('goals') ? 'progress' : view === 'coach' && !TABS.isShown('coach') ? 'progress' : view === 'plan' || view === 'training' ? 'goals' : view === WORLD.VIEW || view === PEOPLE.VIEW || view === MONEY.VIEW || view === SITEUI.VIEW ? 'progress' : view === 'knows' || view === HUB.VIEW || view === PLACES.VIEW || view === LINKS.VIEW ? 'days' : view === IMPORT.VIEW ? (importBack === HUB.VIEW ? 'days' : 'settings') : view === 'study' || view === 'quiz' ? 'today' : view;
+  const tab = (view === 'plan' || view === 'training' || view === 'goals') && !TABS.isShown('goals') ? 'progress' : view === 'coach' && !TABS.isShown('coach') ? 'progress' : view === 'plan' || view === 'training' ? 'goals' : view === WORLD.VIEW || view === PEOPLE.VIEW || view === MONEY.VIEW || view === SITEUI.VIEW ? 'progress' : view === 'knows' || view === HUB.VIEW || view === PLACES.VIEW || view === LINKS.VIEW ? 'days' : view === IMPORT.VIEW ? (importBack === HUB.VIEW ? 'days' : 'settings') : view === 'study' || view === 'quiz' || view === TRACKUI.VIEW ? 'today' : view;
   for (const b of document.querySelectorAll('#tabs [data-v]')) {
     b.classList.toggle('on', b.dataset.v === tab);
     if (b.dataset.v === tab) b.setAttribute('aria-current', 'page');
@@ -221,7 +226,7 @@ function render() {
 // Training, with the rest of it.
 function renderToday() {
   const k = S.todayKey();
-  const main = [FOCUSUI.bar(), PAUSEUI.todayCard(), EVERYDAY.captureCard(), dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard(), NEEDSUI.todayCard(), ...AHEAD.todayCards(), PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard(), `<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
+  const main = [FOCUSUI.bar(), PAUSEUI.todayCard(), EVERYDAY.captureCard(), dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard(), NEEDSUI.todayCard(), ...AHEAD.todayCards(), PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard(), `<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), TRACKUI.todayCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
   const life = S.state.profile?.life;
   const side = isSystem() ? [statusWindow(), quoteCard(k)] : [SIDE.todaySide(), TOP.slot(), SIDE.gameLine(), life && (life.values?.length || life.hope) ? mattersCard(life) : quoteCard(k)];
 
@@ -1388,6 +1393,7 @@ function renderProgress() {
         ${S.workoutsOn() || S.state.sessions.length ? trainingCard() : ''}
         ${GOALS.goalsProgress()}
         ${PEOPLE.entryCard()}
+        ${TRACKUI.entryCard()}
         ${WORLD.entryCard()}
         ${MONEY.entryCard()}
         ${SITEUI.entryCard()}
@@ -2395,7 +2401,9 @@ document.addEventListener('click', async (e) => {
       if (STUDY.handleAction(d.act, el)) break;
       if (TODOS.handleAction(d.act, el)) break;
       if (EVERYDAY.handleAction(d.act, el)) break;
+      if (DOITUI.handleAction(d.act, el)) break;
       if (MEALS.handleAction(d.act, el)) break;
+      if (TRACKUI.handleAction(d.act, el)) break;
       if (FOCUSUI.handleAction(d.act, el)) break;
       if (AHEAD.handleAction(d.act, el)) break;
       if (NEEDSUI.handleAction(d.act, el)) break;
@@ -2447,6 +2455,8 @@ async function eraseDevice(signedIn) {
   forgetAIKey('');
   AI.forgetConsent(); // the next person is asked again
   forgetSent(); // and the list of what was sent to an AI
+  stopDoIt(); // a task on a website stops, and its log goes
+  forgetDoItLog();
   PLAN.forgetPlan();
   await eraseLifeLog().catch(() => {}); // the life log and what Arise learned from it
   forgetLifePrefs();
@@ -2774,6 +2784,9 @@ initMoney();
 // Meals on Today and for the coach: read from the life log a few seconds after opening.
 initMeals();
 MEALS.initMealsUI();
+// Trackers: the blocks filled from the life log, read a few seconds after opening.
+TRACKUI.initTrackersUI({ go, saveFile });
+initTrackers();
 initAhead();
 // People: when they were last in touch, from the life log, read a few seconds after opening.
 initPeople();
@@ -2807,6 +2820,7 @@ S.onReset(() => CONNECT.forgetAll());
 // Linked browsers (the Arise extension) hand over what they recorded while Arise is open here.
 // Their keys are sealed with the account's data key while signed in.
 if (!N.isNative) {
+  DOITUI.initDoItUI();
   BROWSER.initBrowserUI({
     accountKey: async () => {
       const u = SYNC.status.user;

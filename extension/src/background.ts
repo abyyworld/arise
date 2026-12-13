@@ -11,6 +11,8 @@ import { NS, type Push, parseRequest } from './lib/pairing';
 import * as R from './lib/recorder';
 import * as Rm from './lib/remind';
 import * as G from './lib/gemini';
+import * as D from './lib/doit-run';
+import { DOIT_NS } from './lib/doit';
 import { matchesPrefix } from './lib/url';
 
 const IDLE_SECONDS = 120; // no keys or mouse for 2 minutes: away (unless the tab plays sound)
@@ -223,6 +225,70 @@ async function openAllow() {
   await api.windows.create({ url: api.runtime.getURL('allow.html'), type: 'popup', width: 420, height: 520, focused: true });
 }
 
+// ---------- Do it for me (lib/doit-run.ts)
+
+const doitEnv: D.DoitEnv = {
+  local: area(api.storage.local),
+  session: area(api.storage.session),
+  now: () => Date.now(),
+  link: async () => R.getLink(env),
+  // Never Arise's own site, nor Gemini's tab.
+  blocked: [...ARISE, G.NEW_CHAT],
+  granted: (p) => api.permissions.contains({ origins: [p] }),
+  revoke: async (p) => void (await api.permissions.remove({ origins: [p] })),
+  openWindow: openDoit,
+  closeWindow: closeDoit,
+  openTab: async (url) => (await api.tabs.create({ url, active: true })).id ?? null,
+  tabUrl: async (id) => {
+    const t = await api.tabs.get(id).catch(() => null);
+    return t && !t.incognito ? t.url || '' : null;
+  },
+  navigate: async (id, url) => void (await api.tabs.update(id, { url })),
+  settle: async (id) => {
+    await wait(400);
+    const until = Date.now() + 15_000;
+    let t = await api.tabs.get(id).catch(() => null);
+    while (t && t.status !== 'complete' && Date.now() < until) {
+      await wait(300);
+      t = await api.tabs.get(id).catch(() => null);
+    }
+    await wait(600); // the page's own scripts draw what's new
+  },
+  // The tab's script goes in first (it's there only once a page): the browser lets it only on the
+  // site the person allowed.
+  page: async (id, msg) => {
+    await api.scripting.executeScript({ target: { tabId: id }, files: ['doit.js'] });
+    return api.tabs.sendMessage(id, { ns: DOIT_NS, ...(msg as object) });
+  },
+};
+
+let doitWindow: number | undefined;
+// The window, also after the background slept and forgot its id.
+async function doitWindowId(): Promise<number | undefined> {
+  if (doitWindow != null) return doitWindow;
+  const tabs = await api.tabs.query({ url: [api.runtime.getURL('doit.html')] }).catch(() => []);
+  doitWindow = tabs[0]?.windowId;
+  return doitWindow;
+}
+async function openDoit() {
+  const id = await doitWindowId();
+  if (id != null) {
+    try {
+      await api.windows.update(id, { focused: true });
+      return;
+    } catch {
+      doitWindow = undefined;
+    }
+  }
+  const w = await api.windows.create({ url: api.runtime.getURL('doit.html'), type: 'popup', width: 420, height: 600, focused: true });
+  doitWindow = w.id;
+}
+async function closeDoit() {
+  const id = await doitWindowId();
+  doitWindow = undefined;
+  if (id != null) await api.windows.remove(id).catch(() => {});
+}
+
 // ---------- "Save this page to Arise" on the menu a right click opens
 
 const SAVE_PAGE = 'arise-save-page';
@@ -273,7 +339,10 @@ api.runtime.onStartup.addListener(() => {
   void menus();
 });
 api.alarms.onAlarm.addListener((a) => {
-  if (a.name === TICK) void tick();
+  if (a.name === TICK) {
+    void tick();
+    void D.expire(doitEnv).catch(() => {});
+  }
   else if (a.name.startsWith(Rm.ALARM)) void showDue();
 });
 api.notifications.onClicked.addListener((id) => {
@@ -296,6 +365,12 @@ api.tabs.onUpdated.addListener((_id, change, tab) => {
 });
 api.windows.onFocusChanged.addListener(() => void look());
 api.idle.onStateChanged.addListener(() => void look());
+// The Do it for me window closed while it asked: that's a no.
+api.windows.onRemoved.addListener((id) => {
+  if (id !== doitWindow) return;
+  doitWindow = undefined;
+  void D.windowClosed(doitEnv).catch(() => {});
+});
 // The last window closed: the hour so far is sealed before memory goes.
 api.windows.onRemoved.addListener(async () => {
   const left = await api.windows.getAll({ windowTypes: ['normal'] }).catch(() => [{}]);
@@ -309,6 +384,16 @@ api.runtime.onMessage.addListener((msg, sender, respond) => {
   // From Arise's page, through the content script: only from Arise's own pages.
   if (m.ns === NS) {
     const url = sender.tab?.url || sender.url || '';
+    // Do it for me: only from Arise's own pages, like the rest.
+    const d = D.parseDoitRequest(m.msg);
+    if (d) {
+      if (!sender.tab || sender.tab.incognito || !matchesPrefix(url, ARISE)) {
+        respond({ ok: false, error: 'not-arise' });
+        return;
+      }
+      D.pageRequest(doitEnv, d, originOf(url)).then(respond, () => respond({ ok: false, error: 'failed' }));
+      return true;
+    }
     // Gemini's questions can take minutes: they don't wait behind the recorder's work, nor it behind them.
     const g = G.parseGeminiRequest(m.msg);
     if (g && sender.tab && !sender.tab.incognito && matchesPrefix(url, ARISE)) {
@@ -321,6 +406,17 @@ api.runtime.onMessage.addListener((msg, sender, respond) => {
       return;
     }
     R.pageRequest(env, req, originOf(url)).then(respond, () => respond({ ok: false, error: 'failed' }));
+    return true;
+  }
+
+  // From the extension's own Do it for me window (doit.html): a web page can't send these.
+  if (m.ns === DOIT_NS && (sender.url || '').startsWith(api.runtime.getURL(''))) {
+    const req = D.parseWindowRequest(m.msg);
+    if (!req) {
+      respond({ ok: false, error: 'bad' });
+      return;
+    }
+    D.windowRequest(doitEnv, req).then(respond, () => respond({ ok: false, error: 'failed' }));
     return true;
   }
 

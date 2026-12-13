@@ -29,6 +29,7 @@ import { cleanPlaceNames, type PlaceNames } from './place-names';
 import { cleanPeople, type People } from './people';
 import { cleanMoneyCats, type MoneyCats } from './money';
 import { cleanSite, type Site } from './site';
+import { cleanTrackers, type Trackers } from './trackers';
 import { CHAT_MAX, FIRST, cleanChatNames, isChatId, type ChatMsg } from './chats';
 import { cleanMailPick, type MailPick } from './me-mail';
 
@@ -501,6 +502,7 @@ export interface State {
   people: People; // who to keep in touch with, their dates, who to hide (lib/people.ts)
   moneyCats: MoneyCats; // their own categories for merchants on the Money screen (lib/money.ts)
   site: Site; // Your website: its pages and look (lib/site.ts)
+  trackers: Trackers; // their own trackers: counts, logs, lists, checklists (lib/trackers.ts)
   stamps: Stamps;
   updatedAt?: number;
 }
@@ -548,6 +550,7 @@ export function cleanState(raw: unknown, defaults: Settings): State {
     people: cleanPeople(d.people),
     moneyCats: cleanMoneyCats(d.moneyCats),
     site: cleanSite(d.site),
+    trackers: cleanTrackers(d.trackers),
     stamps: cleanStamps(d.stamps),
   };
   if (time(d.updatedAt)) state.updatedAt = time(d.updatedAt);
