@@ -6,4 +6,8 @@
   3. *The day as one line.* A tangle that becomes your day. Strong for a demo, hard to read every morning.
 - **Code, not a photo or AI video.** It changes with the person's days, works offline and sends nothing anywhere.
 - **Structure before colour.** The old Today repeats itself, so new colours alone wouldn't fix it.
-- **Open:** the owner's yes to the look, before any screen is built.
+- **13 Dec 2026. The owner said yes** to the land. Today is built first and shown before the other screens. Pictures of it, with sample data: `docs/design/built/`.
+- **The picture isn't saved.** It's drawn again each time Arise opens (a soft one in under half a second, then the sharp one), so there's no extra copy of someone's days to look after.
+- **After 22:00 the day is done.** The top says what can wait instead of pushing one more thing.
+- **The first thing is never said twice on the first screen.** What needs you, quests, the workout and to-dos become one list (`src/lib/next.ts`); the full cards are still below.
+- **Next:** Calendar, Days, Coach and Me in the same way, and a shorter Today under the first screen on phones.

@@ -48,11 +48,12 @@ const KINDS = [
 ];
 let picked = null; // the kind the person picked, over the one worked out
 
-export function captureCard() {
+// `short`: at the foot of the first screen, where one line says it all.
+export function captureCard({ short = false } = {}) {
   return `<section class="panel capture" id="captureCard">
     <form data-form="capture">
       <label class="sr-only" for="captureIn">Write anything</label>
-      <textarea id="captureIn" rows="2" maxlength="2000" placeholder="Write anything: a to-do, milk and eggs, Sam owes me 10, had plov for lunch, a question, or how your day went"></textarea>
+      <textarea id="captureIn" rows="2" maxlength="2000" placeholder="${short ? 'Write anything' : 'Write anything: a to-do, milk and eggs, Sam owes me 10, had plov for lunch, a question, or how your day went'}"></textarea>
       <p class="capture-what muted small" id="captureWhat" aria-live="polite"></p>
       <div class="capture-kinds chips" id="captureKinds" hidden role="group" aria-label="Save it as">${KINDS.map(([k, label]) => `<button type="button" class="chip" data-act="capture-kind" data-v="${k}" aria-pressed="false">${label}</button>`).join('')}</div>
       <div class="row capture-row">

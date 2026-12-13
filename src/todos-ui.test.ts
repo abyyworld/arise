@@ -163,11 +163,35 @@ describe('times, changes and the calendar', () => {
 });
 
 describe('the top of Today', () => {
-  it('says hello in big letters, with the day at a glance, and keeps the page title for screen readers', async () => {
+  it('says the one next thing in big words, takes the tap, and moves on to the next', async () => {
+    const { S } = await boot({ a: { id: 'a', title: 'Pay rent', created: at, at }, b: { id: 'b', title: 'Call mum', created: at, at } });
+    expect(text('#firstTitle')).toBe('Pay rent.');
+    expect(text('.first-go')).toBe('Done');
+    expect(text('[data-act="first-more"]')).toBe('1 more');
+    // Later: to the end of the list, still there.
+    $('[data-act="first-later"]')!.click();
+    await vi.waitFor(() => expect(text('#firstTitle')).toBe('Call mum.'));
+    $('.first-go')!.click();
+    await vi.waitFor(() => expect(text('#firstTitle')).toBe('Pay rent.'));
+    expect(S.state.todos.b.done).toBeTruthy();
+    $('.first-go')!.click();
+    await vi.waitFor(() => expect(text('#firstTitle')).toBe('Nothing needs you.'));
+    // The box to write in is on it, once.
+    expect(document.querySelectorAll('#first #captureIn')).toHaveLength(1);
+    expect(document.querySelectorAll('#captureIn')).toHaveLength(1);
+  });
+
+  it('lists what is left, and keeps the list right as things are done', async () => {
+    await boot({ a: { id: 'a', title: 'Pay rent', created: at, at }, b: { id: 'b', title: 'Call mum', created: at, at } });
+    $('[data-act="first-more"]')!.click();
+    await vi.waitFor(() => expect(titles('#firstLeft b')).toEqual(['Pay rent', 'Call mum']));
+    $('#firstLeft button')!.click();
+    await vi.waitFor(() => expect(titles('#firstLeft b')).toEqual(['Call mum']));
+  });
+
+  it('says the date and the day at a glance under it, and keeps the page title for screen readers', async () => {
     await boot({ a: { id: 'a', title: 'Pay rent', created: at, at }, b: { id: 'b', title: 'Call mum', created: at, at } });
     expect(text('.hero-date')).toBe(new Date(2026, 10, 13).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
-    expect(text('.hero-hi')).toBe('Good morning.');
-    expect(text('.hero-sub')).toBe('A fresh page. Start with one small thing.');
     expect(text('.hero-glance')).toContain('2 to-dos');
     expect(text('.hero-glance')).toContain('0 quests left');
     await vi.waitFor(() => expect(text('#heroCal')).toBe('0'));
