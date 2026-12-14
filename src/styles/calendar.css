@@ -119,3 +119,8 @@
   .cal-views button { padding-left: 10px; padding-right: 10px; }
 }
 .cal-block .cal-what { order: -1; font-weight: 600; }
+
+/* Where it stands, and something to do by a day */
+.ev-form:has(#evBy option[value='']:checked) .ev-by { display: none; }
+.ev-due { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.ev-due p { margin: 0; }

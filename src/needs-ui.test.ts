@@ -235,3 +235,32 @@ describe('topics for next-step messages', () => {
     expect(V.cleanSettings({ nudgeOff: 'money', nudgeUrgent: 'yes' }, S.DEFAULT_SETTINGS)).toMatchObject({ nudgeOff: [], nudgeUrgent: false });
   });
 });
+
+describe('a deadline in Needs you', () => {
+  it('says what and by when, and Done ends it', async () => {
+    const { S } = await boot();
+    S.addEvent({ id: 'e1', title: 'Summer school', allDay: true, start: '2027-01-10', tz, url: 'https://example.com/s', by: { day: '2026-12-07', what: 'apply' } });
+    expect(text('#needsCard')).toContain('Summer school');
+    expect(text('#needsCard')).toContain('Apply by Monday · 2 days left');
+    await tap('#needsCard [data-act="need-open"]');
+    expect($('.need-sheet a[href="https://example.com/s"]')).not.toBeNull();
+    await tap('.need-sheet [data-act="need-done"]');
+    expect(S.state.events.e1.by?.done).toBeTruthy();
+    expect(text('#needsCard')).not.toContain('Summer school');
+  });
+});
+
+describe('the settings for calendar reminders', () => {
+  it('are kept', async () => {
+    const { S } = await boot({}, 'settings');
+    const el = $('#aheadSettings [data-set="calRemind"]') as HTMLSelectElement;
+    expect(el.value).toBe('30');
+    el.value = '-1';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    const quiet = $('#aheadSettings [data-set="quietAll"]') as HTMLInputElement;
+    expect(quiet.checked).toBe(false);
+    quiet.checked = true;
+    quiet.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(S.state.settings).toMatchObject({ calRemind: -1, quietAll: true });
+  });
+});
