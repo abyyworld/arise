@@ -35,7 +35,7 @@ vec3 air(vec2 p) { // p: across and down, 0 to 1
 const VERT = `${COMMON}
 in vec2 at; out vec3 spot; out vec2 hour;
 void main() {
-  float zr = 0.42 + (far - 0.42) * pow(at.y, 1.9), z = min(eye.z + zr, far), w = wide(z - dayAt * STEP);
+  float zr = 0.42 + (far - eye.z - 0.42) * pow(at.y, 1.9), z = min(eye.z + zr, far), w = wide(z - dayAt * STEP);
   // Only what the eye can see is drawn: as wide as the view at that distance, and a little more.
   float reach = (zr * HALF / NEAR) * 1.12 + 0.12, x = eye.x + (at.x * 2.0 - 1.0) * reach, u = 0.5 + x / (2.0 * w);
   float h = textureLod(land, uvOf(u, z), 0.0).r * tall(z) * up(z);
@@ -73,6 +73,8 @@ void main() {
   float drift = grain(vec2(hour.x * 5.0 - time * 0.035, z * 1.3 + time * 0.012)).x * grain(vec2(hour.x * 13.0 - time * 0.06, z * 3.1)).x;
   mist = clamp(mist + drift * 0.5 * smoothstep(0.42, 0.05, spot.y / grow) * smoothstep(1.7, 3.2, zr), 0.0, 1.0);
   colour = vec4(mix(1.12 * (1.0 - exp(-v * 1.5)), mix(mix(low, glow, exp(-sx * sx) * 0.85), fog, 0.42), mist), 1.0);
+  // The last of the land goes into the sky, wherever the eye stands.
+  colour.rgb = mix(colour.rgb, air(at), smoothstep(far - 1.7, far - 0.25, z));
 }`;
 const SKY_V = `${COMMON}
 in vec2 at; out vec2 p; void main() { p = vec2(at.x, 1.0 - at.y); gl_Position = vec4(at * 2.0 - 1.0, 0.999, 1.0); }`;
@@ -216,6 +218,20 @@ export class LandScene {
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.POINTS, 0, 130);
     }
+  }
+
+  // The nearest ridge that covers a point of the page, as days back.
+  dayAt(x: number, y: number, v: View): number | null {
+    const t = this.terrain;
+    if (!t || !this.width) return null;
+    const fx = (this.width * 0.5 * NEAR) / HALF, fy = Math.max(fx, this.height * 0.62);
+    for (let d = Math.ceil(v.day - 0.3); d < t.days; d++) {
+      const zr = NEAR + (d - v.day) * STEP - v.push;
+      const across = v.x + ((x - this.width / 2) / fx) * zr, u = 0.5 + across / (2 * HALF * (Math.max(zr, NEAR) / NEAR) ** FAN);
+      const tall = 0.5 + 0.13 * Math.max(0, d - v.day);
+      if (y >= this.height * v.horizon + ((CAM + v.y - ridge(t, d, u) * tall) / zr) * fy - 4) return d;
+    }
+    return null;
   }
 
   // Where the ridge of `day` is on the page at `u` across, in page pixels from the top.

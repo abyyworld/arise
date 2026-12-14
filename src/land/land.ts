@@ -19,28 +19,40 @@ const SHARP = 3_400_000; // at most this many dots, so an older phone isn't kept
 
 // ---------- what happened, hour by hour
 
-let logSpans: Span[] = [];
-let readAt = 0;
-let reading: Promise<void> | null = null;
-const startsOf = (today: string) => Array.from({ length: DAYS }, (_, i) => S.parseKey(S.addDays(today, i - DAYS + 1)).getTime());
+// The two weeks that end on a day, by that day: today's for Today, any for Days.
+interface Weeks {
+  spans: Span[];
+  readAt: number;
+  reading: Promise<void> | null;
+}
+const weeks = new Map<string, Weeks>();
+const todayOf = (now: number) => S.keyOf(new Date(now));
+const startsOf = (end: string) => Array.from({ length: DAYS }, (_, i) => S.parseKey(S.addDays(end, i - DAYS + 1)).getTime());
 
-async function readLog(now: number) {
-  if (!hasLifeStore() || now - readAt < 10 * MIN) return;
-  reading ||= (async () => {
+async function readLog(end: string, now: number) {
+  let w = weeks.get(end);
+  if (!w) {
+    if (weeks.size > 8) weeks.clear();
+    weeks.set(end, (w = { spans: [], readAt: 0, reading: null }));
+  }
+  if (!hasLifeStore() || now - w.readAt < 10 * MIN) return;
+  const mine = w;
+  mine.reading ||= (async () => {
     try {
-      const from = startsOf(S.keyOf(new Date(now)))[0];
-      const list = await L.eventsBetween(from, now, { kinds: ['app', 'visit', 'search', 'message', 'call', 'steps', 'trip', 'workout', 'play', 'watch', 'place'], limit: 30_000, newest: true });
-      logSpans = list.flatMap(spansOf);
-      readAt = now;
+      const from = startsOf(end)[0], to = Math.min(now, S.parseKey(S.addDays(end, 1)).getTime());
+      const list = await L.eventsBetween(from, to, { kinds: ['app', 'visit', 'search', 'message', 'call', 'steps', 'trip', 'workout', 'play', 'watch', 'place'], limit: 30_000, newest: true });
+      mine.spans = list.flatMap(spansOf);
+      mine.readAt = now;
     } catch {
     } finally {
-      reading = null;
+      mine.reading = null;
     }
   })();
-  return reading;
+  return mine.reading;
 }
 
-export const hoursNow = (now = Date.now()) => hoursFrom([...logSpans, ...ownSpans(S.state)], startsOf(S.keyOf(new Date(now))), now);
+export const hoursOf = (end: string, now = Date.now()) => hoursFrom([...(weeks.get(end)?.spans ?? []), ...ownSpans(S.state)], startsOf(end), now);
+export const hoursNow = (now = Date.now()) => hoursOf(todayOf(now), now);
 export const hourOf = (t: number) => {
   const d = new Date(t);
   return d.getHours() + d.getMinutes() / 60;
@@ -64,11 +76,15 @@ export interface Scene {
   to: number;
   live: boolean;
   fresh: boolean; // just come up, or just flown to: what stands on the ridge arrives too
-  day: number; // which ridge is nearest, in days back
+  horizon: number;
+  day: number; // which ridge is nearest, in days back from the last one
+  end: string; // that last day
   crest: (hour: number, day?: number) => number; // how far down that day's ridge is there
 }
 export interface LandOptions {
   dark: boolean;
+  horizon?: number; // how far down the eye's height is, 0 to 1
+  end?: string; // the last day of its two weeks (today when not said)
   onScene: (s: Scene) => void;
   onMove?: (transform: string) => void; // the view moved: what stands on the ridge moves with it
 }
@@ -124,6 +140,7 @@ export const still = () => lessMotion() || !!window.matchMedia?.('(prefers-reduc
 
 const view: View = { day: 0, rise: 0, x: 0, y: 0, push: 0, light: litOf('dawn'), horizon: 0.5, time: 0, snow: 0 };
 const aim = { day: 0, x: 0, y: 0, push: 0, light: litOf('dawn') };
+let shown = ''; // the last day of the weeks on show
 let risen = 0; // when the ridges began to come up
 let told = false; // the page knows they're up
 let speed = 0; // of the flight, days a second
@@ -220,6 +237,8 @@ export function flyTo(day: number) {
   wake(true);
 }
 export const isLive = () => !!live;
+// Which day's ridge is there on the page (from the slot's top left), or null for the sky.
+export const dayAt = (x: number, y: number): number | null => live?.dayAt(x, y, view) ?? null;
 
 function tell(fresh = false) {
   if (scene && options && !flying) options.onScene({ ...scene, fresh, day: Math.round(aim.day) });
@@ -227,7 +246,7 @@ function tell(fresh = false) {
 
 // ---------- putting it on the page
 
-async function showLive(slot: HTMLElement, input: TerrainInput & { light: LightName; horizon: number }): Promise<boolean> {
+async function showLive(slot: HTMLElement, end: string, input: TerrainInput & { light: LightName; horizon: number }): Promise<boolean> {
   if (noLive) return false;
   const w = slot.clientWidth, h = slot.clientHeight;
   if (!live) {
@@ -265,7 +284,7 @@ async function showLive(slot: HTMLElement, input: TerrainInput & { light: LightN
     view.light.lamp[1] *= 0.35;
   }
   const put = () => {
-    scene = { width: w, height: h, from: land.from, to: land.to, live: true, fresh: false, day: 0, crest: (hour, day = 0) => scene3.crest(day, (hour - land.from) / (land.to - land.from), horizon) };
+    scene = { width: w, height: h, from: land.from, to: land.to, live: true, fresh: false, horizon, day: 0, end, crest: (hour, day = 0) => scene3.crest(day, (hour - land.from) / (land.to - land.from), horizon) };
     canvas?.classList.add('in');
     if (told) tell();
     wake();
@@ -282,12 +301,18 @@ async function showLive(slot: HTMLElement, input: TerrainInput & { light: LightN
   if (!made || wanted !== key || !live) return true;
   live.setTerrain(made);
   drawn = key;
+  if (shown && shown !== end) {
+    // Other weeks: their ridges come up too, with the view already where it should be.
+    [view.day, speed, flying, risen, told] = [aim.day, 0, false, 0, false];
+    view.rise = 0;
+  }
+  shown = end;
   if (still()) told = true;
   put();
   return true;
 }
 
-function paint(land: Land, w: number, h: number, from: number, to: number) {
+function paint(land: Land, end: string, horizon: number, w: number, h: number, from: number, to: number) {
   canvas ||= Object.assign(document.createElement('canvas'), { className: 'land' });
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -296,7 +321,7 @@ function paint(land: Land, w: number, h: number, from: number, to: number) {
   ctx.putImageData(new ImageData(land.pixels as Uint8ClampedArray<ArrayBuffer>, land.width, land.height), 0, 0);
   canvas.classList.add('in');
   const { crest, width, height } = land;
-  scene = { width: w, height: h, from, to, live: false, fresh: false, day: 0, crest: (hour) => (crest[Math.max(0, Math.min(width - 1, Math.round(((hour - from) / (to - from)) * width)))] * h) / height };
+  scene = { width: w, height: h, from, to, live: false, fresh: false, horizon, day: 0, end, crest: (hour) => (crest[Math.max(0, Math.min(width - 1, Math.round(((hour - from) / (to - from)) * width)))] * h) / height };
 }
 
 // Puts the land in `slot` and draws what it needs. `onScene`: where things stand, each time that
@@ -305,18 +330,20 @@ export async function showLand(slot: HTMLElement, opts: LandOptions): Promise<vo
   const w = slot.clientWidth, h = slot.clientHeight;
   if (typeof Worker === 'undefined' || !w || !h) return; // nothing to draw on
   options = opts;
-  const now = Date.now();
+  const now = Date.now(), today = todayOf(now), end = opts.end && opts.end < today ? opts.end : today;
   if (canvas && canvas.parentElement !== slot) slot.append(canvas);
-  if (scene && scene.width === w && scene.height === h && (told || !live)) tell();
+  if (scene && scene.end === end && scene.width === w && scene.height === h && (told || !live)) tell();
+  view.horizon = opts.horizon ?? (w < 700 ? FAR_VIEW.phone : FAR_VIEW.laptop);
+  if (live && (live.width !== w || live.height !== h)) live.resize(w, h, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(LIVE / (w * h))));
   wake();
-  await readLog(now);
-  if (!slot.isConnected) return; // Today was drawn again meanwhile, and asked for itself
+  await readLog(end, now);
+  if (!slot.isConnected || options !== opts) return; // the page was drawn again meanwhile, and asked for itself
   const hour = Math.round(hourOf(now) * 4) / 4; // a new picture each quarter of an hour, not each minute
   const phone = w < 700, from = Math.min(phone ? 6 : 5, Math.floor(hour)), to = 24;
-  const horizon = phone ? FAR_VIEW.phone : FAR_VIEW.laptop, light = lightAt(hour, opts.dark), hours = hoursNow(now);
-  if (await showLive(slot, { hours, now: hour, from, to, cols: phone ? 1152 : 2048, rows: phone ? 896 : 1152, light, horizon })) return;
+  const horizon = opts.horizon ?? (phone ? FAR_VIEW.phone : FAR_VIEW.laptop), light = lightAt(hour, opts.dark), hours = hoursOf(end, now), until = end === today ? hour : 24;
+  if (await showLive(slot, end, { hours, now: until, from, to, cols: phone ? 1152 : 2048, rows: phone ? 896 : 1152, light, horizon })) return;
 
-  const input = { hours, now: hour, from, to, light, horizon };
+  const input = { hours, now: until, from, to, light, horizon };
   const key = JSON.stringify([w, h, input]);
   if (key === drawn || key === wanted) return;
   wanted = key;
@@ -325,7 +352,7 @@ export async function showLand(slot: HTMLElement, opts: LandOptions): Promise<vo
   for (const scale of drawn ? [sharp] : [0.3, sharp]) {
     const land = await ask<Land>({ still: { ...input, width: Math.round(w * scale), height: Math.round(h * scale) } });
     if (!land || wanted !== key) return;
-    paint(land, w, h, from, to);
+    paint(land, end, horizon, w, h, from, to);
     if (canvas && canvas.parentElement !== slot && slot.isConnected) slot.append(canvas);
     tell();
   }
@@ -334,6 +361,5 @@ export async function showLand(slot: HTMLElement, opts: LandOptions): Promise<vo
 
 // The life log changed a lot (an import, a wipe): read it again next time.
 export function forgetLand() {
-  readAt = 0;
-  logSpans = [];
+  weeks.clear();
 }

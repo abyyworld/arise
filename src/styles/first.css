@@ -160,11 +160,6 @@
 [data-theme='arise'] .atmo-btn .i { display: none; }
 [data-theme='arise'] body[data-view='today'] .cols { gap: 0 72px; }
 [data-theme='arise'] body[data-view='today'] .col { gap: 0; align-content: start; }
-[data-theme='arise'] body[data-view='today'] #app .cols .panel {
-  padding: 26px 0 30px; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
-}
-[data-theme='arise'] body[data-view='today'] #app .panel-title { font: 560 1.25rem/1.25 var(--font-ui); letter-spacing: -0.02em; }
-[data-theme='arise'] body[data-view='today'] #app .panel-title > .i { display: none; }
 
 @media (min-width: 960px) { [data-theme='arise'] body[data-view='today'] #app > .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Small words stay readable, and nothing shouts in capitals. */

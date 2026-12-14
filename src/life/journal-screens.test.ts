@@ -97,7 +97,7 @@ describe('Your days', () => {
     expect($('[data-act="life-pane"][data-v="events"]')!.getAttribute('aria-pressed')).toBe('true');
     // The day before keeps showing everything until switched back.
     click('[data-act="life-day"][data-d="-1"]');
-    await vi.waitFor(() => expect(text('.life-nav-day b')).not.toBe('Yesterday'));
+    await vi.waitFor(() => expect(text('#daysSay .first-title')).not.toBe('Yesterday'));
     await vi.waitFor(() => expect(pane('events').hidden).toBe(false));
   });
 
@@ -165,12 +165,12 @@ describe('the ways into it', () => {
     expect(text('.journal-entry b')).toBe("Today's journal");
     await vi.waitFor(() => expect(text('#lifeRecap')).toContain('Read your journal'));
     click('#lifeRecap [data-act="life-journal"]');
-    await vi.waitFor(() => expect(text('.life-nav-day b')).toBe('Yesterday'));
+    await vi.waitFor(() => expect(text('#daysSay .first-title')).toBe('Yesterday'));
     expect(text('h1')).toBe('Your days');
     await vi.waitFor(() => expect(pane('journal').hidden).toBe(false));
     click('#tabs [data-v="today"]');
     click('.journal-entry');
-    await vi.waitFor(() => expect(text('.life-nav-day b')).toBe('Today'));
+    await vi.waitFor(() => expect(text('#daysSay .first-title')).toBe('Today'));
   });
 
   it('opens a day from a link, and from a tapped notification', async () => {
@@ -178,10 +178,10 @@ describe('the ways into it', () => {
     expect(text('h1')).toBe('Your days');
     await vi.waitFor(() => expect(texts('#lifeDay .journal-lines li')).toEqual(['21:00 Watched Dark: S1E1']));
     window.dispatchEvent(new CustomEvent('arise:journal', { detail: { day: '2026-10-16' } }));
-    await vi.waitFor(() => expect(text('.life-nav-day b')).toBe('Yesterday'));
+    await vi.waitFor(() => expect(text('#daysSay .first-title')).toBe('Yesterday'));
     // Nothing for a day that isn't one, or one still to come.
     window.dispatchEvent(new CustomEvent('arise:journal', { detail: { day: 'soon' } }));
-    expect(text('.life-nav-day b')).toBe('Yesterday');
+    expect(text('#daysSay .first-title')).toBe('Yesterday');
   });
 });
 

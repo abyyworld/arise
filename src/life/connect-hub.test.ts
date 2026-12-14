@@ -256,13 +256,13 @@ for (const target of [document, window]) {
   }) as typeof target.addEventListener;
 }
 
-async function boot(view: string) {
+async function boot(view: string, settings = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
   vi.resetModules();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
   localStorage.setItem('arise-look-hint', 'seen');
-  localStorage.setItem('pit-data-v1', JSON.stringify({ sessions: [], profile: { onboarded: true, skipped: true } }));
+  localStorage.setItem('pit-data-v1', JSON.stringify({ sessions: [], profile: { onboarded: true, skipped: true }, settings }));
   document.body.innerHTML = '<nav id="tabs"></nav><main id="app"></main><div id="restbar" hidden></div><div id="sheet" hidden><div class="sheet-panel"><button class="sheet-close"></button><div class="sheet-body"></div></div></div><div id="toast"></div><input type="file" id="importFile" hidden>';
   history.replaceState(null, '', `#${view}`);
   await import('../app.js');
@@ -282,11 +282,23 @@ describe('Connect in the app', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('opens from the top of the Days screen, with the Days tab lit, and goes back to Days', async () => {
-    await boot('days');
+  it('in the System look, opens from the top of the Days screen, with the Days tab lit, and goes back to Days', async () => {
+    await boot('days', { look: 'system' });
     const entry = $('#app > .hub-entry')!;
     expect(entry.compareDocumentPosition($('#app > .cols')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(text('#app > .hub-entry')).toBe('Setup and connections See where everything stands. Connect your phone, accounts, this computer, your history and AI apps. Open →');
+    entry.click();
+    expect(location.hash).toBe('#connect');
+    expect(text('h1')).toBe('Connect');
+    expect(lit()).toEqual(['days']);
+    click('.page-head [data-act="nav"][data-v="days"]');
+    expect(text('h1')).toBe('Your days');
+  });
+
+  it('opens from the Days screen, with the Days tab lit, and goes back to Days', async () => {
+    await boot('days');
+    const entry = $('.days-links [data-v="connect"]')!;
+    expect(entry.textContent).toBe('Setup and connectionsYour phone, accounts, history and AI apps');
     entry.click();
     expect(location.hash).toBe('#connect');
     expect(text('h1')).toBe('Connect');
@@ -337,7 +349,7 @@ describe('Connect in the app', () => {
     click('#setup-reminders [data-act="hub-go"]');
     await vi.waitFor(() => expect(location.hash).toBe('#settings'));
     click('#tabs [data-v="days"]');
-    click('#app > .hub-entry');
+    click('.days-links [data-v="connect"]');
     await toStep('review');
     click('#setup-history [data-act="hub-go"]');
     await vi.waitFor(() => expect($('#hubHistory')!.classList.contains('flash')).toBe(true));

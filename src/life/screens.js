@@ -39,6 +39,8 @@ import * as KNOW from './know-ui.js';
 import * as AREAUI from './area-ui.js';
 import { isNote } from './reads';
 import * as KY from './knows-you-ui.js'; // How well Arise knows you
+import * as DAYSUI from '../days-ui.js'; // the land at the top of Days
+import { isSystem } from '../words';
 import * as SENTUI from '../sent-ui.js'; // What was sent to an AI
 
 // (Parts of these screens fill in after reading the log; by then a test may have gone.)
@@ -77,6 +79,7 @@ export function initLife(hooks) {
     refresh();
   });
   M.onMemoryChange(refresh);
+  DAYSUI.initDays({ pick: toDay });
   READUI.initReadsUI(); // Arise reads it for you: new notes and files described, in the background
 }
 
@@ -84,6 +87,7 @@ export function initLife(hooks) {
 // last search's results, which the next person would otherwise see.
 export function forgetScreens() {
   READUI.forget();
+  DAYSUI.forget();
   Object.assign(ui, fresh());
   recapCache = null;
   dayLineCache = null;
@@ -243,9 +247,71 @@ export function openJournal(day) {
 // Your days
 // =====================================================================
 
+// Another day. In the Arise look the page stays, and the land walks there.
+function toDay(k) {
+  ui.day = k;
+  if (isSystem() || app.view() !== 'days' || !DAYSUI.show(k)) return app.render();
+  const cal = $('#lifeCal');
+  if (cal) {
+    const had = cal.contains(document.activeElement);
+    cal.outerHTML = calendarCard();
+    if (had) $('#lifeCal .cal-day.on')?.focus({ preventScroll: true });
+  }
+  const date = $('#lifeDate');
+  if (date) date.value = k;
+  const look = $('.days-links [data-act="lookback-open"]');
+  if (look) look.dataset.day = k;
+  fillDay();
+}
+
+// The Arise look: the land and the day on it, then its journal, with the ways to find any day
+// beside it.
+function daysHTML(k) {
+  const link = (attrs, label, why) => `<li><button ${attrs}><b>${label}</b><small>${why}</small></button></li>`;
+  return `<h1 class="sr-only">Your days</h1>
+    ${DAYSUI.topHTML(k)}
+    <div class="cols days-cols">
+      <div class="col">
+        <section class="panel days-read">
+          <div class="seg life-panes" role="group" aria-label="Show">${paneButton('journal', 'Journal')}${paneButton('events', 'Everything')}</div>
+          <div id="lifeDay"><div class="thinking"><span class="dots"><i></i><i></i><i></i></span> Reading your day…</div></div>
+          ${FUI.daySlot()}
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel days-find">
+          <form class="life-search" id="lifeSearch" role="search" autocomplete="off">
+            <label class="sr-only" for="lifeQ">Search your life log</label>
+            <input id="lifeQ" type="search" enterkeyhint="search" maxlength="200" placeholder="What did I do…" value="${esc(ui.query)}">
+            <button class="icon-btn send" type="submit" aria-label="Search">${icon('search')}</button>
+          </form>
+          <div id="lifeResults">${resultsHTML()}</div>
+        </section>
+        ${calendarCard()}
+        <p class="days-date"><label for="lifeDate">Go to a day</label><input id="lifeDate" type="date" value="${esc(k)}" max="${esc(today())}"></p>
+        <ul class="panel days-links">
+          ${link(`data-act="lookback-open" data-day="${esc(k)}"`, 'Look back', 'This day in other weeks and years')}
+          ${link('data-act="nav" data-v="places"', 'Your places', 'Where you were, on a map')}
+          ${link('data-act="nav" data-v="links"', 'Your links', 'Pages you kept')}
+          ${link('data-act="nav" data-v="knows"', 'What Arise knows', 'Check it, fix it, delete it')}
+          ${link(`data-act="nav" data-v="${HUB.VIEW}"`, 'Setup and connections', 'Your phone, accounts, history and AI apps')}
+        </ul>
+        ${MUI.panel()}
+        ${VOICE.panel()}
+        <p class="small muted days-where">${esc(whereLine())} Your words stay yours.</p>
+      </div>
+    </div>`;
+}
+
 export function renderDays(root) {
   if (!ui.day || ui.day > today()) ui.day = today();
   const k = ui.day;
+  if (!isSystem()) {
+    root.innerHTML = daysHTML(k);
+    DAYSUI.fillTop();
+    fillDay();
+    return;
+  }
   root.innerHTML = `
     <header class="page-head">
       <div><p class="kicker">Your life log</p><h1 class="display">Your days</h1></div>
@@ -321,6 +387,9 @@ async function fillDay() {
   // The day's story at the top of its journal (story-ui.js).
   journal = STORYUI.withStory(k, journal, story);
   if (journal) journals.set(k, journal);
+  const intro = journal?.doc.intro.trim() || '';
+  DAYSUI.said(k, intro);
+  box.classList.toggle('said', !!intro && DAYSUI.saysAll(intro) && !!$('#daysTop'));
   box.innerHTML = `<div data-pane="journal" ${ui.pane === 'journal' ? '' : 'hidden'}>${journal ? journalHTML(k, journal) : ''}</div>
     <div data-pane="events" ${ui.pane === 'events' ? '' : 'hidden'}>${summaryHTML(k, events) + timelineHTML(events) + placesHTML(k, events)}</div>`;
 }
@@ -976,21 +1045,18 @@ export async function handleAction(act, el) {
   switch (act) {
     case 'life-day': {
       const next = addDays(ui.day || today(), Number(d.d) || 0);
-      ui.day = next > today() ? today() : next;
-      app.render();
+      toDay(next > today() ? today() : next);
       return true;
     }
     case 'life-today':
-      ui.day = today();
-      app.render();
+      toDay(today());
       return true;
     // The calendar: a day opens like picking it, on its journal.
     case 'life-cal-day':
     case 'life-cal-today':
       ui.cal = null;
-      ui.day = act === 'life-cal-today' || !/^\d{4}-\d{2}-\d{2}$/.test(d.day || '') || d.day > today() ? today() : d.day;
-      ui.pane = 'journal';
-      app.render();
+      showPane('journal');
+      toDay(act === 'life-cal-today' || !/^\d{4}-\d{2}-\d{2}$/.test(d.day || '') || d.day > today() ? today() : d.day);
       return true;
     case 'life-cal-month':
       showMonth(Number(d.d) < 0 ? -1 : 1);
@@ -1283,7 +1349,6 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (e.target.id === 'lifeDate' && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
-    ui.day = e.target.value > today() ? today() : e.target.value;
-    app.render();
+    toDay(e.target.value > today() ? today() : e.target.value);
   }
 });
