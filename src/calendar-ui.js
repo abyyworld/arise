@@ -22,6 +22,9 @@ import { allowed as webAlerts } from './todo-alerts.js';
 import { addForm, dayText, onTodoChange, row as todoRow } from './todos-ui.js';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
 import * as PLANUI from './plans-ui.js';
+import { coming } from './lib/coming';
+import { isSystem } from './words';
+import { still } from './land/land';
 import './styles/calendar.css';
 
 export const VIEW = 'calendar';
@@ -163,6 +166,37 @@ async function loadLinked() {
   repaint();
 }
 
+// ---------- what's coming (the top of the Arise look)
+
+const AHEAD = 15; // days
+let soon = { day: '', list: [] }; // the other calendars' events of the next two weeks
+// Today and the two weeks after, whatever month is open below.
+function soonItems() {
+  const from = S.todayKey();
+  const to = addDays(from, AHEAD);
+  const keep = linked;
+  linked = { range: `${from}|${to}`, list: soon.day === from ? soon.list : [] };
+  try {
+    return itemsBetween(from, to).filter((i) => !i.done);
+  } finally {
+    linked = keep;
+  }
+}
+async function loadSoon() {
+  if (!hasLifeStore() || isSystem()) return;
+  const from = S.todayKey();
+  try {
+    const list = await L.eventsBetween(startOf(from) - DAY, startOf(addDays(from, AHEAD)), { sources: ['calendar', 'mac'], kinds: ['event'], limit: 1000 });
+    soon = { day: from, list: list.filter((e) => (e.end && e.end > e.at ? e.end : e.at + 1) > startOf(from)) };
+  } catch {}
+  const el = $('#calSay');
+  if (el) el.innerHTML = sayHTML();
+}
+function sayHTML() {
+  const { say, then } = coming(soonItems(), Date.now());
+  return `<p class="cal-say${say.length > 34 ? ' long' : ''}">${esc(say)}</p><p class="cal-then">${esc(then)}</p>`;
+}
+
 // ---------- pieces
 
 const swatch = (color) => `<i class="cal-sw c-${esc(color)}" aria-hidden="true"></i>`;
@@ -206,10 +240,42 @@ function toolbar() {
 
 // ---------- month
 
+// Which things each day of the month shows, and on which line: something over several days keeps
+// its line through the week, so it reads as one bar.
+const LANES = 3;
+function lanesOf(items, days) {
+  const out = new Map();
+  let week = [];
+  const close = () => {
+    const rows = new Map(week.map((k) => [k, []]));
+    const inWeek = items.filter((i) => i.day <= week.at(-1) && i.lastDay >= week[0]);
+    const long = inWeek.filter((i) => i.lastDay > i.day).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.lastDay < b.lastDay ? 1 : -1));
+    for (const i of [...long, ...inWeek.filter((x) => x.lastDay === x.day)]) {
+      const on = week.filter((k) => i.day <= k && i.lastDay >= k);
+      let lane = 0;
+      while (on.some((k) => rows.get(k)[lane])) lane++;
+      for (const k of on) rows.get(k)[lane] = i;
+    }
+    for (const [k, r] of rows) {
+      const fits = Array.from({ length: Math.min(r.length, LANES) }, (_, n) => r[n]);
+      while (fits.length && !fits.at(-1)) fits.pop();
+      out.set(k, { rows: fits, more: r.slice(LANES).filter(Boolean).length });
+    }
+    week = [];
+  };
+  for (const k of days) {
+    week.push(k);
+    if (parse(k).getDay() === 0) close();
+  }
+  if (week.length) close();
+  return out;
+}
+
 function monthHTML(items) {
   const today = S.todayKey();
   const { lead, n, y, m } = monthDays(monthOf(cal.day));
   const cells = [];
+  const lanes = lanesOf(items, Array.from({ length: n }, (_, i) => `${y}-${pad(m)}-${pad(i + 1)}`));
   for (let i = 0; i < lead; i++) cells.push('<span class="cal-cell blank" aria-hidden="true"></span>');
   for (let d = 1; d <= n; d++) {
     const k = `${y}-${pad(m)}-${pad(d)}`;
@@ -218,12 +284,21 @@ function monthHTML(items) {
     const left = here.filter((i) => i.src === 'todo' && !i.done).length;
     const evs = here.filter((i) => LINKED.includes(i.src)).length;
     const said = [own ? `${own} ${own === 1 ? 'event' : 'events'}` : '', left ? `${left} to do` : '', evs ? `${evs} in your calendar` : ''].filter(Boolean).join(', ');
-    const chips = here.slice(0, 3).map((i) => `<span class="cal-mini c-${esc(i.color)}${i.done ? ' done' : ''}">${esc(i.title)}</span>`).join('');
-    const more = here.length > 3 ? `<span class="cal-more">${here.length - 3} more</span>` : '';
+    const { rows, more: left3 } = lanes.get(k);
+    const chips = rows
+      .map((i) => {
+        if (!i) return '<span class="cal-mini gap"></span>';
+        const long = i.lastDay > i.day;
+        const run = long ? `${i.day < k && (d > 1 || i.day < `${y}-${pad(m)}-01`) ? ' from' : ''}${i.lastDay > k ? ' on' : ''}${i.day < k && parse(k).getDay() !== 1 && d > 1 ? ' go' : ''}` : '';
+        return `<span class="cal-mini c-${esc(i.color)}${i.done ? ' done' : ''}${long ? ' long' : ''}${run}">${i.allDay ? '' : `<time>${clock(i.start)}</time> `}${esc(i.title)}</span>`;
+      })
+      .join('');
+    const more = left3 ? `<span class="cal-more">${left3} more</span>` : '';
     cells.push(
-      `<button class="cal-cell${k === today ? ' today' : ''}${k === cal.day ? ' on' : ''}" data-act="cal-day" data-d="${k}" aria-pressed="${k === cal.day}" aria-label="${esc(longDay(k))}${said ? `: ${said}` : ''}"><span class="cal-num">${d}</span><span class="cal-dots">${own ? '<i class="dot own"></i>' : ''}${left ? '<i class="dot todo"></i>' : ''}${evs ? '<i class="dot ev"></i>' : ''}</span><span class="cal-chips" aria-hidden="true">${chips}${more}</span></button>`,
+      `<button class="cal-cell${k === today ? ' today' : k < today ? ' past' : ''}${k === cal.day ? ' on' : ''}" data-act="cal-day" data-d="${k}" aria-pressed="${k === cal.day}" aria-label="${esc(longDay(k))}${said ? `: ${said}` : ''}"><span class="cal-num">${d}</span><span class="cal-dots">${own ? '<i class="dot own"></i>' : ''}${left ? '<i class="dot todo"></i>' : ''}${evs ? '<i class="dot ev"></i>' : ''}</span><span class="cal-chips" aria-hidden="true">${chips}${more}</span></button>`,
     );
   }
+  while (cells.length % 7) cells.push('<span class="cal-cell blank" aria-hidden="true"></span>');
   const names = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }));
   return `<div class="cal-grid cal-month-grid" role="group" aria-label="Days">${names.map((x) => `<span class="cal-name" aria-hidden="true">${esc(x)}</span>`).join('')}${cells.join('')}</div>`;
 }
@@ -352,6 +427,16 @@ function listHTML(items) {
 
 // ---------- the screen
 
+// What to do by a day, the soonest first (src/deadlines.ts, hooked in below).
+let openDeadlines = () => [];
+function firstHTML() {
+  const list = openDeadlines().slice(0, 4);
+  if (!list.length) return '';
+  return `<h2 class="cal-first-t">Do first</h2><ol class="cal-first">${list
+    .map((d) => `<li class="${d.late ? 'late' : ''}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title)}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
+    .join('')}</ol>`;
+}
+
 function bodyHTML() {
   const [from, to] = range();
   const items = itemsBetween(from, to);
@@ -386,12 +471,18 @@ export function renderCalendar(root) {
   }
   if (!cal.day) cal.day = S.todayKey();
   root.innerHTML = `
-    <header class="page-head life-back-head"><button class="icon-btn" data-act="nav" data-v="today" aria-label="Back to Today">${icon('back')}</button><div><p class="kicker">Your events, to-dos and calendars</p><h1 class="display">Calendar</h1></div></header>
+    ${
+      isSystem()
+        ? ''
+        : `<h1 class="sr-only">Calendar</h1><section class="cal-top"><div><div id="calSay" aria-live="polite">${sayHTML()}</div><div class="first-do"><button class="first-go" data-act="cal-new">New event</button></div></div><div id="calFirst">${firstHTML()}</div></section>`
+    }
+    ${!isSystem() ? '' : `<header class="page-head life-back-head"><button class="icon-btn" data-act="nav" data-v="today" aria-label="Back to Today">${icon('back')}</button><div><p class="kicker">Your events, to-dos and calendars</p><h1 class="display">Calendar</h1></div></header>`}
     <div id="calTop">${toolbar()}</div>
     <div id="calBody">${bodyHTML()}</div>
     ${footHTML()}`;
   scrolled = '';
   afterPaint();
+  void loadSoon();
   void loadLinked(); // again each time: new events may have come in since
   PLANUI.refresh(); // answers to your plans, and changes to others' (plans-ui.js)
 }
@@ -409,13 +500,24 @@ function afterPaint() {
 function repaint() {
   const body = $('#calBody');
   if (!body) return;
+  const held = body.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const say = $('#calSay');
+  if (say) say.innerHTML = sayHTML();
+  const first = $('#calFirst');
+  if (first) first.innerHTML = firstHTML();
   const top = $('#calTop');
   if (top) top.innerHTML = toolbar();
   const keep = $('#calScroll')?.scrollTop;
   body.innerHTML = bodyHTML();
   const box = $('#calScroll');
   if (box && keep != null) box.scrollTop = keep;
+  if (held?.act === 'cal-day') $(`#calBody [data-act="cal-day"][data-d="${cal.day}"]`)?.focus({ preventScroll: true });
   afterPaint();
+}
+// Another month or week comes in from the side it's on.
+function slide(n) {
+  if (isSystem() || still() || !n) return;
+  $('#calBody')?.animate?.([{ transform: `translateX(${n > 0 ? 36 : -36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' });
 }
 onTodoChange(repaint);
 
@@ -787,6 +889,7 @@ export function handleAction(act, el) {
         cal.day = monthOf(S.todayKey()) === monthOf(first) ? S.todayKey() : first;
       } else cal.day = addDays(cal.day, n * { week: 7, day: 1, list: 30 }[cal.view]);
       repaint();
+      slide(n);
       void loadLinked();
       return true;
     }
@@ -862,6 +965,22 @@ export function openEvent(id, key) {
 PLANUI.setOpenEvent(openEvent);
 PLANUI.setAfter(() => repaint());
 
+// The arrow keys walk the month, a day or a week at a time.
+globalThis.document?.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+  const cell = e.target?.closest?.('#calMonth .cal-cell');
+  if (!step || !cell || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  const was = monthOf(cal.day);
+  cal.day = addDays(cell.dataset.d, step);
+  repaint();
+  $(`#calMonth [data-d="${cal.day}"]`)?.focus({ preventScroll: true });
+  if (monthOf(cal.day) !== was) {
+    slide(step);
+    void loadLinked();
+  }
+});
+
 // The form: Return saves; switches show and hide what goes with them.
 globalThis.document?.addEventListener('submit', (e) => {
   if (e.target?.dataset?.form !== 'ev-save') return;
@@ -895,5 +1014,6 @@ export function _reset() {
   cal.hide = new Set();
   cal.loaded = false;
   linked = { range: '', list: [] };
+  soon = { day: '', list: [] };
   sheet = null;
 }

@@ -119,3 +119,6 @@
   .cal-views button { padding-left: 10px; padding-right: 10px; }
 }
 .cal-block .cal-what { order: -1; font-weight: 600; }
+/* A bar over several days: its line is kept empty on the days it isn't on. */
+.cal-mini.gap { visibility: hidden; }
+.cal-mini time { color: var(--muted); font-variant-numeric: tabular-nums; }
