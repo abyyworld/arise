@@ -23,6 +23,7 @@
 // them. When the organisation refuses Teams, mail and calendar go on, and Accounts says so.
 
 import { MICROSOFT } from '../connect-config';
+import { addSigns } from '../lib/event-signs';
 import type { LifeEvent } from '../life/types';
 import { ConnectError, arr, form, obj, request, retryAfter, text, type Res } from './http';
 import { goOn, hand, hash, takeBack } from './sink';
@@ -310,6 +311,8 @@ export function outlookCalendarEvent(raw: unknown): LifeEvent | null {
   const people = arr(e.attendees).length;
   if (people) meta.people = people;
   if (typeof e.webLink === 'string' && /^https:\/\/[^\s"'<>`]{1,1500}$/.test(e.webLink)) out.url = e.webLink;
+  // Where it stands and a deadline, when its words say. The notes themselves aren't kept.
+  addSigns(out, e.bodyPreview);
   return out;
 }
 

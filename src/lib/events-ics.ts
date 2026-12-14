@@ -6,11 +6,17 @@
 // their own. A repeat Arise can't say (the last Friday of each month, say) comes in as its times
 // from a year back to a year ahead, each on its own. A time zone the device knows stays with the
 // event; one only the file describes is turned into this device's.
+//
+// An event's link goes out as URL and where it stands as STATUS (TENTATIVE, CONFIRMED, CANCELLED).
+// STATUS can't tell "applied" from "not sure yet" and has no deadline, so both also go in lines of
+// Arise's own (X-ARISE-STATUS, X-ARISE-BY), which other apps skip. In a file from elsewhere the
+// title and the notes may say them (lib/event-signs.ts). Only the link goes in an invite: the rest is the Player's own business.
 
 import { AHEAD, BACK, eventId, instantToWall, intlZone, parseDuration, parseIcs, parseRule, parseWhen, prop, props, readCalendar, unescape, wallToInstant, zoneName, zones, NotACalendar, type Comp, type Rule, type When } from '../connect/ics';
 import { hash } from '../connect/sink';
 import { cleanTodo, type Todo } from './todos';
-import { cleanEvent, isEmail, COLORS, deviceZone, localDay, localWall, wallOf, wallText, ALL_DAY_REMIND_AT, type CalEvent, type CalEvents, type Change, type Color, type Repeat } from './events';
+import { leadOf, signsOf } from './event-signs';
+import { cleanBy, cleanEvent, isEmail, STATUSES, COLORS, deviceZone, localDay, localWall, wallOf, wallText, ALL_DAY_REMIND_AT, type CalEvent, type CalEvents, type By, type Change, type Color, type Repeat, type Status } from './events';
 
 const DAY = 86_400_000;
 const MIN = 60_000;
@@ -77,11 +83,22 @@ function details(out: string[], d: { title: string; location?: string; notes?: s
   if (d.notes) out.push(`DESCRIPTION:${esc(d.notes)}`);
 }
 
-function vevent(e: CalEvent, stamp: number): string[] {
+const STATUS_OUT: Record<Status, string> = { maybe: 'TENTATIVE', applied: 'TENTATIVE', going: 'CONFIRMED', no: 'CANCELLED' };
+const byOut = (b: By) => [b.what, b.day, b.time || '-', b.done ? utcStamp(b.done) : '-'].join(' ');
+function byIn(v: string): By | undefined {
+  const [what, day, time, done] = v.trim().split(' ');
+  const w = done && done !== '-' ? parseWhen(done) : null;
+  return cleanBy({ what, day, time, ...(w ? { done: w.wall } : {}) });
+}
+
+function vevent(e: CalEvent, stamp: number, { mine = true } = {}): string[] {
   const allDay = !!e.allDay;
   const out = ['BEGIN:VEVENT', `UID:${e.id}@arise`, `DTSTAMP:${utcStamp(stamp)}`, when('DTSTART', e, e.start, allDay)];
   out.push(allDay ? when('DTEND', e, dayAfter(e.end || e.start), true) : when('DTEND', e, e.end || e.start, false));
   details(out, e);
+  if (e.url) out.push(`URL:${e.url}`);
+  if (mine && e.status) out.push(`STATUS:${STATUS_OUT[e.status]}`, `X-ARISE-STATUS:${e.status}`);
+  if (mine && e.by) out.push(`X-ARISE-BY:${byOut(e.by)}`);
   if (e.color) out.push(`COLOR:${e.color}`);
   for (const g of e.guests || []) if (isEmail(g)) out.push(`ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${g}`);
   if (e.repeat) {
@@ -117,7 +134,7 @@ export function toIcs(events: CalEvents, now = Date.now()): string {
 // own calendar app. Without one it's a plain calendar file to add.
 export function inviteIcs(e: CalEvent, { organizer = '', now = Date.now() }: { organizer?: string; now?: number } = {}): string {
   const head = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Arise//Calendar//EN', 'CALSCALE:GREGORIAN', `METHOD:${organizer && isEmail(organizer) ? 'REQUEST' : 'PUBLISH'}`];
-  const all = vevent(e, now);
+  const all = vevent(e, now, { mine: false });
   const ev = all.slice(0, all.indexOf('END:VEVENT'));
   if (organizer && isEmail(organizer)) ev.push(`ORGANIZER:mailto:${organizer}`, 'SEQUENCE:0', 'STATUS:CONFIRMED');
   const lines = [...head, ...ev, 'END:VEVENT', 'END:VCALENDAR'];
@@ -125,6 +142,11 @@ export function inviteIcs(e: CalEvent, { organizer = '', now = Date.now() }: { o
 }
 
 // ---------- reading
+
+const hhmm = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 export interface Imported {
   events: CalEvent[];
@@ -157,7 +179,9 @@ export function fromIcs(text: string, now = Date.now(), tzHere = deviceZone()): 
   const name = unescape(prop(cal, 'X-WR-CALNAME')?.value || '').trim().slice(0, 80);
   const vevents = cal.comps.filter((c) => c.type === 'VEVENT');
   const uidOf = (c: Comp) => (prop(c, 'UID')?.value || '').trim().slice(0, 400) || `${prop(c, 'SUMMARY')?.value || ''}|${prop(c, 'DTSTART')?.value || ''}`;
-  const cancelled = (c: Comp) => /^CANCELLED$/i.test((prop(c, 'STATUS')?.value || '').trim());
+  // (One of Arise's own that says "not going" is CANCELLED to other apps, not to Arise.)
+  const standing = (c: Comp) => STATUSES.find((s) => s === prop(c, 'X-ARISE-STATUS')?.value.trim());
+  const cancelled = (c: Comp) => !standing(c) && /^CANCELLED$/i.test((prop(c, 'STATUS')?.value || '').trim());
   const txt = (c: Comp, n: string) => unescape(prop(c, n)?.value || '');
   const momentOf = (w: When) => (w.utc ? w.wall : wallToInstant(w.wall, w.tz ? tzs.get(w.tz) : null));
 
@@ -221,12 +245,26 @@ export function fromIcs(text: string, now = Date.now(), tzHere = deviceZone()): 
   }
   const withMaster = new Set(masters.map(uidOf));
 
+  // Where it stands, what's to be done by when, and its link. Arise's own files say it outright; in
+  // others the words do, and nothing of the title or the notes is dropped, unless the title's first
+  // word is set apart ("APPLIED: SpyHack") and now says it another way.
+  const extras = (c: Comp, title: string, f: Frame, start: When, end: string | undefined): Record<string, unknown> => {
+    const url = (prop(c, 'URL')?.value || '').trim();
+    if (/@arise$/.test(uidOf(c))) return { title, url, status: standing(c), by: byIn(prop(c, 'X-ARISE-BY')?.value || '') };
+    const day = f.allDay && end ? end : wallText(f.wall(start), true);
+    const s = signsOf({ title, notes: txt(c, 'DESCRIPTION'), day }, { status: prop(c, 'STATUS')?.value, url });
+    const lead = leadOf(title);
+    // A timed deadline keeps its time, as this device's clock says it.
+    const time = !f.allDay && s.due?.day === day ? hhmm(momentOf(start)) : undefined;
+    return { title: lead?.sure && lead.status && lead.rest ? lead.rest : title, url: s.url, status: s.status, ...(s.due ? { by: { ...s.due, ...(time ? { time } : {}) } } : {}) };
+  };
+
   const out: CalEvent[] = [];
-  const base = (c: Comp, id: string, start: When, f: Frame): Record<string, unknown> => ({
+  const base = (c: Comp, id: string, start: When, f: Frame, end = endOf(c, start, f)): Record<string, unknown> => ({
     id,
-    title: txt(c, 'SUMMARY').trim() || 'Busy',
+    ...extras(c, txt(c, 'SUMMARY').trim() || 'Busy', f, start, end),
     start: wallText(f.wall(start), f.allDay),
-    end: endOf(c, start, f),
+    end,
     ...(f.allDay ? { allDay: true } : f.tz ? { tz: f.tz } : {}),
     location: txt(c, 'LOCATION'),
     notes: txt(c, 'DESCRIPTION'),
@@ -246,6 +284,8 @@ export function fromIcs(text: string, now = Date.now(), tzHere = deviceZone()): 
     const f = frameOf(start);
     const raw = base(c, idFor(uid), start, f);
     const rr = prop(c, 'RRULE');
+    // (Words about a deadline in a repeat would only fit its first time.)
+    if (rr && !/@arise$/.test(uid)) delete raw.by;
     if (rr) {
       const rule = parseRule(rr.value);
       const own = rule && !props(c, 'RDATE').length ? ownRepeat(rule, start) : null;
@@ -315,10 +355,6 @@ export function fromIcs(text: string, now = Date.now(), tzHere = deviceZone()): 
   // To-dos (VTODO): the title, the day (and time) it's due, and done. The same file read again
   // changes the to-dos it made, like its events. Cancelled ones are left out.
   const todos: Todo[] = [];
-  const hhmm = (ms: number) => {
-    const d = new Date(ms);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  };
   for (const c of cal.comps.filter((x) => x.type === 'VTODO')) {
     if (cancelled(c)) continue;
     const dp = prop(c, 'DUE');
