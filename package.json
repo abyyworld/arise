@@ -6,6 +6,7 @@
   "description": "Arise: a private coach for your whole life, with your days written down, daily check-ins, goals if you want them, and an AI coach that keeps your data private. Installable web app, plus optional iOS and Android shells built with Capacitor.",
   "scripts": {
     "dev": "vite",
+    "sample": "vite --mode sample --port 5200 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",

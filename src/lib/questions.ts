@@ -90,7 +90,7 @@ export function questions(q: QInput): Question[] {
       text: 'What are the 3 things that matter most this week?',
       hint: 'One a line. They go on your to-do list for this week, marked as mattering a lot.',
       choices: [],
-      write: { placeholder: 'Finish the essay draft\nEmail Eyal\nBook the dentist', act: 'q-week' },
+      write: { placeholder: 'Finish the essay draft\nEmail Sam\nBook the dentist', act: 'q-week' },
     });
 
   // Money owed to them, past its day.
