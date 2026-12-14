@@ -958,14 +958,14 @@ export function renderCoach(root) {
       </div>
     </header>
     ${questBar()}
-    <div class="cols coach-cols">
+    <div class="cols coach-cols${empty ? ' fresh' : ''}">
       <div class="col">
         <section class="panel chat glow">
-          ${info ? `<p class="chat-name">${esc(info.title)}</p>` : ''}
+          ${info ? `<p class="chat-name${info.named ? '' : ' auto'}">${esc(info.title)}</p>` : ''}
           <div class="chat-log" id="chatLog">
             ${
               empty
-                ? `<div class="chat-empty"><p class="sys-line">${w('coachTag')}</p><p>Ask me anything: your goals, your days or what's on your mind. I look at the whole picture: what Arise sees in your days (sleep, movement, focus, people), your goals, quests and workouts, and your life log as far as your privacy settings let this AI read it.</p>${hasKey ? `<button class="btn small ghost" data-act="ai-how" ${chatState.busy ? 'disabled' : ''}>${icon('chat')} Ask how I'm doing</button>` : connectHint('The coach needs its AI turned on.')}</div>`
+                ? `<div class="chat-empty">${isSystem() ? '' : `<h2 class="coach-say">${hasKey ? 'What’s on your mind?' : 'Someone to think with.'}</h2>`}<p class="sys-line">${w('coachTag')}</p><p>Ask me anything: your goals, your days or what's on your mind. I look at the whole picture: what Arise sees in your days (sleep, movement, focus, people), your goals, quests and workouts, and your life log as far as your privacy settings let this AI read it.</p>${hasKey ? `<button class="btn small ghost" data-act="ai-how" ${chatState.busy ? 'disabled' : ''}>${icon('chat')} Ask how I'm doing</button>` : connectHint('The coach needs its AI turned on.')}</div>`
                 : msgs + live
             }
           </div>
@@ -982,9 +982,10 @@ export function renderCoach(root) {
       <div class="col">
         <section class="panel">
           <div class="panel-title"><span>Quick actions</span></div>
-          <div class="quick"><button class="quick-btn how" data-act="ai-how" ${hasKey && !chatState.busy ? '' : 'disabled'}>Ask how I'm doing <span class="tag">new chat</span></button>${MIRROR.map((m, i) => `<button class="quick-btn how" data-act="ai-mirror" data-i="${i}" ${hasKey && !chatState.busy ? '' : 'disabled'}>${esc(m.label)} <span class="tag">new chat</span></button>`).join('')}${QUICK.map((q, i) => `<button class="quick-btn" data-act="ai-quick" data-i="${i}" ${hasKey && !chatState.busy ? '' : 'disabled'}>${esc(q.label)}${q.full ? ' <span class="tag">all data</span>' : ''}</button>`).join('')}
+          <div class="quick${isSystem() || ui2.quick ? '' : ' few'}"><button class="quick-btn how" data-act="ai-how" ${hasKey && !chatState.busy ? '' : 'disabled'}>Ask how I'm doing <span class="tag">new chat</span></button>${MIRROR.map((m, i) => `<button class="quick-btn how" data-act="ai-mirror" data-i="${i}" ${hasKey && !chatState.busy ? '' : 'disabled'}>${esc(m.label)} <span class="tag">new chat</span></button>`).join('')}${QUICK.map((q, i) => `<button class="quick-btn" data-act="ai-quick" data-i="${i}" ${hasKey && !chatState.busy ? '' : 'disabled'}>${esc(q.label)}${q.full ? ' <span class="tag">all data</span>' : ''}</button>`).join('')}
             ${S.workoutsOn() ? '<button class="quick-btn" data-act="nav" data-v="plan">Personalise my workout plan →</button>' : ''}
           </div>
+          ${isSystem() ? '' : `<button class="link coach-more" data-act="ai-more" aria-expanded="${ui2.quick}">${ui2.quick ? 'Fewer questions' : 'More questions'}</button>`}
         </section>
         ${AHEAD.decideCard()}
         ${EVERYDAY.writeCard()}
@@ -1002,8 +1003,23 @@ export function renderCoach(root) {
         </section>
       </div>
     </div>`;
+  toEnd(true);
+  requestAnimationFrame(() => toEnd(true)); // again once the screen's own scroll to the top is done
+}
+
+const ui2 = { quick: false }; // whether every quick question shows
+
+// To the newest words. The log scrolls in the System look; in the Arise look the page does, and
+// only when the person is already at the end (or opens the chat, or sends something).
+function toEnd(always = false) {
   const logEl = $('#chatLog');
-  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  if (!logEl) return;
+  logEl.scrollTop = logEl.scrollHeight;
+  if (isSystem() || app.view() !== 'coach' || !logEl.querySelector('.msg')) return;
+  const page = globalThis.document?.scrollingElement;
+  if (!page) return;
+  const end = page.scrollHeight - globalThis.innerHeight;
+  if (always || end - page.scrollTop < 220) page.scrollTop = logEl.getBoundingClientRect().bottom + page.scrollTop - globalThis.innerHeight + 150;
 }
 
 // Today's quests stay one tap away while chatting, without pushing: talking is welcome too.
@@ -1038,8 +1054,7 @@ function paintStream() {
     const el = $('#streamBubble');
     if (el && chatState.text) {
       el.innerHTML = md(chatState.text);
-      const logEl = $('#chatLog');
-      if (logEl) logEl.scrollTop = logEl.scrollHeight;
+      toEnd();
     }
   });
 }
@@ -1694,6 +1709,12 @@ export async function handleAction(act, el) {
       closeSheet();
       app.render();
       $('#chatText')?.focus();
+      return true;
+    case 'ai-more':
+      ui2.quick = !ui2.quick;
+      el.closest('.panel')?.querySelector('.quick')?.classList.toggle('few', !ui2.quick);
+      el.setAttribute('aria-expanded', String(ui2.quick));
+      el.textContent = ui2.quick ? 'Fewer questions' : 'More questions';
       return true;
     case 'ai-how':
       if (chatState.busy) return true;
