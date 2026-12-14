@@ -207,12 +207,12 @@ export function deadlineReminders(list: readonly Deadline[], now: number, until:
       const t = at(addDays(k, 1), HOUR_OF_DAY);
       if (Object.hasOwn(dismissed, snoozeKey(needId(d), k)) && !times.includes(t)) times.push(t);
     }
-    const when = new Set<number>();
+    const when: number[] = [];
     for (const t of times) {
       if (t >= d.at || snoozed(t)) continue;
       const moved = outsideQuiet(t, d.at, quiet);
-      if (moved <= now || moved > until || when.has(moved)) continue;
-      when.add(moved);
+      if (moved <= now || moved > until || when.some((x) => Math.abs(x - moved) < 60 * MIN + 1)) continue;
+      when.push(moved);
       single.push({ at: moved, tag: `due-${d.key}-${moved.toString(36)}`, list: [d], last: keyOf(moved) === d.day });
     }
   }

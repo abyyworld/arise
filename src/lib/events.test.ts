@@ -184,3 +184,19 @@ describe('reminders', () => {
     expect(remindLabel(1440)).toBe('1 day before');
   });
 });
+
+describe('where it stands, a link and something to do by a day', () => {
+  it('are cleaned, and left out when wrong', () => {
+    const good = cleanEvents({ a: ev('a', { url: 'example.com/x', status: 'applied', by: { day: '2026-10-20', time: '17:00', what: 'pay', done: NOW } } as Record<string, unknown>) }, NOW).a;
+    expect(good).toMatchObject({ url: 'https://example.com/x', status: 'applied', by: { day: '2026-10-20', time: '17:00', what: 'pay', done: NOW } });
+    const bad = cleanEvents({ a: ev('a', { url: 'javascript:alert(1)', status: 'won', by: { day: '2026-02-31', what: 'pay' } } as Record<string, unknown>) }, NOW).a;
+    expect([bad.url, bad.status, bad.by]).toEqual([undefined, undefined, undefined]);
+    expect(cleanEvents({ a: ev('a', { by: { day: '2026-10-20', what: 'eat', time: '99:00' } } as Record<string, unknown>) }, NOW).a.by?.time).toBeUndefined();
+  });
+  it("don't remind about one they're not going to", () => {
+    const e = { start: '2026-10-06T09:00', remind: [10] };
+    const from = Date.UTC(2026, 9, 5), to = Date.UTC(2026, 9, 8);
+    expect(reminders(pool(ev('a', e)), from, to)).toHaveLength(1);
+    expect(reminders(pool(ev('a', { ...e, status: 'no' })), from, to)).toEqual([]);
+  });
+});

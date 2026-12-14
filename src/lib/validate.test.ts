@@ -259,3 +259,12 @@ describe('the life log', () => {
     expect(cleanLifePrefs({ lessPrivate: 'true', paused: true })).toEqual({ lessPrivate: false, paused: true });
   });
 });
+
+describe('settings for calendar reminders and quiet hours', () => {
+  it('are kept when right, and the usual ones otherwise', () => {
+    const s = (settings: object) => clean({ settings }).settings;
+    expect(s({ quietAll: true, calRemind: -1 })).toMatchObject({ quietAll: true, calRemind: -1 });
+    expect(s({ calRemind: 120 }).calRemind).toBe(120);
+    for (const calRemind of [-2, 1441, 'soon', 1.5]) expect(s({ quietAll: 'yes', calRemind })).toMatchObject({ quietAll: false, calRemind: 30 });
+  });
+});

@@ -2,7 +2,7 @@
 // the clocks change (these run in London time, whatever this computer's own).
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { inQuiet, outsideQuiet, quietOf, type Quiet } from './quiet';
+import { inQuiet, outsideQuiet, quietOf, type Quiet, quietNudges } from './quiet';
 
 const was = process.env.TZ;
 beforeAll(() => {
@@ -90,5 +90,15 @@ describe('quiet hours', () => {
     const q = { from: '22:00', to: '01:30' };
     expect(show(second)).toBe('2026-10-25 01:10');
     expect(outsideQuiet(second, t('2026-10-25', '12:00'), q)).toBe(Date.UTC(2026, 9, 25, 1, 30));
+  });
+});
+
+describe('next-step messages', () => {
+  it('move away too, but not the brief or the end of a focus block', () => {
+    const at = new Date(2027, 4, 5, 23).getTime();
+    const list = ['plan-a', 'brief-1', 'focus-1', undefined].map((tag) => ({ at, tag }));
+    const before = new Date(2027, 4, 5, 21, 55).getTime();
+    expect(quietNudges(list, { from: '22:00', to: '08:00' }).map((n) => n.at)).toEqual([before, at, at, before]);
+    expect(quietNudges(list, null)).toEqual(list);
   });
 });

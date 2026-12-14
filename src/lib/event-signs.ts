@@ -34,13 +34,13 @@ export interface Lead {
 }
 
 // The word a calendar that keeps its own statuses puts first, or null. In capitals only, and never
-// in a title that's all capitals ("GOING AWAY PARTY").
+// in a title that's all capitals ("GOING AWAY PARTY"), unless it's set apart ("GOING: ICRA").
 export function leadOf(text: string): Lead | null {
   const m = LEAD.exec(text || '');
   if (!m) return null;
   const rest = text.slice(m[0].length).trim();
-  if (rest && !/[a-z]/.test(rest)) return null;
   const sure = /[:.–-]/.test(m[2]) || /^\s*[[(]/.test(m[0]);
+  if (!sure && rest && !/[a-z]/.test(rest)) return null;
   return { ...WORDS[m[1]], sure, rest };
 }
 
@@ -88,7 +88,7 @@ function phrase(text: string): { what: ByWhat; after: string } | null {
   const m =
     /\bdeadline\b(?!\s+(?:day\b|passed|missed|extended|tb[ac]))[:\s]*(?:is\s+|on\s+)?/i.exec(text) ||
     /\bdue\b(?!\s+(?:to|diligence|course|process|north|south|east|west)\b)[:\s]*(?:on\s+|by\s+)?/i.exec(text) ||
-    (SHUTS.test(text) ? null : /\bcloses\b(?!\s+(?:early|at)\b)[:\s]*(?:on\s+)?/i.exec(text));
+    (SHUTS.test(text) && !/\b(applications?|registrations?|entry|entries|sign[ -]?ups?)\b/i.test(text) ? null : /\bcloses\b(?!\s+(?:early|at)\b)[:\s]*(?:on\s+)?/i.exec(text));
   if (!m) return null;
   const before = text.slice(0, m.index);
   if (/\b(no|without|after|before|until|past|missed|meet|met|extended|not|baby|in|est\.?|estimated|likely|usual)\s+(?:the\s+|a\s+|any\s+)?$/i.test(before)) return null;

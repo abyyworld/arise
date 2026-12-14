@@ -13,6 +13,7 @@ import { cleanAct, takeAct, type Act } from './lib/notify-acts';
 import { quietOf } from './lib/quiet';
 import * as L from './life/log';
 import { hasLifeStore } from './life/store-port';
+import type { LifeEvent } from './life/types';
 import * as N from './native.js';
 import * as ALERTS from './todo-alerts.js';
 
@@ -81,8 +82,14 @@ export function doneDeadline(key: string, now = Date.now()): boolean {
   return true;
 }
 
-// The open deadline of a linked event (for its sheet), if it has one.
-export const deadlineOf = (id: string, now = Date.now()) => fullList(now).find((d) => d.src === 'linked' && d.id === id) || null;
+// The deadline of an event from another calendar, for its sheet: in words, whether it's done, and
+// whether it can be marked done here yet (one far off could come back, see AHEAD).
+export function linkedDeadline(e: LifeEvent, now = Date.now()): { key: string; words: string; left: number; done: boolean; canDo: boolean } | null {
+  const d = D.deadlines({}, [D.linkedOf(e)], S.keyOf(new Date(now)), { now })[0];
+  if (!d) return null;
+  const done = Object.hasOwn(S.state.dismissed, D.closedKey(d));
+  return { key: d.key, words: d.words, left: d.left, done, canDo: !done && fullList(now).some((x) => x.key === d.key) };
+}
 
 // Not again until tomorrow: gone from Needs you today, and reminded at 9:00 tomorrow.
 export function snoozeDeadline(key: string, now = Date.now()): boolean {
