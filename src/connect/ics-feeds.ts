@@ -259,7 +259,8 @@ async function run(id: string, now: number, manual: boolean) {
   try {
     await sink(); // nothing is fetched until the life log can take it
     const text = await fetchText(f);
-    const seen = `${hash(text)}:${Math.floor(now / DAY)}`; // the window moves each day
+    // The window moves each day. (2: this version reads more out of the same text.)
+    const seen = `${hash(text)}:${Math.floor(now / DAY)}:2`;
     if (seen !== f.seen) {
       const parsed = ICS.readCalendar(text, { id: f.id, name: f.name }, now);
       // Added with no name: the calendar's own, if it has one.

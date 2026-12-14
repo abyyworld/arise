@@ -122,3 +122,8 @@
 /* A bar over several days: its line is kept empty on the days it isn't on. */
 .cal-mini.gap { visibility: hidden; }
 .cal-mini time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Where it stands, and something to do by a day */
+.ev-form:has(#evBy option[value='']:checked) .ev-by { display: none; }
+.ev-due { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.ev-due p { margin: 0; }

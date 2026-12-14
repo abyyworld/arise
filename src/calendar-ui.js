@@ -25,6 +25,8 @@ import * as PLANUI from './plans-ui.js';
 import { coming } from './lib/coming';
 import { isSystem } from './words';
 import { still } from './land/land';
+import * as DUE from './deadlines';
+import { linkedOf, wordsFor } from './lib/deadlines';
 import './styles/calendar.css';
 
 export const VIEW = 'calendar';
@@ -427,10 +429,9 @@ function listHTML(items) {
 
 // ---------- the screen
 
-// What to do by a day, the soonest first (src/deadlines.ts, hooked in below).
-let openDeadlines = () => [];
+// What to do by a day, the soonest first (src/deadlines.ts).
 function firstHTML() {
-  const list = openDeadlines().slice(0, 4);
+  const list = DUE.openDeadlines().slice(0, 4);
   if (!list.length) return '';
   return `<h2 class="cal-first-t">Do first</h2><ol class="cal-first">${list
     .map((d) => `<li class="${d.late ? 'late' : ''}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title)}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
@@ -520,6 +521,7 @@ function slide(n) {
   $('#calBody')?.animate?.([{ transform: `translateX(${n > 0 ? 36 : -36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' });
 }
 onTodoChange(repaint);
+DUE.onDeadlinesChange(repaint);
 
 // How many things are on your calendar on day k (your events, and the other calendars' when this
 // build has the life log). For the hero on Today.
@@ -572,6 +574,9 @@ function draftOf(e, key, scope) {
     remind: e.remind || [],
     tz: e.tz || '',
     guests: (e.guests || []).join(', '),
+    url: e.url || '',
+    status: e.status || '',
+    by: e.by || null,
   };
 }
 
@@ -581,7 +586,48 @@ function newDraft(day, hour) {
   if (h == null) h = k === S.todayKey() ? Math.min(23, new Date().getHours() + 1) : 9;
   const start = `${k}T${pad(h)}:00`;
   const end = h < 23 ? `${k}T${pad(h + 1)}:00` : `${k}T23:59`;
-  return { title: '', allDay: false, start, end, location: '', notes: '', color: 'blue', repeat: null, remind: [], tz: EV.deviceZone(), guests: '' };
+  return { title: '', allDay: false, start, end, location: '', notes: '', color: 'blue', repeat: null, remind: [], tz: EV.deviceZone(), guests: '', url: '', status: '', by: null };
+}
+
+// What there is to do about it by a day (lib/deadlines.ts).
+const BY_NAMES = { apply: 'Apply', pay: 'Pay', cancel: 'Cancel', reply: 'Reply', other: 'Something else' };
+
+// The link, where it stands and the deadline, for every time of an event.
+function standingHTML(d) {
+  const by = d.by;
+  const opts = (list, on) => list.map(([v, l]) => `<option value="${v}" ${on === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  return `<label class="field"><span class="k">Link <span class="muted">· if you like</span></span><input id="evUrl" type="text" inputmode="url" maxlength="1500" value="${esc(d.url)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label>
+      ${d.url ? `<p class="small"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open the link ${icon('ext')}</a></p>` : ''}
+      <label class="field"><span class="k">Where it stands</span><select id="evStatus">${opts([['', 'Not set'], ...EV.STATUSES.map((s) => [s, EV.STATUS_LABELS[s]])], d.status)}</select></label>
+      <label class="field"><span class="k">Do something by</span><select id="evBy">${opts([['', 'Nothing'], ...EV.BY_WHATS.map((w) => [w, BY_NAMES[w]])], by?.what || '')}</select></label>
+      <div class="ev-by">
+        <div class="ev-row"><label class="field"><span class="k">By</span><input id="evByDay" type="date" value="${esc(by?.day || '')}"></label><label class="field"><span class="k">At <span class="muted">· if you like</span></span><input id="evByTime" type="time" value="${esc(by?.time || '')}"></label></div>
+        ${by ? `<label class="check"><input id="evByDone" type="checkbox" ${by.done ? 'checked' : ''}> Done</label>` : ''}
+        <p class="muted small">${by && !by.done ? `${esc(wordsFor({ ...by, status: d.status || undefined }, S.todayKey()))}. ` : ''}Arise reminds you 7, 3 and 1 days before and on the day, until it's done.</p>
+      </div>`;
+}
+// What the form says about them: { url, status, by }, or null with what's wrong said.
+function readStanding(was) {
+  const v = (id) => $(`#${id}`)?.value ?? '';
+  const url = EV.cleanUrl(v('evUrl'));
+  if (v('evUrl').trim() && !url) {
+    toast("That link doesn't look right. It starts with https://.");
+    $('#evUrl')?.focus();
+    return null;
+  }
+  let by;
+  if (v('evBy')) {
+    const day = v('evByDay');
+    if (!EV.isDay(day)) {
+      toast('Pick the day to do it by.');
+      $('#evByDay')?.focus();
+      return null;
+    }
+    // Moved to another day after it was done: there's something to do again.
+    const moved = !!was?.done && (was.day !== day || was.what !== v('evBy'));
+    by = { what: v('evBy'), day, time: v('evByTime') || undefined, done: $('#evByDone')?.checked && !moved ? was?.done || Date.now() : undefined };
+  }
+  return { url: url || undefined, status: v('evStatus') || undefined, by };
 }
 
 function sheetHTML() {
@@ -611,7 +657,8 @@ function sheetHTML() {
       ${
         scope === 'one'
           ? `<p class="muted small">This changes only this time. ${esc(EV.repeatLabel(e.repeat))}.</p>`
-          : `<fieldset class="ev-colors"><legend class="k">Colour</legend>${EV.COLORS.map((c) => `<label class="ev-color c-${c}"><input type="radio" name="evColor" value="${c}" ${d.color === c ? 'checked' : ''}><span class="sr-only">${COLOR_NAMES[c]}</span></label>`).join('')}</fieldset>
+          : `${standingHTML(d)}
+      <fieldset class="ev-colors"><legend class="k">Colour</legend>${EV.COLORS.map((c) => `<label class="ev-color c-${c}"><input type="radio" name="evColor" value="${c}" ${d.color === c ? 'checked' : ''}><span class="sr-only">${COLOR_NAMES[c]}</span></label>`).join('')}</fieldset>
       <label class="field"><span class="k">Repeat</span><select id="evRepeat">${[['', 'Never'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="ev-repeat">
         <label class="field inline"><span class="k">Every</span><input id="evEvery" type="number" min="1" max="99" value="${r.every || 1}" inputmode="numeric"></label>
@@ -704,7 +751,9 @@ function save() {
     const remind = [...document.querySelectorAll('input[name="evRemind"]:checked')].map((x) => Number(x.value));
     const tz = allDay ? undefined : sheet.draft.tz || EV.deviceZone() || undefined;
     const guests = EV.guestsFrom(v('evGuests'));
-    const fields = { title, start, end: end !== start ? end : undefined, allDay: allDay || undefined, tz, location: location || undefined, notes: notes || undefined, color, repeat, remind, guests: guests.length ? guests : undefined };
+    const standing = readStanding(id ? S.state.events[id]?.by : null);
+    if (!standing) return;
+    const fields = { title, start, end: end !== start ? end : undefined, allDay: allDay || undefined, tz, location: location || undefined, notes: notes || undefined, color, repeat, remind, guests: guests.length ? guests : undefined, ...standing };
     if (id) {
       const e = S.state.events[id];
       // A repeat keeps the times left out and changed on their own.
@@ -759,12 +808,16 @@ function showLinked(id) {
   const end = e.end && e.end > e.at ? e.end : null;
   const when = allDay ? `${longDay(day)}${end && keyOf(new Date(end - 1)) !== day ? ` to ${longDay(keyOf(new Date(end - 1)))}` : ''}, all day` : `${longDay(day)}, ${clock(e.at)}${end ? ` to ${clock(end)}` : ''}`;
   const place = typeof e.meta?.location === 'string' ? e.meta.location : e.detail || '';
+  const status = EV.STATUS_LABELS[linkedOf(e).status] || '';
+  const due = DUE.linkedDeadline(e);
   const calName = typeof e.meta?.calendar === 'string' && e.meta.calendar ? e.meta.calendar : '';
   openSheet(`<div class="ev-linked">
     <p class="kicker">${swatch(src)} ${esc(SOURCE_NAME[src])}${calName ? `: ${esc(calName)}` : ''}</p>
     <h2 class="display sheet-title">${esc(e.title)}</h2>
     <p class="muted">${esc(when)}</p>
     ${place ? `<p>${esc(place)}</p>` : ''}
+    ${status ? `<p class="small">Where it stands: ${esc(status)}</p>` : ''}
+    ${due ? `<div class="ev-due"><p>${due.done ? 'Done' : esc(due.words)}${!due.done && due.left > 1 ? ` <span class="muted">· ${esc(DUE.leftWords(due.left))}</span>` : ''}</p>${due.canDo ? `<button class="btn small primary" data-act="ev-due-done" data-key="${esc(due.key)}">Done</button>` : ''}</div>` : ''}
     ${e.url ? `<p class="small"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open the link ${icon('ext')}</a></p>` : ''}
     <p class="muted small">This comes from ${esc(src === 'phone' ? 'that calendar' : SOURCE_NAME[src])}, so it can only be read here. Change it there.</p>
   </div>`);
@@ -936,6 +989,20 @@ export function handleAction(act, el) {
       return true;
     case 'cal-linked':
       showLinked(d.id);
+      return true;
+    // A deadline from another calendar: done here, on every device. (Nothing changes there.)
+    case 'cal-deadline':
+      if (DUE.doneDeadline(d.k)) {
+        repaint();
+        toast('Done.');
+      }
+      return true;
+    case 'ev-due-done':
+      if (DUE.doneDeadline(d.key)) {
+        closeSheet();
+        repaint();
+        toast('Done.');
+      }
       return true;
     case 'cal-import':
       $('#calImport')?.click();

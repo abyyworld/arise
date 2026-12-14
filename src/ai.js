@@ -29,6 +29,7 @@ import * as S from './store';
 import { normalizePlan, plain } from './lib/clean';
 import * as G from './lib/goals';
 import * as DC from './lib/decisions';
+import * as DL from './lib/deadlines';
 import * as EVD from './lib/everyday';
 import * as TK from './lib/trackers';
 import * as NE from './lib/needs';
@@ -1865,6 +1866,14 @@ export function buildContext({ full = false, compact = false, recalled = '', e =
     const dayOf = (ms) => S.keyOf(new Date(ms));
     out.push('', '## Calendar, next 7 days');
     for (const o of soon.slice(0, compact ? 10 : 30)) out.push(`- ${dayOf(o.start)} ${o.allDay ? (o.lastDay !== o.day ? `all day, to ${o.lastDay}` : 'all day') : `${hm(o.start)}-${hm(o.end)}`}: ${o.title}`);
+  }
+
+  // What they have to do by when (lib/deadlines.ts): from their own events only, like the calendar
+  // above. Deadlines in their other calendars are in the life log, with its own rules.
+  const due = DL.deadlines(st.events, [], k, { now: Date.now(), dismissed: st.dismissed });
+  if (due.length) {
+    out.push('', '## Deadlines');
+    for (const d of due.slice(0, compact ? 5 : 15)) out.push(`- ${d.day}${d.time ? ` ${d.time}` : ''}: ${d.title} (${d.words})`);
   }
 
   // Today's plan and the early warnings (src/ahead.ts), as far as this AI may read them; and the

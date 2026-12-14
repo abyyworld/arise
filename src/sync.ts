@@ -70,7 +70,9 @@ const TIMEOUT = 45_000;
 // 19: the topics of next-step messages and "only when it matters" (settings.nudgeOff,
 // settings.nudgeUrgent), which 1.39 would drop.
 // 20: your own trackers (lib/trackers.ts), which 1.41 would drop.
-export const SCHEMA = 20;
+// 21: an event's link, where it stands and what to do by when (lib/events.ts url, status, by), and
+// the reminder settings (settings.calRemind, settings.quietAll), which an older app would drop.
+export const SCHEMA = 21;
 
 interface Meta {
   uid?: string;

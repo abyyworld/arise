@@ -3,19 +3,22 @@
 // the store and the life log), so the same input always gives the same list.
 //
 // What counts: replies they owe (important mail and messages left unanswered for more than a day,
-// within the last 2 weeks), money due within 3 days or late, two things at once on the calendar,
-// the early warnings (lib/ahead.ts), loose ends in their notes (lib/loose.ts), decisions to check
-// back on (lib/decisions.ts) and to-dos past their day. Each can be snoozed until tomorrow or
-// dropped; both go in the `dismissed` list, so every device knows.
+// within the last 2 weeks), money due within 3 days or late, deadlines within 3 days or late
+// (lib/deadlines.ts), two things at once on the calendar, the early warnings (lib/ahead.ts), loose
+// ends in their notes (lib/loose.ts), decisions to check back on (lib/decisions.ts) and to-dos past
+// their day. Each can be snoozed until tomorrow or dropped; both go in the `dismissed` list, so
+// every device knows.
 
 import type { Warning } from './ahead';
+import type { Deadline } from './deadlines';
 import type { Decision } from './decisions';
 import type { Debt } from './everyday';
+import type { Status } from './events';
 import { leftOf, money } from './everyday';
 import type { Loose } from './loose';
 import type { Todo } from './todos';
 
-export type NeedKind = 'reply' | 'money' | 'clash' | 'warning' | 'loose' | 'decision' | 'todo';
+export type NeedKind = 'reply' | 'money' | 'deadline' | 'clash' | 'warning' | 'loose' | 'decision' | 'todo';
 
 // One email from the life log (connect/google.ts), as needed here.
 export interface Mail {
@@ -44,6 +47,8 @@ export interface Timed {
   title: string;
   start: number;
   end: number;
+  status?: Status; // where it stands (none: it's on)
+  cancelBy?: string; // it can still be cancelled until this day (YYYY-MM-DD)
 }
 
 export interface NeedsInput {
@@ -53,6 +58,7 @@ export interface NeedsInput {
   mail: readonly Mail[];
   chats: readonly Chat[];
   debts: readonly Debt[];
+  deadlines?: readonly Deadline[]; // the open ones, soonest first
   events: readonly Timed[];
   warnings: readonly Warning[];
   loose: readonly Loose[];
@@ -74,6 +80,7 @@ export interface Need {
   who?: string; // money: the person, as written
   cur?: string; // money: the currency
   clash?: [Timed, Timed];
+  due?: { key: string; src: Deadline['src']; id: string; url?: string }; // a deadline: which one
 }
 
 export const MAX_SHOWN = 6;
@@ -82,6 +89,7 @@ const DAY_MS = 86_400_000;
 export const REPLY_AFTER = DAY_MS; // a reply is owed once it has waited a day
 export const REPLY_WITHIN = 14 * DAY_MS; // and no longer once it's 2 weeks old
 const MONEY_AHEAD = 3; // days
+const DEADLINE_AHEAD = 3; // days
 const CLASH_AHEAD = 2 * DAY_MS;
 const NOREPLY = /\b(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|bounce)\b/i;
 
@@ -203,10 +211,42 @@ export function moneyDue(debts: readonly Debt[], today: string): Need[] {
   return out;
 }
 
+// ---------- deadlines
+
+// What has to be done by a day within the next 3, or should have been.
+export function deadlinesDue(list: readonly Deadline[]): Need[] {
+  return list
+    .filter((d) => d.late || d.left <= DEADLINE_AHEAD)
+    .map((d) => {
+      const id = `deadline:${d.key}:${d.day}`; // (lib/deadlines.ts needId)
+      const left = d.late || d.left < 2 ? '' : `${d.left} days left`;
+      const sure = d.status === 'maybe' ? -10 : 0; // one they're not sure about matters less
+      return {
+        id,
+        kind: 'deadline' as const,
+        title: d.title,
+        why: [d.words, left].filter(Boolean).join(' · '),
+        score: sure + (d.late ? 82 + Math.max(-10, d.left) : d.left === 0 ? 92 : 88 - 4 * d.left),
+        drop: `need:${id}`,
+        ref: d.id,
+        due: { key: d.key, src: d.src, id: d.id, ...(d.url ? { url: d.url } : {}) },
+      };
+    });
+}
+
 // ---------- two things at once
 
+// Can one of them still go? One with a day to cancel by first, then one they're not sure about,
+// then one they only applied for.
+const loose = (e: Timed, today: string) => (e.cancelBy && e.cancelBy >= today ? 3 : e.status === 'maybe' ? 2 : e.status === 'applied' ? 1 : 0);
+const dayText = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+};
+
 // Timed things that overlap, starting in the next 2 days (the same thing twice, from two
-// calendars, doesn't count).
+// calendars, doesn't count). Applying for everything and cancelling later is fine: when one of the
+// two can still go, it's only a low note that says which, and nothing when neither is settled.
 export function clashes(events: readonly Timed[], now: number, today = keyOf(now)): Need[] {
   const list = events.filter((e) => e.end > e.start && e.end > now && e.start < now + CLASH_AHEAD).sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
   const out: Need[] = [];
@@ -220,6 +260,14 @@ export function clashes(events: readonly Timed[], now: number, today = keyOf(now
       const id = `clash:${hash(`${a.id}|${b.id}`)}:${a.start}`;
       if (seen.has(id)) continue;
       seen.add(id);
+      const [la, lb] = [loose(a, today), loose(b, today)];
+      if (a.status === 'maybe' && b.status === 'maybe') continue;
+      if (la || lb) {
+        const x = la >= lb ? a : b;
+        const how = x.cancelBy && x.cancelBy >= today ? `You can cancel ${x.title} until ${dayText(x.cancelBy)}.` : x.status === 'maybe' ? `You're not sure about ${x.title} yet.` : `You can still cancel ${x.title}.`;
+        out.push({ id, kind: 'clash', title: `${a.title} and ${b.title} are on the same day`, why: how, score: 30, drop: `need:${id}`, ref: `${a.id}|${b.id}`, clash: [a, b] });
+        continue;
+      }
       const day = keyOf(b.start);
       const when = day === today ? 'Today' : daysFrom(today, day) === 1 ? 'Tomorrow' : day;
       out.push({
@@ -252,8 +300,8 @@ function fromWarnings(warns: readonly Warning[]): Need[] {
   }));
 }
 
-function fromLoose(loose: readonly Loose[], today: string): Need[] {
-  return loose.map((l) => ({
+function fromLoose(ends: readonly Loose[], today: string): Need[] {
+  return ends.map((l) => ({
     id: `loose:${l.id}`,
     kind: 'loose' as const,
     title: l.text,
@@ -313,6 +361,7 @@ export function needs(input: NeedsInput, max = MAX_SHOWN): Need[] {
   const all = [
     ...repliesOwed(input.mail, input.chats, now, today),
     ...moneyDue(input.debts, today),
+    ...deadlinesDue(input.deadlines || []),
     ...clashes(input.events, now, today),
     ...fromWarnings(input.warnings),
     ...fromLoose(input.loose, today),

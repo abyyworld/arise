@@ -1,10 +1,11 @@
-// What Needs you (lib/needs.ts) is worked out from, gathered on this device: money owed, your own
-// events and the life log's calendars, the early warnings (src/ahead.ts), decisions to check back
+// What Needs you (lib/needs.ts) is worked out from, gathered on this device: money owed, deadlines
+// (src/deadlines.ts), your own events and the life log's calendars, the early warnings (src/ahead.ts), decisions to check back
 // on, to-dos, and from the life log the last 2 weeks of mail, messages and your own notes (for
 // replies owed and loose ends). Nothing here goes anywhere; a draft reply is the Player's choice
 // (ai.js draftReply).
 
 import * as S from './store';
+import { fullList, linkedEvents } from './deadlines';
 import * as A from './lib/ahead';
 import * as NE from './lib/needs';
 import { gather, logEvents } from './ahead';
@@ -92,8 +93,18 @@ export function inputFor(now = Date.now()): NE.NeedsInput {
   const today = S.keyOf(new Date(now));
   const todos = Object.values(st.todos);
   const events: NE.Timed[] = [];
-  for (const o of S.eventsBetween(now, now + 2 * DAY_MS)) if (!o.allDay && o.end > o.start) events.push({ id: `e:${o.id}:${o.key}`, title: o.title, start: o.start, end: o.end });
-  for (const b of logEvents(now - DAY_MS, now + 2 * DAY_MS)) if (!events.some((x) => x.start === b.start && x.title === b.title)) events.push({ id: `l:${b.start}:${b.title}`, title: b.title, start: b.start, end: b.end });
+  for (const o of S.eventsBetween(now, now + 2 * DAY_MS)) if (!o.allDay && o.end > o.start && o.status !== 'no') events.push({ id: `e:${o.id}:${o.key}`, title: o.title, start: o.start, end: o.end, ...(o.status ? { status: o.status } : {}), ...(o.by?.what === 'cancel' && !o.by.done && o.by.day >= today ? { cancelBy: o.by.day } : {}) });
+  // Where one from another calendar stands, if its words say.
+  const stands = new Map(linkedEvents().flatMap((l) => (l.status ? [[`${l.start}|${l.title.slice(0, 80)}`, l.status] as const] : [])));
+  for (const b of logEvents(now - DAY_MS, now + 2 * DAY_MS)) {
+    if (events.some((x) => x.start === b.start && x.title === b.title)) continue;
+    const status = stands.get(`${b.start}|${b.title}`);
+    if (status !== 'no') events.push({ id: `l:${b.start}:${b.title}`, title: b.title, start: b.start, end: b.end, ...(status ? { status } : {}) });
+  }
+  let deadlines: NE.NeedsInput['deadlines'] = [];
+  try {
+    deadlines = fullList(now);
+  } catch {}
   let warnings: A.Warning[] = [];
   try {
     warnings = A.warnings(gather(now));
@@ -105,6 +116,7 @@ export function inputFor(now = Date.now()): NE.NeedsInput {
     mail,
     chats,
     debts: Object.values(st.debts),
+    deadlines,
     events,
     warnings,
     loose: looseEnds(notes, todos.filter((t) => !t.gone), st.dismissed),

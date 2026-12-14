@@ -5,6 +5,7 @@
 
 import * as S from './store';
 import * as AI from './ai.js';
+import { doneDeadline } from './deadlines';
 import * as NEEDS from './needs';
 import { gmailLink } from './lib/needs';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
@@ -32,6 +33,7 @@ function row(n) {
     <button class="need-open" ${openAttrs(n)}><span class="need-title">${esc(n.title)}</span><span class="need-why">${esc(n.why)}</span></button>
     <span class="need-acts">
       ${n.mail ? `<button class="link small" data-act="need-draft" data-id="${esc(n.id)}">Draft a reply</button>` : ''}
+      ${n.due ? `<button class="link small" data-act="need-done" data-id="${esc(n.id)}" aria-label="Done: ${esc(n.title)}">Done</button>` : ''}
       <button class="link small" data-act="need-snooze" data-id="${esc(n.id)}" aria-label="Snooze until tomorrow: ${esc(n.title)}">Snooze</button>
       <button class="link small" data-act="need-drop" data-id="${esc(n.id)}" aria-label="Drop: ${esc(n.title)}">Drop</button>
     </span>
@@ -81,12 +83,24 @@ function openNeed(n) {
     </div>`);
     return;
   }
+  if (n.kind === 'deadline' && n.due) {
+    openSheet(`<div class="need-sheet">
+      <p class="kicker">A deadline</p><h2 class="display sheet-title">${esc(n.title)}</h2>
+      <p>${esc(n.why)}</p>
+      <div class="row wrap">
+        <button class="btn small primary" data-act="need-done" data-id="${esc(n.id)}">Done</button>
+        ${n.due.url ? `<a class="btn small ghost" href="${esc(n.due.url)}" target="_blank" rel="noopener noreferrer">Open the link</a>` : ''}
+        ${n.due.src === 'own' ? `<button class="btn small ghost" data-act="cal-ev" data-id="${esc(n.due.id)}">Open the event</button>` : `<button class="btn small ghost" data-act="nav" data-v="calendar">Open the calendar</button>`}
+      </div>
+    </div>`);
+    return;
+  }
   if (n.kind === 'clash' && n.clash) {
     const [a, b] = n.clash;
     openSheet(`<div class="need-sheet">
       <p class="kicker">Two things at once</p><h2 class="display sheet-title">${esc(n.why)}</h2>
       <ul class="brief-list"><li>${esc(hm(a.start))} to ${esc(hm(a.end))}: ${esc(a.title)}</li><li>${esc(hm(b.start))} to ${esc(hm(b.end))}: ${esc(b.title)}</li></ul>
-      <p class="small">Move one, or say which one you'll skip.</p>
+      <p class="small">${n.score < 50 ? "Nothing to do yet. Cancel one when you know which you'll go to." : "Move one, or say which one you'll skip."}</p>
       <div class="row"><button class="btn small primary" data-act="nav" data-v="calendar">Open the calendar</button></div>
     </div>`);
     return;
@@ -161,6 +175,13 @@ export function handleAction(act, el) {
       NEEDS.snooze(n);
       repaint();
       toast('Back tomorrow.');
+      return true;
+    case 'need-done':
+      if (!n?.due) return true;
+      doneDeadline(n.due.key);
+      closeSheet();
+      repaint();
+      toast('Done.');
       return true;
     case 'need-drop':
       if (!n) return true;

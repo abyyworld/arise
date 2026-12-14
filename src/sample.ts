@@ -59,6 +59,9 @@ export async function fill(): Promise<void> {
   event('Essay draft', -1, '13:00', '16:00', 'blue');
   event('Football', -2, '18:00', '19:30', 'green');
   event('Revision', 8, '10:00', '13:00', 'blue');
+  S.addEvent({ title: 'Robot fair', start: key(19), end: key(20), allDay: true, color: 'teal', status: 'maybe', by: { what: 'apply', day: key(2), time: '23:59' } });
+  S.addEvent({ title: 'Winter school', start: key(26), end: key(30), allDay: true, color: 'blue', status: 'applied', by: { what: 'pay', day: key(6) } });
+  S.addEvent({ title: 'Hotel in Leeds', start: key(4), end: key(7), allDay: true, color: 'purple', status: 'maybe', by: { what: 'cancel', day: key(1), time: '18:00' } });
   S.addEvent({ title: 'In Leeds', start: key(4), end: key(7), allDay: true, color: 'purple' });
 
   // Six weeks of what a phone and a Mac record, the same each time.

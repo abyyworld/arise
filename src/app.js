@@ -58,6 +58,7 @@ import * as REVIEW from './review';
 import * as FOCUS from './focus';
 import * as FOCUSUI from './focus-ui.js';
 import { initAhead, onAheadChange, nudges as aheadNudges } from './ahead';
+import { initDeadlines, onDeadlinesChange } from './deadlines';
 import { initNeeds, onNeedsChange } from './needs';
 import * as CAL from './calendar-ui.js';
 import * as PAUSEUI from './life/pause-ui';
@@ -2816,6 +2817,22 @@ setTimeout(() => void EVERYDAY.refreshLoose(), 4000);
 // Next-step messages: planned on the phone in the phone apps, shown while open on the web.
 N.useNudges((now) => [...peopleNudges(now), ...aheadNudges(now), ...BRIEF.nudges(now), ...REVIEW.nudges(now), ...FOCUS.nudges(now)]);
 ALERTS.useNudges((now) => [...peopleNudges(now, 2), ...aheadNudges(now, 2), ...BRIEF.nudges(now, 2), ...REVIEW.nudges(now, 2), ...FOCUS.nudges(now)]);
+// Deadlines and the reminders for your other calendars, and the buttons on every reminder
+// ("Done", "In an hour"): what a tap did is said here, or what it's about opens on the Calendar.
+initDeadlines({
+  did: ({ said, open }) => {
+    if (open) {
+      go(CAL.VIEW);
+      if (open.day) CAL.handleAction('cal-open-day', { dataset: { d: open.day } });
+      if (open.event) CAL.openEvent(open.event);
+    }
+    if (said) toast(said);
+  },
+});
+onDeadlinesChange(() => {
+  NEEDSUI.repaint();
+  FIRST.repaint();
+});
 // Focus blocks: their end comes through the same path.
 FOCUSUI.initFocus({ replan: () => (N.isNative ? void N.syncNotifications() : ALERTS.planAlerts()) });
 onAheadChange(() => {

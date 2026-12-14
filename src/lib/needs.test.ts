@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import * as NE from './needs';
+import type { Deadline } from './deadlines';
 import type { Debt } from './everyday';
 import type { Todo } from './todos';
 
@@ -168,5 +169,42 @@ describe('a next-step message for money due', () => {
     expect(NE.moneyNudge(debts, TODAY, 1, true)).toEqual([{ at: 1, title: 'Pay Sam back today', body: 'Sam: £20', tag: 'money-2026-12-05' }]);
     expect(NE.moneyNudge(debts, TODAY, 1, false)).toEqual([{ at: 1, title: 'Money due today', body: 'Open Arise to see it.', tag: 'money-2026-12-05' }]);
     expect(NE.moneyNudge(debts, '2026-12-07', 1, true)).toEqual([]);
+  });
+});
+
+describe('deadlines', () => {
+  const due = (over: Partial<Deadline> = {}): Deadline => ({ key: 'own:a', id: 'a', src: 'own', title: 'Summer school', what: 'apply', day: '2026-12-07', left: 2, words: 'Apply by Monday', late: false, at: NOW + 2 * D, ...over });
+  it('count within 3 days or late, with what Done needs', () => {
+    const out = NE.deadlinesDue([due({ left: -1, late: true, words: 'Was due yesterday', day: '2026-12-04' }), due(), due({ key: 'own:b', left: 4 })]);
+    expect(out.map((n) => [n.kind, n.title, n.why])).toEqual([
+      ['deadline', 'Summer school', 'Was due yesterday'],
+      ['deadline', 'Summer school', 'Apply by Monday · 2 days left'],
+    ]);
+    expect(out[1]).toMatchObject({ drop: 'need:deadline:own:a:2026-12-07', due: { key: 'own:a', src: 'own', id: 'a' } });
+  });
+  it('are in the list, and gone once snoozed or dropped', () => {
+    const deadlines = [due()];
+    const [n] = NE.needs(input({ deadlines }));
+    expect(n.kind).toBe('deadline');
+    expect(NE.needs(input({ deadlines, dismissed: { [n.drop]: 1 } }))).toEqual([]);
+    expect(NE.needs(input({ deadlines, dismissed: { [NE.snoozeKey(n.id, TODAY)]: 1 } }))).toEqual([]);
+    expect(NE.needs(input({ deadlines, dismissed: { [NE.snoozeKey(n.id, '2026-12-04')]: 1 } }))).toHaveLength(1);
+  });
+});
+
+describe('two things at once, when one can still go', () => {
+  const ev = (id: string, over: Partial<NE.Timed> = {}): NE.Timed => ({ id, title: id, start: NOW + 3 * H, end: NOW + 5 * H, ...over });
+  const why = (a: NE.Timed, b: NE.Timed) => NE.clashes([a, b], NOW, TODAY).map((n) => [n.title, n.why]);
+  it('is only a low note that says which, and nothing when neither is settled', () => {
+    expect(why(ev('Expo', { status: 'maybe' }), ev('Fair', { status: 'maybe' }))).toEqual([]);
+    const [[title, text]] = why(ev('Expo', { status: 'applied', cancelBy: '2026-12-05' }), ev('Fair'));
+    expect(title).toBe('Expo and Fair are on the same day');
+    expect(text).toMatch(/^You can cancel Expo until .*5.*\.$/);
+    expect(why(ev('Expo', { status: 'applied' }), ev('Fair', { status: 'going' }))).toEqual([['Expo and Fair are on the same day', 'You can still cancel Expo.']]);
+    expect(why(ev('Expo'), ev('Fair', { status: 'maybe' }))).toEqual([['Expo and Fair are on the same day', "You're not sure about Fair yet."]]);
+    const [soft] = NE.clashes([ev('Expo', { status: 'applied' }), ev('Fair')], NOW, TODAY);
+    const [hard] = NE.clashes([ev('Expo', { status: 'going' }), ev('Fair', { cancelBy: '2026-12-04' })], NOW, TODAY); // the day to cancel has gone
+    expect(hard.title).toBe('Expo and Fair overlap');
+    expect(soft.score).toBeLessThan(hard.score);
   });
 });
