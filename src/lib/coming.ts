@@ -8,6 +8,7 @@ export interface Coming {
   allDay: boolean;
   day: string; // YYYY-MM-DD on this device
   lastDay: string;
+  src?: string; // 'todo': something to do that day, not something that lasts all day
 }
 
 const MIN = 60_000;
@@ -42,7 +43,9 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
   const running = timed.filter((i) => i.start <= now && i.end > now).sort((a, b) => a.end - b.end)[0];
   const ahead = timed.filter((i) => i.start > now);
   const left = ahead.filter((i) => i.day === today);
-  const whole = items.filter((i) => i.allDay && i.day <= today && i.lastDay >= today);
+  const onToday = items.filter((i) => i.allDay && i.day <= today && i.lastDay >= today);
+  const whole = onToday.filter((i) => i.src !== 'todo');
+  const todo = onToday.filter((i) => i.src === 'todo');
   const next = left[0];
   const at = (i: Coming) => {
     const min = Math.round((i.start - now) / MIN);
@@ -58,7 +61,8 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
     const first = l.allDay ? short(l.title) : `${short(l.title)} at ${clock(l.start)}`;
     return `${word[0].toUpperCase()}${word.slice(1)}: ${first}${n > 1 ? `, and ${things(n - 1)} more` : ''}.`.replace(/(\d+) things? more/, '$1 more');
   };
-  const all = whole.length ? `All day: ${whole.slice(0, 2).map((i) => short(i.title)).join(' and ')}.` : '';
+  const names = (list: Coming[]) => `${list.slice(0, 2).map((i) => short(i.title)).join(list.length > 2 ? ', ' : ' and ')}${list.length > 2 ? ` and ${list.length - 2} more` : ''}.`;
+  const all = [whole.length ? `All day: ${names(whole)}` : '', todo.length ? `To do: ${names(todo)}` : ''].filter(Boolean).join(' ');
   const join = (...parts: string[]) => parts.filter(Boolean).join(' ');
 
   if (running) return { say: `${short(running.title)}, until ${clock(running.end)}.`, then: join(next ? `Then ${at(next)}.` : 'Nothing after it today.', next ? '' : after(), all) };
@@ -67,7 +71,8 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
     const then = left[1] ? `Then ${at(left[1])}${rest > 0 ? `, and ${rest} more` : ''}.` : join('Nothing after it today.', after());
     return { say: `${at(next)}.`, then: join(then, all) };
   }
-  if (whole.length) return { say: `${short(whole[0].title)}, all day.`, then: join(whole[1] ? `Also ${short(whole[1].title)}.` : '', after()) };
+  if (whole.length) return { say: `${short(whole[0].title)}, all day.`, then: join(whole[1] ? `Also ${short(whole[1].title)}.` : '', todo.length ? `To do: ${names(todo)}` : '', after()) };
+  if (todo.length) return { say: `${short(todo[0].title)}, today.`, then: join(todo[1] ? `Also ${names(todo.slice(1))}` : '', after()) };
   const had = timed.some((i) => i.day === today);
   if (later.length) return { say: had ? 'Nothing more today.' : 'Nothing on today.', then: after() };
   return { say: had ? 'Nothing more today.' : 'Nothing coming up.', then: 'The next two weeks are free.' };

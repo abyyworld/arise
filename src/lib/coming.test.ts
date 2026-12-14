@@ -23,6 +23,14 @@ describe('what the Calendar says first', () => {
     expect(coming([whole('In Rome', 16, 20)], now)).toEqual({ say: 'In Rome, all day.', then: '' });
     expect(coming([whole('In Rome', 16, 20), timed('Call', 18, 12)], now).then).toBe('Nothing after it today. All day: In Rome.');
   });
+
+  it('calls a to-do of the day something to do, not all day', () => {
+    const post = { ...whole('Post the form', 18, 18), src: 'todo' };
+    const day = whole('In Rome', 16, 20);
+    expect(coming([post], now)).toEqual({ say: 'Post the form, today.', then: '' });
+    expect(coming([post, day], now)).toEqual({ say: 'In Rome, all day.', then: 'To do: Post the form.' });
+    expect(coming([post, timed('Call', 18, 12)], now).then).toBe('Nothing after it today. To do: Post the form.');
+  });
   it('says so when nothing is coming', () => {
     expect(coming([], now)).toEqual({ say: 'Nothing coming up.', then: 'The next two weeks are free.' });
   });
