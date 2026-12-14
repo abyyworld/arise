@@ -285,8 +285,7 @@ export interface Together {
 }
 export function together(list: readonly Reminder[], statusOf: (id: string) => Status | undefined): { single: Reminder[]; many: Together[] } {
   const by = new Map<number, Reminder[]>();
-  const eve = (r: Reminder) => r.allDay || r.key === 'eve';
-  for (const r of list) if (eve(r)) by.set(r.at, [...(by.get(r.at) || []), r]);
+  for (const r of list) by.set(r.at, [...(by.get(r.at) || []), r]);
   const full = new Set([...by].filter(([, rs]) => rs.length >= 3).map(([t]) => t));
   const many = [...full].map((t) => ({
     at: t,
@@ -296,19 +295,25 @@ export function together(list: readonly Reminder[], statusOf: (id: string) => St
       .map((r) => ({ title: r.title, start: r.start, status: statusOf(r.id), ...(r.allDay ? {} : { time: new Date(r.start).toTimeString().slice(0, 5) }) }))
       .sort((a, b) => RANK[a.status || ''] - RANK[b.status || ''] || a.title.localeCompare(b.title)),
   }));
-  return { single: list.filter((r) => !(eve(r) && full.has(r.at))), many };
+  return { single: list.filter((r) => !full.has(r.at)), many };
 }
+// Its name up to the first comma or bracket, with the time it starts when that's known.
+const short = (x: { title: string; time?: string }, clock = true) => {
+  const name = x.title.split(/\s*(?:, |\(|: )/)[0] || x.title;
+  const time = x.time || /\b([01]?\d|2[0-3]):[0-5]\d\b/.exec(x.title)?.[0];
+  return `${name.length > 44 ? `${name.slice(0, 42).replace(/[\s,;:.-]+$/, '')}…` : name}${clock && time ? ` ${time}` : ''}`;
+};
 export function togetherText(t: Together, details: boolean): { title: string; body: string } {
   const n = t.list.length;
+  // Just before several that start together: the time says it, not the day.
+  const at = t.list[0].time;
+  if (at && t.list.every((x) => x.start === t.list[0].start) && keyOf(t.at) === keyOf(t.list[0].start)) {
+    if (!details) return { title: `${n} things on your calendar at ${at}`, body: 'Open Arise to see them.' };
+    return { title: `${n} things at ${at}`, body: `${t.list.slice(0, 4).map((x) => `${short(x, false)}${PENDING[x.status || ''] || ''}`).join('. ')}.${n > 4 ? ` And ${n - 4} more.` : ''}` };
+  }
   const day = t.list.every((x) => keyOf(x.start) === keyOf(t.at)) ? 'today' : 'tomorrow';
   if (!details) return { title: `${n} things on your calendar ${day}`, body: 'Open Arise to see them.' };
   const sure = t.list.filter((x) => !x.status || x.status === 'going').length;
-  // Its name up to the first comma or bracket, with the time it starts when that's known.
-  const short = (x: { title: string; time?: string }) => {
-    const name = x.title.split(/\s*(?:, |\(|: )/)[0] || x.title;
-    const time = x.time || /\b([01]?\d|2[0-3]):[0-5]\d\b/.exec(x.title)?.[0];
-    return `${name.length > 44 ? `${name.slice(0, 42).replace(/[\s,;:.-]+$/, '')}…` : name}${time ? ` ${time}` : ''}`;
-  };
   return {
     title: `${n} things on your calendar ${day}${sure && sure < n ? `, ${sure} for sure` : ''}`,
     body: `${t.list.slice(0, 4).map((x) => `${short(x)}${PENDING[x.status || ''] || ''}`).join('. ')}.${n > 4 ? ` And ${n - 4} more.` : ''}`,

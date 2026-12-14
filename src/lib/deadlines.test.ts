@@ -191,6 +191,16 @@ describe('a full day tomorrow', () => {
     expect(when(at(18))).toEqual(['2026-11-20 17:30']);
     expect(when(at(18, 'no'))).toEqual([]);
   });
+  it('is one message just before several that start together too', () => {
+    const at = (title: string, status?: Linked['status']): Linked => ({ ...one(title, status), allDay: false, start: new Date('2026-11-20T18:00').getTime(), end: new Date('2026-11-20T21:00').getTime() });
+    const { single, many } = run([at('Meet, 18:00', 'applied'), at('Talk', 'going'), at('Party', 'maybe')]);
+    expect(single).toEqual([]);
+    expect(many.map((m) => [iso(m.at), togetherText(m, true)])).toEqual([
+      ['2026-11-19 19:00', { title: '3 things on your calendar tomorrow, 1 for sure', body: 'Talk 18:00. Meet 18:00 (not confirmed). Party 18:00 (maybe).' }],
+      ['2026-11-20 17:30', { title: '3 things at 18:00', body: 'Talk. Meet (not confirmed). Party (maybe).' }],
+    ]);
+    expect(togetherText(many[1], false)).toEqual({ title: '3 things on your calendar at 18:00', body: 'Open Arise to see them.' });
+  });
   it('stays separate for one or two', () => {
     const { single, many } = run([one('Hack day', 'going'), one('Lunch')]);
     expect([many, single.map((r) => r.title).sort()]).toEqual([[], ['Hack day', 'Lunch']]);
