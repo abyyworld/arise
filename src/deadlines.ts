@@ -1,0 +1,207 @@
+// Deadlines and the reminders for your other calendars (lib/deadlines.ts), gathered on this device:
+// your own events from the store, and the life log's calendars (Google, Outlook, the phone's and
+// the Mac's, calendars by link). Nothing here goes anywhere.
+//
+// The Calendar and Today use openDeadlines() and doneDeadline(). The reminders go to native.js
+// (planned on the phone) and todo-alerts.js (while Arise is open on the web), never to the
+// reminders Worker, so no server learns what's due or when.
+
+import * as S from './store';
+import * as D from './lib/deadlines';
+import { reminderText } from './lib/events';
+import { cleanAct, takeAct, type Act } from './lib/notify-acts';
+import { quietOf } from './lib/quiet';
+import * as L from './life/log';
+import { hasLifeStore } from './life/store-port';
+import * as N from './native.js';
+import * as ALERTS from './todo-alerts.js';
+
+const MIN = 60_000;
+const DAY_MS = 86_400_000;
+// How far ahead linked deadlines are read. Shorter than `dismissed` keeps a Done (120 days), so one
+// done early stays done until its day.
+const AHEAD = 110 * DAY_MS;
+
+// ---------- from the life log (read now and then, kept in memory)
+
+let linked: D.Linked[] = [];
+let readAt = 0;
+let reading: Promise<void> | null = null;
+const listeners: (() => void)[] = [];
+export const onDeadlinesChange = (fn: () => void) => listeners.push(fn);
+// The events of your other calendars, as they were last read.
+export const linkedEvents = (): readonly D.Linked[] => linked;
+
+// Reads them again when older than `maxAge`. Quietly does nothing in a build without the life log.
+export async function refresh({ maxAge = 15 * MIN }: { maxAge?: number } = {}): Promise<void> {
+  if (!hasLifeStore() || Date.now() - readAt < maxAge) return;
+  if (reading) return reading;
+  reading = (async () => {
+    const now = Date.now();
+    try {
+      const list = await L.eventsBetween(now - 4 * DAY_MS, now + AHEAD, { sources: ['calendar', 'mac'], kinds: ['event'], limit: 5000 });
+      linked = list.map(D.linkedOf);
+      readAt = Date.now();
+    } catch {}
+    listeners.forEach((fn) => fn());
+  })().finally(() => (reading = null));
+  return reading;
+}
+
+// ---------- the list, for the screens
+
+export interface OpenDeadline {
+  key: string;
+  id: string; // the event's: yours, or the life log's
+  src: 'own' | 'linked';
+  title: string;
+  what: D.Deadline['what'];
+  day: string;
+  time?: string;
+  left: number; // days
+  words: string; // "Apply by Friday"
+  url?: string;
+  late: boolean;
+}
+export { leftWords } from './lib/deadlines';
+
+export const fullList = (now = Date.now()): D.Deadline[] => D.deadlines(S.state.events, linked, S.keyOf(new Date(now)), { now, dismissed: S.state.dismissed });
+
+// Every open deadline, soonest first (late ones at the top).
+export const openDeadlines = (now = Date.now()): OpenDeadline[] =>
+  fullList(now).map(({ key, id, src, title, what, day, time, left, words, url, late }) => ({ key, id, src, title, what, day, ...(time ? { time } : {}), left, words, ...(url ? { url } : {}), late }));
+
+// Done: on your own event itself, or for a linked one in the synced `dismissed` list. False when
+// there's no such deadline open.
+export function doneDeadline(key: string, now = Date.now()): boolean {
+  const d = fullList(now).find((x) => x.key === key);
+  if (!d) return false;
+  if (d.src === 'own') return S.setEventDone(d.id, true);
+  S.dismissWarning(D.closedKey(d));
+  return true;
+}
+
+// The open deadline of a linked event (for its sheet), if it has one.
+export const deadlineOf = (id: string, now = Date.now()) => fullList(now).find((d) => d.src === 'linked' && d.id === id) || null;
+
+// Not again until tomorrow: gone from Needs you today, and reminded at 9:00 tomorrow.
+export function snoozeDeadline(key: string, now = Date.now()): boolean {
+  const d = fullList(now).find((x) => x.key === key);
+  if (!d) return false;
+  S.dismissWarning(`need:snooze:${S.keyOf(new Date(now))}:${D.needId(d)}`);
+  return true;
+}
+
+// ---------- the reminders
+
+export interface Planned {
+  at: number;
+  title: string;
+  body: string;
+  tag: string;
+  kind: 'deadline' | 'event';
+  ref: string; // a deadline's key ('' for several at once), or the life log's id
+  last?: boolean; // a deadline on its day: tomorrow is too late
+}
+
+// For deadlines and your other calendars' events, after `now` and up to `until`, soonest first.
+// With reminders for other calendars off, their deadlines don't remind either.
+export function calendarReminders(now: number, until: number): Planned[] {
+  const st = S.state.settings;
+  const details = !!st.notifyDetails;
+  const quiet = quietOf(st);
+  const open = fullList(now).filter((d) => d.src === 'own' || st.calRemind >= 0);
+  const out: Planned[] = [];
+  for (const r of D.deadlineReminders(open, now, until, { dismissed: S.state.dismissed, quiet })) out.push({ at: r.at, tag: r.tag, kind: 'deadline', ref: r.list.length === 1 ? r.list[0].key : '', ...(r.last ? { last: true } : {}), ...D.deadlineText(r, details) });
+  for (const r of D.linkedReminders(linked, S.state.events, st.calRemind, now, until, quiet)) out.push({ at: r.at, tag: r.tag, kind: 'event', ref: r.id, ...reminderText(r, details) });
+  return out.sort((a, b) => a.at - b.at || a.tag.localeCompare(b.tag));
+}
+
+// ---------- a tap on a notification's button (native.js, todo-alerts.js)
+
+// What it did, in a few words to show ('' when there's nothing to say), and what to open: an event
+// of your own, a day on the Calendar, or just the Calendar ({}).
+export interface Did {
+  said: string;
+  open?: { event?: string; day?: string };
+}
+export function doAct(a: Act, now = Date.now()): Did {
+  if (a.kind === 'todo') {
+    const t = S.state.todos[a.ref];
+    if (!t || t.gone) return { said: '' };
+    if (a.act === 'done') {
+      if (!t.done) S.setTodoDone(t.id, true);
+      return { said: `Done: ${t.title}` };
+    }
+    if (a.act === 'later' && !t.done) {
+      const d = new Date(now + 60 * MIN);
+      const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      S.editTodo(t.id, { day: S.keyOf(d), time });
+      return { said: `Moved to ${time}: ${t.title}` };
+    }
+    return { said: '' };
+  }
+  if (a.kind === 'deadline') {
+    const d = fullList(now).find((x) => x.key === a.ref);
+    if (a.act === 'done') return { said: d && doneDeadline(d.key, now) ? `Done: ${d.title}` : '' };
+    if (a.act === 'tomorrow') return { said: d && snoozeDeadline(d.key, now) ? `Back tomorrow: ${d.title}` : '' };
+    return { said: '', open: !d ? {} : d.src === 'own' ? { event: d.id } : { day: d.day } };
+  }
+  const e = S.state.events[a.ref];
+  if (e && !e.gone) return { said: '', open: { event: e.id } };
+  const l = linked.find((x) => x.id === a.ref);
+  return { said: '', open: l ? { day: S.keyOf(new Date(l.start)) } : {} };
+}
+
+// ---------- start
+
+let started = false;
+let timer: ReturnType<typeof setTimeout> | null = null;
+// Soon, but not for every event of a calendar that's just coming in.
+function soon() {
+  timer ||= setTimeout(
+    () => {
+      timer = null;
+      void refresh({ maxAge: 0 });
+    },
+    Math.max(3000, readAt + MIN - Date.now()),
+  );
+}
+
+// `did`: shows what a tap on a reminder did, and opens what it's about (app.js).
+export function initDeadlines({ did }: { did: (d: Did) => void }) {
+  if (started) return;
+  started = true;
+  const run = async (raw: unknown) => {
+    const a = cleanAct(raw);
+    if (!a) return;
+    // Opened by the tap: the other calendars aren't read yet.
+    if (a.kind !== 'todo') await refresh({ maxAge: 5 * MIN });
+    did(doAct(a));
+  };
+  globalThis.window?.addEventListener('arise:act', (e) => void run((e as CustomEvent).detail));
+  if (!N.isNative && globalThis.navigator && 'serviceWorker' in navigator) {
+    const waiting = async () => {
+      const reg = await navigator.serviceWorker.getRegistration?.().catch(() => undefined);
+      if (reg?.scope) await run(await takeAct(reg.scope));
+    };
+    navigator.serviceWorker.addEventListener?.('message', (e) => {
+      if (e.data?.type === 'ARISE_ACT') void waiting();
+    });
+    void waiting();
+  }
+  N.useCalendar(calendarReminders);
+  ALERTS.useCalendar(calendarReminders);
+  onDeadlinesChange(() => {
+    if (N.isNative) void N.syncNotifications();
+    else ALERTS.planAlerts();
+  });
+  setTimeout(() => void refresh({ maxAge: 0 }), 3500);
+  L.onChange((c) => {
+    if (c.type === 'clear') {
+      linked = [];
+      listeners.forEach((fn) => fn());
+    }
+    soon();
+  });
+}

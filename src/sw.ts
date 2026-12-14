@@ -11,6 +11,7 @@ import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { OWN_PAGES } from './lib/pages';
+import { leaveAct, tapped } from './lib/notify-acts';
 import { journalDayFor, showReminder } from './lib/reminder-texts';
 
 declare const self: ServiceWorkerGlobalScope;
@@ -94,18 +95,23 @@ self.addEventListener('push', (e) => {
 });
 
 // Tapping one opens Arise: the window that's already open, or a new one. The journal's open the
-// day they're about (the window that's open is told; a new one opens at #journal=<day>).
+// day they're about (the window that's open is told; a new one opens at #journal=<day>). A tap on a
+// to-do's, deadline's or event's reminder, or on one of its buttons ("Done", "In an hour"), is left
+// for the app to do (lib/notify-acts.ts): this can't read or change the person's data.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const day = journalDayFor(e.notification.data);
+  const act = tapped(e.action, e.notification.data);
   e.waitUntil(
     (async () => {
       const scope = self.registration.scope;
+      if (act) await leaveAct(scope, act).catch(() => {});
       const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((c) => c.url.startsWith(scope));
       try {
         if (open) {
           const shown = await open.focus();
           if (day) (shown || open).postMessage({ type: 'ARISE_JOURNAL', day });
+          if (act) (shown || open).postMessage({ type: 'ARISE_ACT' });
           return shown;
         }
       } catch {}
