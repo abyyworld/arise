@@ -2064,7 +2064,8 @@ document.addEventListener('click', async (e) => {
   if (!el || el.disabled) return;
   const d = el.dataset;
   const a = S.state.active;
-  unlockAudio();
+  // Waking the sound takes a moment, and nothing on the first screen of Today beeps.
+  if (!el.closest('#first')) unlockAudio();
   switch (d.act) {
     case 'nav':
       closeSheet();

@@ -112,7 +112,7 @@
 .mark { position: absolute; left: 0; top: 0; margin: 0; padding-left: 12px; font-size: 1rem; line-height: 1.25; white-space: nowrap; }
 .mark b { display: block; font-size: 0.92rem; font-weight: 600; }
 .mark > span:not(.sr-only) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; text-wrap: balance; }
-.mark:not(.now)::before { content: ''; position: absolute; left: 0; top: 3px; width: 2px; height: 60px; background: var(--text); }
+.mark:not(.now)::before { content: ''; position: absolute; left: 0; top: 3px; width: 2px; height: calc(var(--h, 62px) - 3px); background: var(--text); }
 .mark.now { padding: 0; font-weight: 600; }
 .mark.now span { display: block; transform: translateX(-50%); }
 
@@ -130,6 +130,11 @@
 .first .capture.open .capture-row { margin-top: 14px; }
 [data-theme='arise'] .first .capture .capture-what { color: var(--text-2); }
 
+@media (max-width: 480px) {
+  .first-do { gap: 4px; margin-right: -12px; }
+  .first-do button { padding: 0 8px; font-size: 1rem; }
+  .first-do .first-go { padding: 0 18px; margin-right: 4px; }
+}
 @media (max-width: 959px) {
   .first { height: calc(100svh - var(--tabs-h) - var(--safe-b)); }
   .first-say { top: max(11vh, calc(var(--safe-t) + 48px)); }

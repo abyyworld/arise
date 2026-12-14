@@ -61,7 +61,7 @@ void main() {
   float steep = length(slope); slope += dd * (0.05 + 0.42 * smoothstep(0.25, 1.1, steep)) * up(z);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y)), l = normalize(vec3((lamp.x - 0.5) * 2.2, lamp.y, 0.55));
   float lit = clamp(dot(n, l), 0.0, 1.0);
-  if (lit > 0.0) { float open = 1.0, j = dot1(gl_FragCoord.xy) * 0.9; vec3 p = vec3(spot.x, heightAt(spot), z);
+  if (lit > 0.0) { float open = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.9; vec3 p = vec3(spot.x, heightAt(spot), z);
     for (int k = 1; k <= 9; k++) { float q = float(k) - j, s = 0.014 + 0.0205 * q * q, over = heightAt(p + l * s * vec3(1, 0, 1)) - (p.y + l.y * s + 0.012); open = min(open, clamp(1.0 - over * 14.0, 0.0, 1.0)); }
     lit *= open; }
   float grit = bump, white = smoothstep(0.5, 0.74, n.y + (grit - 0.46) * 0.35); vec3 rock = vec3(0.25, 0.285, 0.32) + grit * 0.1;
