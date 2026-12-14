@@ -82,5 +82,10 @@ It fails if even one byte was changed. The same works for Arise.apk and the Mac 
   app checks its enclave before sending anything.
 - **An outside audit.** Nobody independent has reviewed the encryption yet.
 
+## The licence
+
+Arise is open source under the [GNU AGPL 3.0](../LICENSE). You can read it, use it, change it and
+share it. If you run a changed version for other people, you share its code too.
+
 Found a security problem? Open an issue that says only that you found one, with no details, and we'll
 agree on a private way to talk.
