@@ -25,7 +25,7 @@ export interface Land {
 }
 
 type RGB = readonly [number, number, number];
-interface Light {
+export interface Light {
   top: RGB; mid: RGB; low: RGB; glow: RGB; sun: RGB; sky: RGB;
   alt: number; x: number; halo: number; disc: boolean; stars: boolean; fog: RGB;
 }
@@ -40,7 +40,7 @@ export const LIGHTS: Record<LightName, Light> = {
 
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (a: number, b: number, v: number) => {
+export const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
@@ -56,7 +56,7 @@ const GRID = new Float32Array(65536);
 const at = (x: number, y: number) => GRID[(x & 255) + ((y & 255) << 8)];
 
 // Rough ground, worn down where it's already steep (value noise that carries its own slope).
-function ground(x: number, y: number, octaves: number): number {
+export function ground(x: number, y: number, octaves: number): number {
   let a = 0, b = 0.5, dx = 0, dy = 0, px = x, py = y;
   for (let i = 0; i < octaves; i++) {
     const ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy;
@@ -73,15 +73,15 @@ function ground(x: number, y: number, octaves: number): number {
   return a;
 }
 
-const NEAR = 1.7; // how far today's ridge is
-const STEP = 0.62; // and each day behind it
-const HALF = 1.5; // half of today's ridge, side to side
-const CAM = 0.7; // the eye's height
+export const NEAR = 1.7; // how far today's ridge is
+export const STEP = 0.62; // and each day behind it
+export const HALF = 1.5; // half of today's ridge, side to side
+export const CAM = 0.7; // the eye's height
 const PER = 8; // points an hour
 export const EMPTY_HOUR = 0.03;
 
 // One smooth line through every hour of the two weeks, so midnight has no edge.
-function timeline(hours: readonly number[], now: number) {
+export function timeline(hours: readonly number[], now: number) {
   const days = Math.max(1, Math.ceil(hours.length / 24)), n = days * 24, line = new Float32Array(n * PER + 1), last = (days - 1) * 24;
   const h = (i: number) => (i < 0 ? hours[((i % 24) + 24) % 24] || 0 : i >= n || i > last + now ? 0 : hours[i] || 0);
   for (let p = 0; p <= n * PER; p++) {

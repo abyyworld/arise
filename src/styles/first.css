@@ -93,8 +93,21 @@
 
 .first-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .first-marks svg { position: absolute; inset: 0; }
-.first-marks path { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; }
-.first-marks circle { fill: var(--now); stroke: #10222e; stroke-width: 2.5; }
+.first-marks path { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 1; }
+.first-marks { transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
+.first-marks.away { opacity: 0; transition-duration: 120ms; }
+.now-dot { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; }
+.now-dot::after, .now-dot > i { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--now); }
+.now-dot::after { box-sizing: border-box; border: 2.5px solid #10222e; }
+.first-marks.arrive :is(li, .now) { animation: stand 260ms cubic-bezier(0.16, 1, 0.3, 1) calc(900ms + var(--i, 0) * 50ms) backwards; }
+@keyframes stand { from { opacity: 0; translate: 0 22px; } }
+[data-theme='arise'] .first { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.dragging .first { cursor: grabbing; }
+.first :is(.first-say, .capture) { cursor: auto; }
+.first.back .capture { opacity: 0; pointer-events: none; visibility: hidden; }
+.first .capture { transition: opacity 200ms ease-out, visibility 200ms; }
+.first.back .first-why { max-width: 34em; }
+.first-do button:disabled { opacity: 0.45; cursor: default; }
 .first-marks ul { list-style: none; margin: 0; padding: 0; }
 .mark { position: absolute; left: 0; top: 0; margin: 0; padding-left: 12px; font-size: 1rem; line-height: 1.25; white-space: nowrap; }
 .mark b { display: block; font-size: 0.92rem; font-weight: 600; }
@@ -178,5 +191,5 @@
 [data-theme='arise'] .todo-add input:focus { outline: none; border-color: var(--text); }
 [data-theme='arise'] .first .capture .voice :is(button, .btn) { background: none; }
 
-@media (prefers-reduced-motion: reduce) { .land, .first-do button { transition: none; } }
-[data-motion='less'] :is(.land, .first-do button) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .land, .first-marks, .first .capture, .first-do button { transition: none; } .first-marks.arrive * { animation: none !important; } }
+[data-motion='less'] :is(.land, .first-marks, .capture, .first-do button) { transition: none; }
