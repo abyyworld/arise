@@ -73,6 +73,7 @@ export interface LandOptions {
   onMove?: (transform: string) => void; // the view moved: what stands on the ridge moves with it
 }
 
+const LIVE = 2_100_000; // dots, while it moves
 const RISE = 1500; // ms, all the ridges, the oldest first
 const FAR_VIEW = { phone: 0.54, laptop: 0.5 };
 let canvas: HTMLCanvasElement | null = null;
@@ -252,7 +253,7 @@ async function showLive(slot: HTMLElement, input: TerrainInput & { light: LightN
   }
   const scene3 = live;
   if (canvas && canvas.parentElement !== slot) slot.append(canvas);
-  if (canvas?.width === 300 || scene3.width !== w || scene3.height !== h) scene3.resize(w, h, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(SHARP / (w * h))));
+  if (canvas?.width === 300 || scene3.width !== w || scene3.height !== h) scene3.resize(w, h, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(LIVE / (w * h))));
   const { light, horizon, ...land } = input;
   aim.light = litOf(light);
   view.horizon = horizon;

@@ -83,20 +83,25 @@ function farthest() {
 
 const dayName = (k, n) => (n === 1 ? 'Yesterday' : S.parseKey(k).toLocaleDateString(undefined, n < 7 ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' }));
 
+// What that day was. Asked for a day early, so the words are there when the view arrives.
+function readDay(n) {
+  const k = S.addDays(S.todayKey(), -n);
+  if (n > farthest() || daySaid.has(k)) return k;
+  daySaid.set(k, '');
+  import('./life/memory')
+    .then((M) => M.builtJournal(k))
+    .then(
+      (j) => {
+        daySaid.set(k, j.intro.trim() || 'Nothing is written down for this day.');
+        if (back === n) repaint();
+      },
+      () => daySaid.delete(k),
+    );
+  return k;
+}
+
 function sayDay() {
-  const k = S.addDays(S.todayKey(), -back);
-  if (!daySaid.has(k)) {
-    daySaid.set(k, '');
-    import('./life/memory')
-      .then((M) => M.builtJournal(k))
-      .then(
-        (j) => {
-          daySaid.set(k, j.intro.trim() || 'Nothing is written down for this day.');
-          if (back) repaint();
-        },
-        () => daySaid.delete(k),
-      );
-  }
+  const k = readDay(back);
   return `<h2 class="first-title big" id="firstTitle">${esc(dayName(k, back))}</h2>
     <p class="first-why">${esc(daySaid.get(k))}</p>
     <div class="first-do">
@@ -123,6 +128,15 @@ function timed(from, to) {
   for (const e of S.eventsBetween(from, to)) if (!e.allDay && e.start >= from && e.start < to) add(hourOf(e.start), e.title);
   for (const b of logEvents(from, to)) add(hourOf(b.start), b.title);
   return out.sort((a, b) => a.hour - b.hour);
+}
+
+// What stands on a past day's ridge: what was on, or else the hour it was busiest.
+function was(day, start) {
+  const on = timed(start, start + 864e5);
+  if (on.length) return on;
+  const hours = hoursNow().slice((DAYS - 1 - day) * 24, (DAYS - day) * 24);
+  const most = Math.max(...hours);
+  return most > 0 ? [{ hour: hours.indexOf(most), title: 'Your busiest hour' }] : [];
 }
 
 // Today's, still ahead.
@@ -202,15 +216,18 @@ function standOn(s) {
   points.push([x(until), top(until)]);
   const words = s.width < 700 ? 132 : 176;
   const start = S.parseKey(S.addDays(S.todayKey(), -s.day)).getTime();
-  const marks = marksFor(s.day ? timed(start, start + 864e5) : ahead(), { now: s.day ? s.from : now, from: s.from, to: s.to, room: words / per, tight: 58 / per });
-  const label = s.day ? `What was on` : 'Still to come today';
+  const marks = marksFor(s.day ? was(s.day, start) : ahead(), { now: s.day ? s.from : now, from: s.from, to: s.to, room: words / per, tight: 58 / per }).filter((m) => !s.day || m.words);
+  const label = s.day ? 'That day' : 'Still to come today';
   el.innerHTML = `<svg aria-hidden="true" width="${s.width}" height="${s.height}"><path pathLength="1" d="M${points.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}"/></svg>
     ${s.day ? '' : `<i class="now-dot" style="transform:translate(${x(now).toFixed(1)}px,${top(now).toFixed(1)}px)"><i></i></i>
     <p class="mark now" style="transform:translate(${Math.max(28, Math.min(s.width - 28, x(now))).toFixed(1)}px,${(top(now) + 16).toFixed(1)}px)"><span>Now</span></p>`}
     <ul aria-label="${label}">${marks.map((m, i) => `<li class="mark" style="--i:${i};transform:translate(${x(m.hour).toFixed(1)}px,${(top(m.hour) - 62).toFixed(1)}px)"><b>${hhmm(m.hour)}</b>${m.words ? `<span style="width:max-content;max-width:${Math.min(220, (marks[i + 1] ? x(marks[i + 1].hour) : s.width) - x(m.hour) - 18).toFixed(0)}px">${esc(m.title)}</span>` : `<span class="sr-only">${esc(m.title)}</span>`}</li>`).join('')}</ul>`;
   el.classList.remove('away');
   el.classList.toggle('arrive', s.fresh && !still());
-  if (s.fresh && s.live) repaint(); // Look back, now there's somewhere to look
+  if (s.fresh && s.live) {
+    repaint(); // Look back, now there's somewhere to look
+    setTimeout(() => readDay(s.day + 1), 1500);
+  }
   if (s.fresh && !still()) run(el, points, s.day ? 700 : 1100);
 }
 
