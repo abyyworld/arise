@@ -22,7 +22,8 @@ import { duration } from './life/diary';
 import { VIEW as CONNECT } from './life/connect-hub.js';
 import { privateLine } from './today-side.js';
 import { esc, fmt } from './ui.js';
-import { w } from './words';
+import { isSystem, w } from './words';
+import { weekSay } from './lib/week-say';
 
 // (Parts fill in after reading the log; by then a test may have gone.)
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
@@ -83,6 +84,40 @@ function factsInner(loaded) {
 // Your week: the last 7 days next to your usual (on the screen only, never sent to an AI)
 // =====================================================================
 
+// The top of Me in the Arise look: what's different about this week, in a sentence, over its numbers.
+export function topPanel() {
+  return `<section class="me-top"><div id="meSay">${meSay(kept())}</div>${weekPanel()}<p class="ridge-key">Dark is the last 7 days, grey the week before. The dashed line is your usual.</p></section>`;
+}
+function meSay(ins, reading = !ins && logHere()) {
+  const said = ins && weekSay(weekCompare(ins.signals, ins.day));
+  if (said) return `<p class="me-say">${esc(said.say)}</p><p class="cal-then">${esc(said.then)}</p>`;
+  if (reading) return '<p class="me-say">Looking at your days…</p>';
+  return '<p class="me-say">Nothing to show yet.</p><p class="cal-then">Connect your phone or computer once. Arise does the rest by itself.</p>';
+}
+
+// A number's last two weeks as a small piece of your land: the days before in grey, the last 7 dark,
+// and a line where your usual is.
+const RIDGE_W = 168, RIDGE_H = 48;
+function ridge(ins, field, usual) {
+  if (isSystem() || !ins) return '';
+  const days = ins.signals.slice(-15, -1); // whole days: today is still going
+  const v = days.map((d) => d[field]);
+  const known = v.filter((x) => x != null);
+  if (known.length < 4) return '';
+  const top = Math.max(...known, usual || 0) * 1.06 || 1;
+  const low = field === 'lateMin' ? 0 : Math.min(...known, usual || Infinity) * 0.7;
+  const y = (x) => RIDGE_H - 2 - ((x - low) / (top - low || 1)) * (RIDGE_H - 6);
+  const saddle = (h) => h + Math.min(4, (RIDGE_H - h) * 0.12);
+  const at = (i) => (i * RIDGE_W) / (v.length - 1);
+  const filled = v.map((x, i) => x ?? v.slice(0, i).reverse().find((q) => q != null) ?? known[0]);
+  // Each day a peak, with a saddle between two, like the ridges of the land.
+  const pts = filled.flatMap((x, i) => (i ? [[(at(i - 1) + at(i)) / 2, saddle((y(filled[i - 1]) + y(x)) / 2)], [at(i), y(x)]] : [[at(i), y(x)]]));
+  const path = (from, to) => `M${at(from)},${RIDGE_H} ` + pts.slice(from * 2, to * 2 + 1).map(([a, b]) => `L${a.toFixed(1)},${Math.min(RIDGE_H, b).toFixed(1)}`).join(' ') + ` L${at(to)},${RIDGE_H} Z`;
+  const half = v.length - 7;
+  const line = usual ? `<line x1="0" x2="${RIDGE_W}" y1="${y(usual).toFixed(1)}" y2="${y(usual).toFixed(1)}"/>` : '';
+  return `<svg class="ridge" data-f="${field}" viewBox="0 0 ${RIDGE_W} ${RIDGE_H}" preserveAspectRatio="none" aria-hidden="true"><path class="was" d="${path(0, half)}"/><path d="${path(half, v.length - 1)}"/>${line}</svg>`;
+}
+
 export function weekPanel() {
   return `<section class="panel you-week" id="youWeek">${weekInner(kept())}</section>`;
 }
@@ -93,8 +128,8 @@ function weekInner(ins, reading = !ins && logHere()) {
   const head = '<div class="panel-title"><span>Your week</span></div>';
   const today = S.todayKey();
   const c = ins ? weekCompare(ins.signals, ins.day) : {};
-  const seen = seenTiles(c);
-  const tiles = [...seen, ...feltTiles(weekNumbers(weekRows(ins, today), today), !!c.sleepMin)];
+  const seen = seenTiles(c, ins);
+  const tiles = [...seen, ...feltTiles(weekNumbers(weekRows(ins, today), today), !!c.sleepMin, ins)];
   if (tiles.length) return `${head}<div class="body-stats week-stats">${tiles.join('')}</div><p class="muted small">Last 7 days${seen.length ? ', next to your usual' : ''}.</p>`;
   if (reading) return `${head}<p class="muted small">Reading…</p>`;
   return `${head}<p class="muted">Connect your phone or Mac, and your week shows here by itself.</p>
@@ -125,7 +160,7 @@ const dur = (min) => duration(min < 60 ? Math.max(5, round(min, 5)) : round(min,
 const num = (n) => n.toLocaleString('en-GB');
 const one = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
 const outOf5 = (v) => `${v.toFixed(1)}<small>/5</small>`;
-const tile = (k, v, sub) => `<div><span class="k">${esc(k)}</span><b>${v}</b><span class="s">${esc(sub)}</span></div>`;
+const tile = (k, v, sub, pic = '') => `<div>${pic}<span class="k">${esc(k)}</span><b>${v}</b><span class="s">${esc(sub)}</span></div>`;
 // ", 20 min less than usual", ", like usual", or how many days it rests on when there's no usual yet.
 function vs(x, small, say, unit, more = 'more', less = 'less') {
   if (x.usual == null) return ` (${days(x.n, unit)})`;
@@ -135,31 +170,32 @@ function vs(x, small, say, unit, more = 'more', less = 'less') {
 
 // What Arise saw (life/areas.ts weekCompare): sleep, steps, focus, people, fun, social feeds,
 // screens and late nights, each only when it's known.
-function seenTiles(c) {
+function seenTiles(c, ins) {
   const out = [];
-  if (c.sleepMin) out.push(tile('Sleep', `${c.sleepMin.about ? '<small>about </small>' : ''}${hm(c.sleepMin.avg)}`, `a night${vs(c.sleepMin, 10, dur, 'night')}`));
-  if (c.steps) out.push(tile('Steps', num(round(c.steps.avg, 100)), `a day${vs(c.steps, 300, (d) => num(round(d, 100)), 'day', 'more', 'fewer')}`));
+  const pic = (f) => ridge(ins, f, c[f].usual);
+  if (c.sleepMin) out.push(tile('Sleep', `${c.sleepMin.about ? '<small>about </small>' : ''}${hm(c.sleepMin.avg)}`, `a night${vs(c.sleepMin, 10, dur, 'night')}`, pic('sleepMin')));
+  if (c.steps) out.push(tile('Steps', num(round(c.steps.avg, 100)), `a day${vs(c.steps, 300, (d) => num(round(d, 100)), 'day', 'more', 'fewer')}`, pic('steps')));
   // (Focus, fun and social feeds only when there's some: a person who never games has no Fun tile.)
   const some = (x) => x && (x.avg >= 5 || (x.usual || 0) >= 5);
-  if (some(c.focusMin)) out.push(tile('Focused', hm(c.focusMin.avg), `a day${vs(c.focusMin, 15, dur, 'day')}`));
-  if (c.people) out.push(tile('In touch', one(c.people.avg), `${c.people.avg >= 0.95 && c.people.avg < 1.05 ? 'person' : 'people'} a day${vs(c.people, 0.5, one, 'day', 'more', 'fewer')}`));
-  if (some(c.funMin)) out.push(tile('Fun', hm(c.funMin.avg), `a day${vs(c.funMin, 10, dur, 'day')}`));
-  if (some(c.socialMin)) out.push(tile('Social feeds', hm(c.socialMin.avg), `a day${vs(c.socialMin, 10, dur, 'day')}`));
-  if (c.screenMin) out.push(tile('Screens', hm(c.screenMin.avg), `a day${vs(c.screenMin, 15, dur, 'day')}`));
+  if (some(c.focusMin)) out.push(tile('Focused', hm(c.focusMin.avg), `a day${vs(c.focusMin, 15, dur, 'day')}`, pic('focusMin')));
+  if (c.people) out.push(tile('In touch', one(c.people.avg), `${c.people.avg >= 0.95 && c.people.avg < 1.05 ? 'person' : 'people'} a day${vs(c.people, 0.5, one, 'day', 'more', 'fewer')}`, pic('people')));
+  if (some(c.funMin)) out.push(tile('Fun', hm(c.funMin.avg), `a day${vs(c.funMin, 10, dur, 'day')}`, pic('funMin')));
+  if (some(c.socialMin)) out.push(tile('Social feeds', hm(c.socialMin.avg), `a day${vs(c.socialMin, 10, dur, 'day')}`, pic('socialMin')));
+  if (c.screenMin) out.push(tile('Screens', hm(c.screenMin.avg), `a day${vs(c.screenMin, 15, dur, 'day')}`, pic('screenMin')));
   if (c.lateNights) {
     const x = c.lateNights;
-    out.push(tile('Late nights', `${Math.round(x.avg)}<small> of ${x.n}</small>`, `up past midnight${x.usual != null ? `, usually ${Math.round(x.usual)}` : ''}`));
+    out.push(tile('Late nights', `${Math.round(x.avg)}<small> of ${x.n}</small>`, `up past midnight${x.usual != null ? `, usually ${Math.round(x.usual)}` : ''}`, ridge(ins, 'lateMin')));
   }
   return out;
 }
 
 // How they felt, from their check-ins when they gave any (optional extras): energy and mood, and
 // how they slept when Arise didn't see their sleep.
-function feltTiles(n, sleepSeen) {
+function feltTiles(n, sleepSeen, ins) {
   const out = [];
   if (!sleepSeen && n.sleepFelt) out.push(tile('Sleep', outOf5(n.sleepFelt.avg), `how you slept (${days(n.sleepFelt.n)})`));
-  if (n.energy) out.push(tile('Energy', outOf5(n.energy.avg), `from ${days(n.energy.n, 'check-in')}`));
-  if (n.mood) out.push(tile('Mood', outOf5(n.mood.avg), days(n.mood.n)));
+  if (n.energy) out.push(tile('Energy', outOf5(n.energy.avg), `from ${days(n.energy.n, 'check-in')}`, ridge(ins, 'e')));
+  if (n.mood) out.push(tile('Mood', outOf5(n.mood.avg), days(n.mood.n), ridge(ins, 'mood')));
   return out;
 }
 
@@ -297,6 +333,8 @@ export async function fillYou() {
   try {
     ins = await INS.get({ maxAge: MAX_AGE });
   } catch {}
+  const say = $('#meSay');
+  if (here(say)) say.innerHTML = meSay(ins, false);
   if (!ins) {
     if (here(week)) week.innerHTML = weekInner(null, false);
     return;

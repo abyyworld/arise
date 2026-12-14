@@ -1392,7 +1392,7 @@ function renderProgress() {
   const sys = isSystem();
   app.innerHTML = `
     <header class="page-head"><div><p class="kicker">${w('youKicker')}</p><h1 class="display">${w('youTitle')}</h1></div></header>
-    ${sys ? statusTiles() : ''}
+    ${sys ? statusTiles() : YOU.topPanel()}
     <div class="cols">
       <div class="col">
         ${YOU.aboutPanel()}
@@ -1403,7 +1403,7 @@ function renderProgress() {
         ${YOU.checkinsPanel(ui.histLimit)}
       </div>
       <div class="col">
-        ${YOU.weekPanel()}
+        ${sys ? YOU.weekPanel() : ''}
         ${S.workoutsOn() || S.state.sessions.length ? trainingCard() : ''}
         ${GOALS.goalsProgress()}
         ${PEOPLE.entryCard()}

@@ -200,3 +200,49 @@
   [data-theme='arise']:not([data-mode='light']) .c-phone { --ev: #95a89d; }
   [data-theme='arise']:not([data-mode='light']) .c-link { --ev: #b48cff; }
 }
+
+/* ---------- Me */
+
+[data-theme='arise'] body[data-view='progress'] #app { max-width: none; padding-left: var(--edge); padding-right: var(--edge); }
+[data-theme='arise'] body[data-view='progress'] #app > .page-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+[data-theme='arise'] .me-top { padding: 8px 0 20px; }
+[data-theme='arise'] .me-say { margin: 0; max-width: 15em; font: 560 clamp(2.5rem, 5.4vw, 5rem)/1 var(--font-ui); letter-spacing: -0.045em; text-wrap: balance; }
+[data-theme='arise'] #app #youWeek { margin-top: 48px; padding: 0 0 8px; border-top: 0; }
+[data-theme='arise'] #app #youWeek .panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-theme='arise'] #app #youWeek .week-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 52px 48px; align-items: start; margin: 0; }
+[data-theme='arise'] #app #youWeek .week-stats > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0; border: 0; background: none; text-align: left; min-width: 0; }
+[data-theme='arise'] #app #youWeek .week-stats .k { color: var(--text); font: 400 1rem/1.2 var(--font-ui); }
+[data-theme='arise'] #app #youWeek .week-stats b { font: 560 clamp(1.7rem, 2.5vw, 2.4rem)/1.05 var(--font-ui); letter-spacing: -0.04em; color: var(--text); font-variant-numeric: tabular-nums; }
+[data-theme='arise'] #app #youWeek .week-stats b small { font-size: 0.5em; letter-spacing: -0.01em; color: var(--text); }
+[data-theme='arise'] #app #youWeek .week-stats .s { color: var(--text-2); font-size: 0.95rem; line-height: 1.35; }
+[data-theme='arise'] #app #youWeek > p { margin-top: 26px; font-size: 0.95rem; color: var(--text-2); }
+.ridge-key { margin: 0 0 28px; font-size: 0.95rem; color: var(--text-2); }
+.me-top:not(:has(.ridge)) .ridge-key { display: none; }
+.ridge { display: block; width: 100%; height: 92px; border-bottom: 2px solid var(--text); margin-bottom: 8px; overflow: visible; }
+.ridge path { fill: var(--text); }
+.ridge path.was { fill: color-mix(in srgb, var(--text) 24%, var(--bg)); }
+.ridge line { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; mix-blend-mode: difference; }
+@media (min-width: 960px) { [data-theme='arise'] body[data-view='progress'] #app .cols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+@media (max-width: 620px) { [data-theme='arise'] #app .life-areas .area-head .k { min-width: 8.4em; } [data-theme='arise'] #app #youWeek .week-stats { grid-template-columns: 1fr 1fr; gap: 36px 24px; } .ridge { height: 56px; } }
+
+[data-theme='arise'] #app .about-you .panel-title { display: none; }
+[data-theme='arise'] #app .about-you .about-name { font: 560 clamp(1.7rem, 2.6vw, 2.4rem)/1.05 var(--font-ui); letter-spacing: -0.04em; margin-bottom: 16px; }
+[data-theme='arise'] #app .about-facts { padding: 0; list-style: none; gap: 8px; font-size: 1.1rem; line-height: 1.45; }
+[data-theme='arise'] #app .life-areas .area-head .k { min-width: 10em; font-size: 1.1rem; font-weight: 560; color: var(--text); }
+[data-theme='arise'] #app .life-rows.life-areas li { padding: 14px 0; }
+[data-theme='arise'] #app .area-trend { font-size: 0.95rem; font-weight: 400; color: var(--text-2); }
+[data-theme='arise'] #app .area-trend.down { color: var(--text); font-weight: 560; }
+[data-theme='arise'] #app .life-panel p.area-why { font-size: 1rem; }
+[data-theme='arise'] #app .life-panel p.area-said { font-size: 0.95rem; }
+[data-theme='arise'] #app .life-rows .dots i { width: 14px; height: 5px; border-radius: 0; background: var(--text); }
+[data-theme='arise'] #app .noticed-list { gap: 18px; font-size: 1.1rem; line-height: 1.45; }
+[data-theme='arise'] #app .log-list li { padding: 12px 0; }
+
+/* The ways to other places: a name, what it is, and the word that opens it. */
+[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel { padding: 20px 0 22px; }
+[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel .panel-title { margin: 0 0 6px; font-size: 1.15rem; }
+[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel p { margin: 0 0 6px; font-size: 1rem; line-height: 1.45; }
+[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel .row { gap: 22px; }
+[data-theme='arise'] body[data-view='progress'] #app .col:last-child .btn.small { min-height: 44px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; color: var(--text); font: 400 1rem/1 var(--font-ui); text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
+[data-theme='arise'] body[data-view='progress'] #app .col:last-child .btn .i { display: none; }
+@media (hover: hover) { [data-theme='arise'] body[data-view='progress'] #app .col:last-child .btn.small:hover { text-decoration-color: currentcolor; } }
