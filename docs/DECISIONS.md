@@ -11,3 +11,11 @@
 - **After 22:00 the day is done.** The top says what can wait instead of pushing one more thing.
 - **The first thing is never said twice on the first screen.** What needs you, quests, the workout and to-dos become one list (`src/lib/next.ts`); the full cards are still below.
 - **Next:** Calendar, Days, Coach and Me in the same way, and a shorter Today under the first screen on phones.
+
+## The land moves (14 December 2026)
+
+- The owner asked where the animations were, and for something to beat suna.health. So the land is now drawn live by the graphics chip (`src/land/scene.ts`, the same heights and colours), not only as a still.
+- One big moment: when Arise opens, the ridges of two weeks come up out of the mist, the oldest first, and the yellow dot runs along today to Now. It plays once each time Arise opens.
+- Look back, the arrow keys or a drag fly to any of the last 14 days. Each one says what it was. Yellow still only means now, so a past day has no yellow.
+- It rests about 12 seconds after the last touch, to save the battery. With less motion on, nothing moves and the view jumps. Where the live land can't run, the still picture stands in.
+- Measured on an M4 in Low Power Mode, at 1440 by 900: 11 to 17 ms a picture.

@@ -114,10 +114,14 @@ function sayDay() {
 
 // Fly to the ridge of `n` days ago.
 function look(n) {
-  back = Math.max(0, Math.min(farthest(), n));
+  passing(n);
   flyTo(back);
-  $('#first')?.classList.toggle('back', back > 0);
   $('#firstMarks')?.classList.add('away');
+}
+// The words of the ridge the view is at, or passing.
+function passing(n) {
+  back = Math.max(0, Math.min(farthest(), n));
+  $('#first')?.classList.toggle('back', back > 0);
   repaint();
 }
 
@@ -345,7 +349,9 @@ function hand() {
         const t = performance.now();
         drag.v = 0.6 * drag.v + 0.4 * ((e.clientX - drag.last) / Math.max(1, t - drag.t));
         [drag.last, drag.t] = [e.clientX, t];
-        flyTo(Math.min(farthest(), drag.from + dx / drag.per));
+        const at = Math.max(0, Math.min(farthest(), drag.from + dx / drag.per));
+        flyTo(at);
+        if (Math.round(at) !== back) passing(Math.round(at));
       }
     } else if (e.pointerType === 'mouse' && e.target?.closest?.('#first')) lean((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
   });
