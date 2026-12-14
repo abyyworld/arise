@@ -2872,7 +2872,7 @@ if (!N.isNative) {
     // Only the browser panel changes, so nothing else in Settings or Connect (like a half-typed
     // form) is touched. It keeps the name Connect gave it.
     render: () => {
-      const panel = document.getElementById('browserPanel');
+      const panel = globalThis.document?.getElementById('browserPanel'); // (the answer can come after the page has gone)
       if (panel) panel.outerHTML = BROWSER.browserPanel(panel.dataset.title);
     },
     // Reminders in the browser (life/browser-remind.ts) include the morning brief, if it's on.
