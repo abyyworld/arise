@@ -2,6 +2,7 @@
   "name": "arise",
   "version": "1.43.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Arise: a private coach for your whole life, with your days written down, daily check-ins, goals if you want them, and an AI coach that keeps your data private. Installable web app, plus optional iOS and Android shells built with Capacitor.",
   "scripts": {

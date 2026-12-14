@@ -9,7 +9,7 @@ import * as S from './store';
 import * as EV from './lib/events';
 import { ownReminders } from './lib/deadlines';
 import { BUTTONS, buttonsFor } from './lib/notify-acts';
-import { outsideQuiet, quietNudges, quietOf } from './lib/quiet';
+import { quietNudges, quietOf } from './lib/quiet';
 import { isNative } from './native.js';
 import * as WR from './web-reminders';
 import { keepNudges } from './lib/nudge-topics';
@@ -19,14 +19,12 @@ let timers = [];
 
 // The to-dos due in the next day, not done yet, with when: [{ id, at }].
 export function dueSoon(now = Date.now()) {
-  const quiet = quietOf(S.state.settings);
   return Object.values(S.state.todos)
     .filter((t) => !t.gone && !t.done && t.day && t.time)
     .map((t) => {
       const [y, m, d] = t.day.split('-').map(Number);
       const [h, min] = t.time.split(':').map(Number);
-      const at = new Date(y, m - 1, d, h, min).getTime();
-      return { id: t.id, at: outsideQuiet(at, at, quiet, { made: t.at }) };
+      return { id: t.id, at: new Date(y, m - 1, d, h, min).getTime() }; // the time they picked, in the quiet hours too
     })
     .filter((x) => x.at > now && x.at <= now + AHEAD)
     .sort((a, b) => a.at - b.at);

@@ -468,3 +468,7 @@ ios/                     the iPhone app's Xcode project
 - AI: [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) (MIT) for Claude. Gemini and OpenAI-format services are called directly.
 - Accounts and sync: [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0).
 - iPhone app: [Capacitor](https://capacitorjs.com) and its notification, share and file plugins (MIT).
+
+## Licence
+
+Arise is open source under the [GNU AGPL 3.0](LICENSE) (Copyright 2026 abyyworld). You can use it, read it, change it and share it. If you share a changed version, or run one for other people, you share its code under the same licence. The libraries, fonts and photos listed above keep their own licences.

@@ -9,7 +9,7 @@ import * as EV from './lib/events';
 import { ownReminders } from './lib/deadlines';
 import { keepNudges } from './lib/nudge-topics';
 import { BUTTONS, buttonsFor, cleanAct } from './lib/notify-acts';
-import { outsideQuiet, quietNudges, quietOf } from './lib/quiet';
+import { quietNudges, quietOf } from './lib/quiet';
 
 const cap = window.Capacitor;
 export const isNative = !!cap?.isNativePlatform?.();
@@ -79,13 +79,9 @@ function timeOn(k, hhmm, fallback) {
 // outside the quiet hours (lib/quiet.ts).
 export function todoReminders(now = new Date(), until = S.addDays(S.todayKey(), MORNING_DAYS)) {
   const details = !!S.state.settings.notifyDetails;
-  const quiet = quietOf(S.state.settings);
   return Object.values(S.state.todos)
     .filter((t) => !t.gone && !t.done && t.day && t.time && t.day < until)
-    .map((t) => {
-      const at = timeOn(t.day, t.time, '09:00').getTime();
-      return { t, at: new Date(outsideQuiet(at, at, quiet, { made: t.at })) };
-    })
+    .map((t) => ({ t, at: timeOn(t.day, t.time, '09:00') })) // the time they picked, in the quiet hours too
     .filter((x) => x.at > now)
     .sort((a, b) => a.at - b.at)
     .slice(0, 20)

@@ -119,12 +119,20 @@ describe('on the phone', () => {
     expect(list.map((n) => n.at.getTime())).toEqual(list.map((n) => n.at.getTime()).sort((x, y) => x - y));
   });
 
-  it('keeps every reminder out of the quiet hours when asked', async () => {
+  it('keeps reminders out of the quiet hours, but a to-do at the time they picked', async () => {
     fakePhone();
-    const loud = await load();
-    expect(loud.N.todoReminders(NOW)[0].at.getTime()).toBe(when(5, 23));
-    const { N } = await load({ settings: { quietAll: true, quietFrom: '22:00', quietTo: '08:00' } });
-    expect(N.todoReminders(NOW)[0].at.getTime()).toBe(when(5, 21, 55));
+    // A linked event at 09:00 with its reminder 2 hours before, so inside the quiet hours.
+    const linked = [{ ...LINKED[1], id: 'calendar:early', title: 'Class', at: when(6, 9), end: when(6, 10) }];
+    const times = async (quietAll: boolean) => {
+      const { N, D } = await load({ linked, events: {}, settings: { quietAll, quietFrom: '22:00', quietTo: '08:00', calRemind: 120 } });
+      return { todo: N.todoReminders(NOW)[0].at.getTime(), event: D.calendarReminders(NOW.getTime(), when(8))[0].at };
+    };
+    expect(await times(false)).toEqual({ todo: when(5, 23), event: when(6, 7) });
+    expect(await times(true)).toEqual({ todo: when(5, 23), event: when(6, 8) });
+  });
+  it('has them on from the start', async () => {
+    const { S } = await load();
+    expect(S.state.settings).toMatchObject({ quietAll: true, quietFrom: '22:00', quietTo: '08:00' });
   });
 });
 

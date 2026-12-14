@@ -1,6 +1,6 @@
 // Quiet hours for reminders: no to-do, event, deadline or next-step message inside them. Pure.
 // The hours are the same pair the next-step messages always had (settings.quietFrom, quietTo);
-// settings.quietAll makes the other reminders keep them too (off until the Player turns it on).
+// settings.quietAll makes the other reminders keep them too (on unless the Player turns it off).
 //
 // A reminder that falls inside moves to when they end, if what it's about is later than that.
 // Otherwise it comes a little before they start. One thing always comes on time: the last hour's

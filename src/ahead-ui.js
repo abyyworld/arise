@@ -347,7 +347,7 @@ export function settingsHTML() {
       ${TOPICS.map((t) => `<label class="check"><input type="checkbox" data-set="topic" value="${t.key}" ${(st.nudgeOff || []).includes(t.key) ? '' : 'checked'}> ${esc(t.label)} <span class="muted small">· ${esc(t.hint)}</span></label>`).join('')}
     </fieldset>
     <label class="check"><input type="checkbox" data-set="nudgeUrgent" ${st.nudgeUrgent ? 'checked' : ''}> Only when it matters <span class="muted small">· a deadline close, money due, a date today</span></label>
-    <label class="check"><input type="checkbox" data-set="quietAll" ${st.quietAll ? 'checked' : ''}> Quiet hours for every reminder <span class="muted small">· to-dos, events and deadlines too. One that falls inside comes when they end, or a little before they start. The last hour before something that starts in them still comes</span></label>
+    <label class="check"><input type="checkbox" data-set="quietAll" ${st.quietAll ? 'checked' : ''}> Quiet hours for every reminder <span class="muted small">· events and deadlines too. One that falls inside comes when they end, or a little before they start. A to-do still comes at the time you picked, and so does the last hour before something that starts in them</span></label>
     <label class="field"><span>Events in your other calendars</span>
       <select data-set="calRemind">${[...new Set([-1, 0, 10, 30, 60, 120, st.calRemind])]
         .sort((a, b) => a - b)

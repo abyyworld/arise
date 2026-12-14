@@ -258,9 +258,9 @@ describe('the settings for calendar reminders', () => {
     el.value = '-1';
     el.dispatchEvent(new Event('change', { bubbles: true }));
     const quiet = $('#aheadSettings [data-set="quietAll"]') as HTMLInputElement;
-    expect(quiet.checked).toBe(false);
-    quiet.checked = true;
+    expect(quiet.checked).toBe(true); // on from the start
+    quiet.checked = false;
     quiet.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(S.state.settings).toMatchObject({ calRemind: -1, quietAll: true });
+    expect(S.state.settings).toMatchObject({ calRemind: -1, quietAll: false });
   });
 });

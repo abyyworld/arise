@@ -8,7 +8,7 @@ For the next "What's new". Everything is worked out on the device, with no AI, a
 - **Deadlines from your other calendars too.** An event that says "deadline", "apply by", "due" or "closes" counts. Tap Done and it's done on all your devices. Your other calendar isn't changed.
 - **Where it stands.** Mark an event Not sure yet, Applied, Going or Not going, and keep its link with it.
 - **Reminders for Google, Outlook and calendars by link.** 30 minutes before, or the evening before for a whole day. Change it or turn it off in Settings, Your plan and next steps.
-- **Quiet hours for every reminder.** One switch in the same place. A reminder that would come at night comes in the morning, or the evening before if morning is too late.
+- **Quiet hours for every reminder.** On from the start (22:00 to 08:00). One switch in the same place. A reminder that would come at night comes in the morning, or the evening before if morning is too late. A to-do still comes at the time the person picked.
 - **Buttons on reminders.** Done, In an hour, Tomorrow, without looking for it in Arise.
 - **Apply to everything, cancel later.** Two things at once is only a small note when one can still be cancelled, and says until when.
 
