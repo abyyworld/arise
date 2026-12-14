@@ -15,6 +15,11 @@ For the next "What's new". Everything is worked out on the device, with no AI, a
 ## Good to know
 
 - After the update, calendars by link are read again by themselves the next time they refresh. Google and Outlook events read before the update show a deadline from their title straight away, and one from their notes only once the event changes there.
-- On the web, reminders still only come while Arise is open.
+- On the web, reminders come while Arise is open, and with it closed through the browser extension.
 - "Going" (CONFIRMED) is not read from other apps' files, because they write it on every event.
 - In a calendar feed you write yourself, start the title with DEADLINE for something to do by that day. A title like "PAPER X" is only an event. APPLIED, GOING, NOT GOING, WATCH, MAYBE and PICK, first in the title or the notes, set where it stands.
+- "MUST." or "You are in." at the start of an event's notes, or "(APPROVED)" in its title, means Going. On something to apply for, MUST only means do it, so it still reminds. "VISA." means Not sure yet. `X-ARISE-STATUS` (going, applied, maybe, no) in a calendar file says it outright.
+- An event with a status and a time reminds the evening before too, so there's time to plan getting there. Three or more at once come as one message.
+- A `.ics` file in a GitHub repository is read through GitHub's API with the key from Accounts (Contents: Read-only), every hour while Arise is open.
+- The browser extension gets the next 7 days (it got 3), with deadlines and linked calendars. It needs no update. What it shows isn't shown again by an open tab.
+

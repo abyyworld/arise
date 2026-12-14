@@ -58,9 +58,10 @@ import * as REVIEW from './review';
 import * as FOCUS from './focus';
 import * as FOCUSUI from './focus-ui.js';
 import { initAhead, onAheadChange, nudges as aheadNudges } from './ahead';
-import { initDeadlines, onDeadlinesChange } from './deadlines';
+import { calendarReminders, initDeadlines, onDeadlinesChange } from './deadlines';
 import { initNeeds, onNeedsChange } from './needs';
 import * as CAL from './calendar-ui.js';
+import * as BREMIND from './life/browser-remind';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -2832,7 +2833,9 @@ initDeadlines({
 onDeadlinesChange(() => {
   NEEDSUI.repaint();
   FIRST.repaint();
+  if (!N.isNative) BREMIND.again();
 });
+ALERTS.useElsewhere(BREMIND.shows);
 // Focus blocks: their end comes through the same path.
 FOCUSUI.initFocus({ replan: () => (N.isNative ? void N.syncNotifications() : ALERTS.planAlerts()) });
 onAheadChange(() => {
@@ -2874,9 +2877,12 @@ if (!N.isNative) {
     render: () => {
       const panel = globalThis.document?.getElementById('browserPanel'); // (the answer can come after the page has gone)
       if (panel) panel.outerHTML = BROWSER.browserPanel(panel.dataset.title);
+      CAL.paintReminders();
     },
     // Reminders in the browser (life/browser-remind.ts) include the morning brief, if it's on.
     brief: (now) => BRIEF.nudges(now, 3),
+    calendar: calendarReminders,
+    sent: () => ALERTS.planAlerts(),
   });
 }
 // The private AI is for signed-in players; the account proves it to the AI proxy.

@@ -260,7 +260,59 @@ export function linkedReminders(linked: readonly Linked[], events: CalEvents, mi
     if (when <= now || when > until) continue;
     out.push({ id: l.id, key: '', min: l.allDay ? 0 : min, at: when, title: l.title, start: l.start, allDay: l.allDay, ...(l.location ? { location: l.location } : {}), tag: `cal-${hash(id(l.title, l.start))}` });
   }
+  // Something to go to (where it stands is set, like a hackathon) needs a plan for getting there:
+  // the evening before too, even with a time.
+  for (const l of linked) {
+    if (l.allDay || !l.status || l.status === 'no' || dueOf(l)) continue;
+    const tag = `cal-eve-${hash(id(l.title, l.start))}`;
+    const eve = at(addDays(keyOf(l.start), -1), 19);
+    const own = out.find((r) => r.id === l.id);
+    if (eve <= now || eve > until || !seen.has(id(l.title, l.start)) || out.some((r) => r.tag === tag) || (own && Math.abs(own.at - eve) < 60 * MIN)) continue;
+    if (occurrences(events, l.start - MIN, l.start + MIN).some((o) => id(o.title, o.start) === id(l.title, l.start))) continue;
+    out.push({ id: l.id, key: 'eve', min: Math.round((l.start - eve) / MIN), at: eve, title: l.title, start: l.start, allDay: false, ...(l.location ? { location: l.location } : {}), tag });
+  }
   return out.sort((a, b) => a.at - b.at || a.tag.localeCompare(b.tag));
+}
+
+// Three and more at one moment (the evening before a full day) come as one, the ones
+// they're going to first.
+const RANK: Record<string, number> = { going: 0, '': 1, applied: 2, maybe: 3 };
+const PENDING: Record<string, string> = { applied: ' (not confirmed)', maybe: ' (maybe)' };
+export interface Together {
+  at: number;
+  tag: string;
+  list: { title: string; status?: Status; start: number; time?: string }[];
+}
+export function together(list: readonly Reminder[], statusOf: (id: string) => Status | undefined): { single: Reminder[]; many: Together[] } {
+  const by = new Map<number, Reminder[]>();
+  const eve = (r: Reminder) => r.allDay || r.key === 'eve';
+  for (const r of list) if (eve(r)) by.set(r.at, [...(by.get(r.at) || []), r]);
+  const full = new Set([...by].filter(([, rs]) => rs.length >= 3).map(([t]) => t));
+  const many = [...full].map((t) => ({
+    at: t,
+    tag: `cal-all-${t.toString(36)}`,
+    list: by
+      .get(t)!
+      .map((r) => ({ title: r.title, start: r.start, status: statusOf(r.id), ...(r.allDay ? {} : { time: new Date(r.start).toTimeString().slice(0, 5) }) }))
+      .sort((a, b) => RANK[a.status || ''] - RANK[b.status || ''] || a.title.localeCompare(b.title)),
+  }));
+  return { single: list.filter((r) => !(eve(r) && full.has(r.at))), many };
+}
+export function togetherText(t: Together, details: boolean): { title: string; body: string } {
+  const n = t.list.length;
+  const day = t.list.every((x) => keyOf(x.start) === keyOf(t.at)) ? 'today' : 'tomorrow';
+  if (!details) return { title: `${n} things on your calendar ${day}`, body: 'Open Arise to see them.' };
+  const sure = t.list.filter((x) => !x.status || x.status === 'going').length;
+  // Its name up to the first comma or bracket, with the time it starts when that's known.
+  const short = (x: { title: string; time?: string }) => {
+    const name = x.title.split(/\s*(?:, |\(|: )/)[0] || x.title;
+    const time = x.time || /\b([01]?\d|2[0-3]):[0-5]\d\b/.exec(x.title)?.[0];
+    return `${name.length > 44 ? `${name.slice(0, 42).replace(/[\s,;:.-]+$/, '')}…` : name}${time ? ` ${time}` : ''}`;
+  };
+  return {
+    title: `${n} things on your calendar ${day}${sure && sure < n ? `, ${sure} for sure` : ''}`,
+    body: `${t.list.slice(0, 4).map((x) => `${short(x)}${PENDING[x.status || ''] || ''}`).join('. ')}.${n > 4 ? ` And ${n - 4} more.` : ''}`,
+  };
 }
 
 // ---------- your own events' reminders, outside the quiet hours

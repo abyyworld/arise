@@ -63,6 +63,14 @@ describe('the link and all of it together', () => {
   it("takes the calendar's own status and link first, and only believes TENTATIVE", () => {
     expect(signsOf({ title: 'CityHack', notes: 'APPLIED. Heard back soon. example.com/spy', day: DAY }, { status: 'CONFIRMED', url: 'https://example.org/x' })).toEqual({ status: 'applied', url: 'https://example.org/x' });
     expect(signsOf({ title: 'CityHack', day: DAY }, { status: 'TENTATIVE' })).toEqual({ status: 'maybe' });
+    // A place they have, said in the notes or the title; and a calendar made with Arise in mind.
+    for (const notes of ['MUST. Doors at 9.', 'You are in. Bring a laptop.']) expect(signsOf({ title: 'CityHack', notes, day: DAY }).status).toBe('going');
+    expect(signsOf({ title: 'CityHack (APPROVED)', day: DAY }).status).toBe('going');
+    expect(signsOf({ title: 'CityHack', notes: 'VISA. Needs one first.', day: DAY }).status).toBe('maybe');
+    expect(signsOf({ title: 'CityHack', notes: 'You must bring a laptop. MUST see.', day: DAY }).status).toBeUndefined();
+    expect(signsOf({ title: 'CityHack', notes: 'WATCH. Later.', day: DAY }, { stands: 'going' }).status).toBe('going');
+    // On something to apply for, MUST means do it: it still has to remind.
+    expect(signsOf({ title: 'Team application due', notes: 'MUST. Send it.', day: DAY })).toEqual({ due: { what: 'apply', day: DAY } });
     expect(signsOf({ title: 'CityHack', day: DAY }, { status: 'CONFIRMED' })).toEqual({});
     expect(signsOf({ title: 'DEADLINE CityHack', notes: 'APPLY NOW. Ten places.', day: DAY })).toEqual({ due: { what: 'apply', day: DAY } });
     expect(signsOf({ title: 'CityHack', notes: 'APPLY NOW. Ten places.', day: DAY })).toEqual({}); // the event's day isn't the deadline

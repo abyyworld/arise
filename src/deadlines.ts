@@ -107,7 +107,7 @@ export interface Planned {
   body: string;
   tag: string;
   kind: 'deadline' | 'event';
-  ref: string; // a deadline's key ('' for several at once), or the life log's id
+  ref: string; // a deadline's key, or the life log's id ('' for several at once)
   last?: boolean; // a deadline on its day: tomorrow is too late
 }
 
@@ -120,7 +120,10 @@ export function calendarReminders(now: number, until: number): Planned[] {
   const open = fullList(now).filter((d) => d.src === 'own' || st.calRemind >= 0);
   const out: Planned[] = [];
   for (const r of D.deadlineReminders(open, now, until, { dismissed: S.state.dismissed, quiet })) out.push({ at: r.at, tag: r.tag, kind: 'deadline', ref: r.list.length === 1 ? r.list[0].key : '', ...(r.last ? { last: true } : {}), ...D.deadlineText(r, details) });
-  for (const r of D.linkedReminders(linked, S.state.events, st.calRemind, now, until, quiet)) out.push({ at: r.at, tag: r.tag, kind: 'event', ref: r.id, ...reminderText(r, details) });
+  const standing = new Map(linked.map((l) => [l.id, l.status]));
+  const { single, many } = D.together(D.linkedReminders(linked, S.state.events, st.calRemind, now, until, quiet), (id) => standing.get(id));
+  for (const r of single) out.push({ at: r.at, tag: r.tag, kind: 'event', ref: r.id, ...reminderText(r, details) });
+  for (const t of many) out.push({ at: t.at, tag: t.tag, kind: 'event', ref: '', ...D.togetherText(t, details) });
   return out.sort((a, b) => a.at - b.at || a.tag.localeCompare(b.tag));
 }
 

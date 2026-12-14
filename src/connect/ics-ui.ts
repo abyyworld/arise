@@ -60,6 +60,7 @@ function addSheet() {
     <ol class="changes">
       <li>In your calendar app, find its private or secret address in ICS (iCal) format. In Google Calendar it's in the calendar's Settings, under Integrate calendar. In Outlook: Settings, Calendar, Shared calendars, Publish a calendar.</li>
       <li>Copy it and paste it here.</li>
+      <li>A calendar file (.ics) in your own GitHub repository works too: open the file on GitHub and copy its address. For a private one, connect GitHub in Accounts first.</li>
     </ol>
     <label class="field"><span class="k">Name (if you like)</span><input id="icsName" type="text" maxlength="80" autocomplete="off" placeholder="Work"></label>
     <label class="field"><span class="k">The link</span><input id="icsUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://… or webcal://…"></label>

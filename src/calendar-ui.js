@@ -26,6 +26,9 @@ import { coming } from './lib/coming';
 import { isSystem } from './words';
 import { still } from './land/land';
 import * as DUE from './deadlines';
+import * as WR from './web-reminders';
+import * as BREMIND from './life/browser-remind';
+import { here as browserLinked } from './life/browser-link';
 import { linkedOf, wordsFor } from './lib/deadlines';
 import './styles/calendar.css';
 
@@ -430,12 +433,36 @@ function listHTML(items) {
 // ---------- the screen
 
 // What to do by a day, the soonest first (src/deadlines.ts).
+let allFirst = false;
 function firstHTML() {
-  const list = DUE.openDeadlines().slice(0, 4);
+  const open = DUE.openDeadlines();
+  const list = allFirst ? open : open.slice(0, 4);
   if (!list.length) return '';
   return `<h2 class="cal-first-t">Do first</h2><ol class="cal-first">${list
-    .map((d) => `<li class="${d.late ? 'late' : ''}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title)}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
-    .join('')}</ol>`;
+    .map((d) => `<li class="${d.late ? 'late' : ''}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title.replace(/^DEADLINE\b[:\s]*(?=\S)/, ''))}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
+    .join('')}</ol>${open.length > 4 ? `<button class="cal-first-all" data-act="cal-first-all" aria-expanded="${allFirst}">${allFirst ? 'Show fewer' : `All ${open.length} deadlines`}</button>` : ''}`;
+}
+
+// Reminders, with one switch: on this device, for your events, deadlines and linked calendars. Says
+// plainly when they only come with Arise open, and how to have them with it closed.
+function remindersHTML() {
+  if (N.isNative) return N.canNotify() ? (S.state.settings.notify ? '<button data-act="nav" data-v="settings">Reminders on</button>' : '<button data-act="notify-toggle">Turn on reminders</button>') : '';
+  const ext = BREMIND.status.on;
+  if (!webAlerts() && !ext) {
+    if (!WR.supported()) return WR.needsHomeScreen() ? `<p>${esc(WR.HOME_SCREEN)}</p>` : '';
+    return WR.permission() === 'denied' ? `<p>${esc(WR.blockedHelp())}</p>` : '<button data-act="push-toggle">Turn on reminders</button>';
+  }
+  return `<button data-act="nav" data-v="settings">Reminders on</button><p>${
+    ext
+      ? 'They come with Arise closed too, while this browser is running. Open Arise once a week to keep them fresh.'
+      : browserLinked()
+        ? 'Only while Arise is open. <button data-act="bl-remind" data-on="1">Also when it’s closed</button>'
+        : 'Only while Arise is open. With the Arise browser extension or the phone app, also when it’s closed.'
+  }</p>`;
+}
+export function paintReminders() {
+  const el = $('#calRemind');
+  if (el) el.innerHTML = remindersHTML();
 }
 
 function bodyHTML() {
@@ -475,7 +502,7 @@ export function renderCalendar(root) {
     ${
       isSystem()
         ? ''
-        : `<h1 class="sr-only">Calendar</h1><section class="cal-top"><div><div id="calSay" aria-live="polite">${sayHTML()}</div><div class="first-do"><button class="first-go" data-act="cal-new">New event</button></div></div><div id="calFirst">${firstHTML()}</div></section>`
+        : `<h1 class="sr-only">Calendar</h1><section class="cal-top"><div><div id="calSay" aria-live="polite">${sayHTML()}</div><div class="first-do"><button class="first-go" data-act="cal-new">New event</button><div id="calRemind">${remindersHTML()}</div></div></div><div id="calFirst">${firstHTML()}</div></section>`
     }
     ${!isSystem() ? '' : `<header class="page-head life-back-head"><button class="icon-btn" data-act="nav" data-v="today" aria-label="Back to Today">${icon('back')}</button><div><p class="kicker">Your events, to-dos and calendars</p><h1 class="display">Calendar</h1></div></header>`}
     <div id="calTop">${toolbar()}</div>
@@ -991,6 +1018,11 @@ export function handleAction(act, el) {
       showLinked(d.id);
       return true;
     // A deadline from another calendar: done here, on every device. (Nothing changes there.)
+    case 'cal-first-all':
+      allFirst = !allFirst;
+      $('#calFirst').innerHTML = firstHTML();
+      $('#calFirst .cal-first-all')?.focus({ preventScroll: true });
+      return true;
     case 'cal-deadline':
       if (DUE.doneDeadline(d.k)) {
         repaint();

@@ -10,6 +10,9 @@
 //     the person turned on the helper for that calendar: a small fetch-only Worker
 //     (worker/calendar, address in src/calendar-config.ts) that keeps nothing. That's less
 //     private, and the app says so.
+//   - a calendar file kept in a GitHub repository: from GitHub's own API, which allows web pages. A
+//     private one is read with the key from Accounts, GitHub (Contents: Read-only), which never goes
+//     anywhere but GitHub.
 //
 // The link is a secret (anyone with it can read the calendar). It stays on this device like the
 // linked accounts' sign-ins (state.ts): in localStorage, never synced, never in a backup, gone
@@ -20,6 +23,7 @@ import * as ICS from './ics';
 import * as IDS from './ids';
 import { ConnectError, nativeHttp, request, retryAfter, type Res } from './http';
 import { hash, sink } from './sink';
+import * as STATE from './state';
 
 export interface Feed {
   id: string; // a short id of Arise's own, letters and digits
@@ -202,7 +206,42 @@ function answer(res: Res): string {
   throw new ConnectError('other', `The calendar's server said no (${res.status}).`, 0, res.status);
 }
 
+// The file a GitHub link points at ("github.com/you/events/blob/main/My events.ics"), or null.
+export function gitFile(url: string): { repo: string; ref: string; path: string } | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:') return null;
+    const parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const [owner, name, ...rest] = parts;
+    if (u.hostname === 'github.com' || u.hostname === 'www.github.com') {
+      if (!/^(blob|raw)$/.test(rest.shift() || '')) return null;
+    } else if (u.hostname !== 'raw.githubusercontent.com') return null;
+    if (rest[0] === 'refs' && rest[1] === 'heads') rest.splice(0, 2);
+    const [ref, ...path] = rest;
+    if (!owner || !name || !ref || !/\.(ics|ical)$/i.test(path.at(-1) || '') || path.some((p) => p === '..' || p === '.')) return null;
+    return { repo: `${owner}/${name}`, ref, path: path.join('/') };
+  } catch {
+    return null;
+  }
+}
+
+async function fromGit(g: { repo: string; ref: string; path: string }): Promise<string> {
+  const token = STATE.load('github').auth.token || '';
+  const enc = (s: string) => s.split('/').map(encodeURIComponent).join('/');
+  const res = await request({
+    url: `https://api.github.com/repos/${enc(g.repo)}/contents/${enc(g.path)}?ref=${encodeURIComponent(g.ref)}`,
+    headers: { accept: 'application/vnd.github.raw+json', 'x-github-api-version': '2022-11-28', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  });
+  if (res.status === 401 || res.status === 403 || res.status === 404) {
+    if (res.headers['x-ratelimit-remaining'] === '0') throw new ConnectError('rate', 'GitHub asked Arise to wait. It will try again later.', 3600_000, res.status);
+    throw new ConnectError('other', token ? `Your GitHub key can't open ${g.repo}. Give the key that repository (Contents: Read-only), or check the link.` : `${g.repo} is private, or the link is wrong. Connect GitHub in Accounts with a key for it (Contents: Read-only), then tap Sync now.`, 0, res.status);
+  }
+  return answer(res);
+}
+
 export async function fetchText(f: Feed): Promise<string> {
+  const git = gitFile(f.url);
+  if (git) return fromGit(git);
   if (nativeHttp()) return answer(await request({ url: f.url }));
   // The web app: straight from the calendar's server first, which works when it allows web pages.
   try {

@@ -146,6 +146,25 @@ describe('reminders in the browser', () => {
     expect(p).toMatchObject({ remind: true, next: { id: 'todo-a' } });
   });
 
+  it('hands over deadlines and linked calendars too, and says which ones it shows', async () => {
+    await boot();
+    const at = new Date(2026, 10, 28, 9, 0).getTime();
+    const night = new Date(2026, 10, 28, 23, 0).getTime();
+    let sent = 0;
+    BR.initBrowserRemind({ calendar: () => [{ at, title: 'A deadline coming up', body: 'Open Arise to see it.', tag: 'due-linked:abc-x' }, { at: night, title: 'Late one', body: '', tag: 'cal-n' }, { at: START + 9 * 86_400_000, title: 'Far', body: '', tag: 'far' }], sent: () => sent++ });
+    expect(BR.upcoming(START).map((r) => r.id)).toEqual(expect.arrayContaining(['due-linked:abc-x', 'cal-n']));
+    expect(BR.upcoming(START).map((r) => r.id)).not.toContain('far');
+    expect(BR.shows('due-linked:abc-x', at)).toBe(false);
+    await BR.setOn(true);
+    expect((await Rm.kept(local)).pack!.items.map((r) => r.id)).toContain('due-linked:abc-x');
+    expect(sent).toBeGreaterThan(0);
+    expect(BR.shows('due-linked:abc-x', at)).toBe(true);
+    expect(BR.shows('due-linked:abc-x', at + 1)).toBe(false); // moved since
+    expect(BR.shows('cal-n', night)).toBe(false); // its quiet hours: only counted there
+    await BR.setOn(false);
+    expect(BR.shows('due-linked:abc-x', at)).toBe(false);
+  });
+
   it('goes again when Arise saves, and the extension shows each one at its time', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval'] });
     try {

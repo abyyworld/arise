@@ -5,7 +5,7 @@
 // Careful on purpose: a word that only might mean a deadline is left alone, since a wrong one would
 // keep reminding. Nothing here changes or drops any text.
 
-import { BY_WHATS, cleanUrl, isDay, type ByWhat, type Status } from './events';
+import { BY_WHATS, STATUSES, cleanUrl, isDay, type ByWhat, type Status } from './events';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -42,6 +42,13 @@ export function leadOf(text: string): Lead | null {
   const sure = /[:.–-]/.test(m[2]) || /^\s*[[(]/.test(m[0]);
   if (!sure && rest && !/[a-z]/.test(rest)) return null;
   return { ...WORDS[m[1]], sure, rest };
+}
+
+// Words that only say where it stands on an event, not on a deadline (there "MUST" means do it):
+// "MUST. Your place is confirmed" and "You are in." in the notes, "(APPROVED)" in the title.
+function softStatus(title: string, notes: string): Status | undefined {
+  if (/^\s*MUST\s*[.:–-]/.test(notes) || /^\s*you(?:'re|’re| are) in\b\s*[.!,:]/i.test(notes) || /\((?:approved|accepted|confirmed)\)/i.test(title)) return 'going';
+  return /^\s*VISA\s*[.:–-]/.test(notes) ? 'maybe' : undefined; // needs one first
 }
 
 // ---------- days written in words
@@ -160,17 +167,23 @@ export interface Signs {
   url?: string;
 }
 
-// `given`: the calendar's own STATUS and URL, which count first. Only TENTATIVE says anything:
+// `given`: the calendar's own STATUS and URL, which count first (and X-ARISE-STATUS, for a calendar
+// made with Arise in mind). Only TENTATIVE says anything:
 // CONFIRMED is what calendar apps write on every event.
-export function signsOf(e: { title: string; notes?: string; day: string }, given: { status?: string; url?: string } = {}): Signs {
+export function signsOf(e: { title: string; notes?: string; day: string }, given: { status?: string; url?: string; stands?: string } = {}): Signs {
   const out: Signs = {};
   const title = leadOf(e.title);
   const notes = leadOf(e.notes || '');
-  const status = title?.status || notes?.status || (/^TENTATIVE$/i.test((given.status || '').trim()) ? 'maybe' : undefined);
+  const stands = STATUSES.find((s) => s === given.stands?.trim().toLowerCase());
+  const status = stands || title?.status || notes?.status || (/^TENTATIVE$/i.test((given.status || '').trim()) ? 'maybe' : undefined);
   if (status) out.status = status;
   const named = dueInTitle(e.title, e.day);
   const due = named ? { ...named, what: notes?.what || named.what } : dueInNotes(e.notes || '', e.day);
   if (due) out.due = due;
+  if (!status && (!due || due.what === 'other')) {
+    const soft = softStatus(e.title, e.notes || '');
+    if (soft && !(due && soft === 'maybe')) out.status = soft;
+  }
   const url = cleanUrl(given.url) || linkIn(e.notes || '');
   if (url) out.url = url;
   return out;
@@ -179,11 +192,11 @@ export function signsOf(e: { title: string; notes?: string; day: string }, given
 // ---------- kept with a linked event (its `meta`), since the log doesn't keep the notes
 
 // Puts them on an event a connector just read (its title, times, `meta.allDay` and own link set).
-export function addSigns(e: { title: string; at: number; end?: number; url?: string; meta?: Record<string, string | number | boolean> }, notes: unknown, given: { status?: unknown; url?: string } = {}): void {
+export function addSigns(e: { title: string; at: number; end?: number; url?: string; meta?: Record<string, string | number | boolean> }, notes: unknown, given: { status?: unknown; url?: string; stands?: string } = {}): void {
   const meta = (e.meta ||= {});
   const d = new Date(meta.allDay === true && e.end && e.end > e.at ? e.end - 1 : e.at);
   const plain = typeof notes === 'string' ? notes.replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ') : '';
-  const s = signsOf({ title: e.title, notes: plain, day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }, { status: typeof given.status === 'string' ? given.status : '', url: given.url });
+  const s = signsOf({ title: e.title, notes: plain, day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }, { status: typeof given.status === 'string' ? given.status : '', url: given.url, stands: given.stands });
   if (s.status) meta.status = s.status;
   if (s.due) meta.due = packDue(s.due);
   if (!e.url && s.url && /^https:/i.test(s.url)) e.url = s.url;

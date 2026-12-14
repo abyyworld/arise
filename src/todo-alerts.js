@@ -99,16 +99,23 @@ function nudgesSoon(now) {
   }
 }
 
+// The ones the browser extension shows itself (life/browser-remind.ts, hooked in by app.js), so
+// nothing comes twice.
+let elsewhere = () => false;
+export function useElsewhere(fn) {
+  elsewhere = fn;
+}
+
 // Plans the timers again from the to-dos as they are now. Says which ids it planned.
 export function planAlerts(now = Date.now()) {
   for (const t of timers) clearTimeout(t);
   timers = [];
   if (!allowed()) return [];
-  const due = dueSoon(now);
+  const due = dueSoon(now).filter((x) => !elsewhere(`todo-${x.id}`, x.at));
   for (const { id, at } of due) timers.push(setTimeout(() => void show(id), at - now));
-  const evs = eventsSoon(now);
+  const evs = eventsSoon(now).filter((r) => !elsewhere(r.tag, r.at));
   for (const r of evs) timers.push(setTimeout(() => showEvent(r.tag, r.at), r.at - now));
-  const cal = calendarSoon(now, now + AHEAD);
+  const cal = calendarSoon(now, now + AHEAD).filter((r) => !elsewhere(r.tag, r.at));
   for (const r of cal) timers.push(setTimeout(() => showCalendar(r.tag, r.at), r.at - now));
   const next = nudgesSoon(now);
   // Still the same message when its timer fires (the plan may have moved meanwhile).

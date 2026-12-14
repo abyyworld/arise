@@ -2,7 +2,7 @@
 // remind, and the reminders for other calendars. Made-up events; times are this machine's.
 
 import { describe, expect, it } from 'vitest';
-import { answered, closedKey, dateWords, deadlineReminders, deadlines, deadlineText, leftWords, linkedOf, linkedReminders, needId, ownReminders, wordsFor, type Linked } from './deadlines';
+import { answered, closedKey, dateWords, deadlineReminders, deadlines, deadlineText, leftWords, linkedOf, linkedReminders, needId, together, togetherText, ownReminders, wordsFor, type Linked } from './deadlines';
 import { cleanEvents, type CalEvents } from './events';
 import { snoozeKey } from './needs';
 
@@ -162,5 +162,37 @@ describe("your own events' reminders", () => {
     const go = (q: { from: string; to: string } | null) => ownReminders(events, NOW, t('2027-05-07'), q).map((r) => iso(r.at));
     expect(go(null)).toEqual(['2027-05-06 07:00', '2027-05-06 08:50']);
     expect(go({ from: '22:00', to: '08:00' })).toEqual(['2027-05-06 08:00', '2027-05-06 08:50']);
+  });
+});
+
+describe('a full day tomorrow', () => {
+  const one = (title: string, status?: Linked['status'], day = '2026-11-20'): Linked => ({ id: title, title, start: new Date(`${day}T00:00`).getTime(), end: new Date(`${day}T00:00`).getTime() + 86_400_000, allDay: true, ...(status ? { status } : {}) });
+  const run = (list: Linked[]) => {
+    const now = new Date('2026-11-18T08:00').getTime();
+    return together(linkedReminders(list, {}, 30, now, now + 10 * 86_400_000), (id) => list.find((l) => l.id === id)?.status);
+  };
+  it('is one message, what they are going to first', () => {
+    const { single, many } = run([one('Maybe party', 'maybe'), one('Asked talk', 'applied'), one('Hack day', 'going'), one('Lunch'), one('Zoo', 'maybe'), one('Alone', undefined, '2026-11-22')]);
+    expect(single.map((r) => r.title)).toEqual(['Alone']);
+    expect(many).toHaveLength(1);
+    expect(togetherText(many[0], true)).toEqual({ title: '5 things on your calendar tomorrow, 2 for sure', body: 'Hack day. Lunch. Asked talk (not confirmed). Maybe party (maybe). And 1 more.' });
+    expect(togetherText(many[0], false)).toEqual({ title: '5 things on your calendar tomorrow', body: 'Open Arise to see them.' });
+  });
+  it('keeps names short, with the time they start', () => {
+    const list = [one('Build night, Some Hall, 18:30 to 21:00, London', 'going'), one('A very long name for an evening of talks and drinks by the river', 'going'), { ...one('Hack day', 'going'), allDay: false, start: new Date('2026-11-20T09:30').getTime() }];
+    const { many } = run(list);
+    expect(togetherText(many[0], true)).toEqual({ title: '3 things on your calendar tomorrow', body: 'A very long name for an evening of talks a…. Build night 18:30. Hack day 09:30.' });
+  });
+  it('says one with a time the evening before too, when it has a place in their plans', () => {
+    const at = (h: number, status?: Linked['status']): Linked => ({ ...one(`Meet ${h}`, status), allDay: false, start: new Date(`2026-11-20T${h}:00`).getTime(), end: new Date(`2026-11-20T${h}:30`).getTime() });
+    const now = new Date('2026-11-18T08:00').getTime();
+    const when = (l: Linked) => linkedReminders([l], {}, 30, now, now + 10 * 86_400_000).map((r) => iso(r.at));
+    expect(when(at(18, 'applied'))).toEqual(['2026-11-19 19:00', '2026-11-20 17:30']);
+    expect(when(at(18))).toEqual(['2026-11-20 17:30']);
+    expect(when(at(18, 'no'))).toEqual([]);
+  });
+  it('stays separate for one or two', () => {
+    const { single, many } = run([one('Hack day', 'going'), one('Lunch')]);
+    expect([many, single.map((r) => r.title).sort()]).toEqual([[], ['Hack day', 'Lunch']]);
   });
 });

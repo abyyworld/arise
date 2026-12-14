@@ -568,7 +568,7 @@ export function readCalendar(text: string, feed: FeedInfo, now = Date.now()): Pa
     if (allDay) meta.allDay = true;
     // Where it stands, a deadline and a link, as the title, the notes and the calendar's own STATUS
     // and URL say them (lib/event-signs.ts). The notes themselves aren't kept.
-    addSigns(e, unescape(prop(c, 'DESCRIPTION')?.value || ''), { status: prop(c, 'STATUS')?.value, url: (prop(c, 'URL')?.value || '').trim() });
+    addSigns(e, unescape(prop(c, 'DESCRIPTION')?.value || ''), { status: prop(c, 'STATUS')?.value, url: (prop(c, 'URL')?.value || '').trim(), stands: prop(c, 'X-ARISE-STATUS')?.value });
     out.set(e.id, e);
   };
 
