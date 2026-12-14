@@ -247,7 +247,7 @@ export function fromIcs(text: string, now = Date.now(), tzHere = deviceZone()): 
 
   // Where it stands, what's to be done by when, and its link. Arise's own files say it outright; in
   // others the words do, and nothing of the title or the notes is dropped, unless the title's first
-  // word is set apart ("APPLIED: SpyHack") and now says it another way.
+  // word is set apart ("APPLIED: CityHack") and now says it another way.
   const extras = (c: Comp, title: string, f: Frame, start: When, end: string | undefined): Record<string, unknown> => {
     const url = (prop(c, 'URL')?.value || '').trim();
     if (/@arise$/.test(uidOf(c))) return { title, url, status: standing(c), by: byIn(prop(c, 'X-ARISE-BY')?.value || '') };

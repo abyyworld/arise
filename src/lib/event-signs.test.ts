@@ -8,7 +8,7 @@ const DAY = '2027-05-12';
 
 describe('the first word', () => {
   it('says where it stands or what to do, in capitals only', () => {
-    expect(leadOf('APPLIED: SpyHack')).toEqual({ status: 'applied', sure: true, rest: 'SpyHack' });
+    expect(leadOf('APPLIED: CityHack')).toEqual({ status: 'applied', sure: true, rest: 'CityHack' });
     expect(leadOf('[GOING] Robot night')).toEqual({ status: 'going', sure: true, rest: 'Robot night' });
     expect(leadOf('NOT GOING: Robot night')?.status).toBe('no');
     expect(leadOf('WATCH Summer school')).toEqual({ status: 'maybe', sure: false, rest: 'Summer school' });
@@ -28,19 +28,19 @@ describe('days in words', () => {
 
 describe('a deadline in the title', () => {
   it('counts when the title clearly says so', () => {
-    expect(dueInTitle('DEADLINE SpyHack (Devpost)', DAY)).toEqual({ what: 'other', day: DAY });
+    expect(dueInTitle('DEADLINE CityHack (Devpost)', DAY)).toEqual({ what: 'other', day: DAY });
     expect(dueInTitle('Application deadline: Summer school', DAY)).toEqual({ what: 'apply', day: DAY });
     expect(dueInTitle('Apply by 14 May: Summer school', DAY)).toEqual({ what: 'apply', day: '2027-05-14' });
     expect(dueInTitle('Register by Friday', DAY)).toEqual({ what: 'apply', day: DAY });
     expect(dueInTitle('Rent due', DAY)).toEqual({ what: 'pay', day: DAY });
     expect(dueInTitle('Summer school applications closes', DAY)).toEqual({ what: 'apply', day: DAY });
     expect(dueInTitle('Cancel by 10 May: hotel', DAY)).toEqual({ what: 'cancel', day: '2027-05-10' });
-    expect(dueInTitle('APPLY NOW SpyHack', DAY)).toEqual({ what: 'apply', day: DAY });
+    expect(dueInTitle('APPLY NOW CityHack', DAY)).toEqual({ what: 'apply', day: DAY });
     expect(dueInTitle('PAY: house share', DAY)).toEqual({ what: 'pay', day: DAY });
   });
 
   it('leaves alone what only might', () => {
-    for (const t of ['SpyHack (est deadline early Aug)', 'SpyHack, est deadline Jul', 'Drinks after the deadline', 'No deadline day', 'Baby due', 'Moved due to rain', 'Due diligence call', 'Library closes at 5', 'Shop closes', 'Deadline TBC', 'Undue stress talk', 'Dentist', 'Overdue books', 'WATCH Summer school', 'Deadlines workshop']) expect([t, dueInTitle(t, DAY)]).toEqual([t, null]);
+    for (const t of ['CityHack (est deadline early Aug)', 'CityHack, est deadline Jul', 'Drinks after the deadline', 'No deadline day', 'Baby due', 'Moved due to rain', 'Due diligence call', 'Library closes at 5', 'Shop closes', 'Deadline TBC', 'Undue stress talk', 'Dentist', 'Overdue books', 'WATCH Summer school', 'Deadlines workshop']) expect([t, dueInTitle(t, DAY)]).toEqual([t, null]);
   });
 });
 
@@ -61,11 +61,11 @@ describe('the link and all of it together', () => {
   });
 
   it("takes the calendar's own status and link first, and only believes TENTATIVE", () => {
-    expect(signsOf({ title: 'SpyHack', notes: 'APPLIED. Heard back soon. example.com/spy', day: DAY }, { status: 'CONFIRMED', url: 'https://example.org/x' })).toEqual({ status: 'applied', url: 'https://example.org/x' });
-    expect(signsOf({ title: 'SpyHack', day: DAY }, { status: 'TENTATIVE' })).toEqual({ status: 'maybe' });
-    expect(signsOf({ title: 'SpyHack', day: DAY }, { status: 'CONFIRMED' })).toEqual({});
-    expect(signsOf({ title: 'DEADLINE SpyHack', notes: 'APPLY NOW. Ten places.', day: DAY })).toEqual({ due: { what: 'apply', day: DAY } });
-    expect(signsOf({ title: 'SpyHack', notes: 'APPLY NOW. Ten places.', day: DAY })).toEqual({}); // the event's day isn't the deadline
+    expect(signsOf({ title: 'CityHack', notes: 'APPLIED. Heard back soon. example.com/spy', day: DAY }, { status: 'CONFIRMED', url: 'https://example.org/x' })).toEqual({ status: 'applied', url: 'https://example.org/x' });
+    expect(signsOf({ title: 'CityHack', day: DAY }, { status: 'TENTATIVE' })).toEqual({ status: 'maybe' });
+    expect(signsOf({ title: 'CityHack', day: DAY }, { status: 'CONFIRMED' })).toEqual({});
+    expect(signsOf({ title: 'DEADLINE CityHack', notes: 'APPLY NOW. Ten places.', day: DAY })).toEqual({ due: { what: 'apply', day: DAY } });
+    expect(signsOf({ title: 'CityHack', notes: 'APPLY NOW. Ten places.', day: DAY })).toEqual({}); // the event's day isn't the deadline
   });
 
   it('keeps only the answer with a linked event, never the notes', () => {

@@ -18,7 +18,7 @@ const EVENTS = {
 };
 const TODOS = { t: { id: 't', title: 'Print the form', day: '2027-05-05', time: '23:00', created: at, at } };
 const LINKED = [
-  { id: 'calendar:ics:1', source: 'calendar', kind: 'event', at: when(7), end: when(8), title: 'DEADLINE SpyHack', tier: 2, url: 'https://example.com/spy', meta: { app: 'ics', allDay: true } },
+  { id: 'calendar:ics:1', source: 'calendar', kind: 'event', at: when(7), end: when(8), title: 'DEADLINE CityHack', tier: 2, url: 'https://example.com/spy', meta: { app: 'ics', allDay: true } },
   { id: 'calendar:g1', source: 'calendar', kind: 'event', at: when(5, 15), end: when(5, 16), title: 'Lecture', tier: 2, meta: { app: 'google-calendar', location: 'Room 4' } },
 ];
 
@@ -72,7 +72,7 @@ describe('the list the screens use', () => {
     const list = D.openDeadlines();
     expect(list.map((d) => [d.src, d.title, d.what, d.day, d.left, d.words, d.url, d.late])).toEqual([
       ['own', 'Summer school', 'apply', '2027-05-06', 1, 'Apply by tomorrow', 'https://example.com/s', false],
-      ['linked', 'DEADLINE SpyHack', 'other', '2027-05-07', 2, 'Due Friday', 'https://example.com/spy', false],
+      ['linked', 'DEADLINE CityHack', 'other', '2027-05-07', 2, 'Due Friday', 'https://example.com/spy', false],
       ['own', 'Robot fair', 'cancel', '2027-05-12', 7, expect.stringMatching(/^Cancel by .*, or keep it$/), undefined, false],
     ]);
     expect(D.doneDeadline(list[0].key)).toBe(true);
@@ -104,7 +104,7 @@ describe('on the phone', () => {
       ['A deadline today', when(7, 9), 'deadline-day'],
     ]);
     expect(phone.scheduled.find((n) => n.id >= 6000 && n.id < 7000)).toMatchObject({ actionTypeId: 'todo', extra: { open: 'act', kind: 'todo', ref: 't' } });
-    expect(JSON.stringify(phone.scheduled)).not.toMatch(/SpyHack|Lecture|Summer school/);
+    expect(JSON.stringify(phone.scheduled)).not.toMatch(/CityHack|Lecture|Summer school/);
   });
 
   it('stays within what iOS keeps with a very full calendar, soonest first', async () => {
@@ -189,7 +189,7 @@ describe('around them', () => {
     const AI = await import('./ai.js');
     const text = AI.buildContext();
     expect(text).toContain('## Deadlines\n- 2027-05-06: Summer school (Apply by tomorrow)');
-    expect(text.split('## Deadlines')[1].split('##')[0]).not.toContain('SpyHack');
+    expect(text.split('## Deadlines')[1].split('##')[0]).not.toContain('CityHack');
     S.setEventDone('a', true);
     S.setEventDone('b', true);
     expect(AI.buildContext()).not.toContain('## Deadlines');

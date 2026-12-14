@@ -25,10 +25,10 @@ const list = (events: CalEvents, linked: Linked[] = [], dismissed = {}) => deadl
 
 describe('the open ones', () => {
   it('come soonest first, from both, without the done ones', () => {
-    const out = list(own([ev('a', { day: '2027-05-12', what: 'apply' }), ev('b', { day: TODAY, time: '17:00', what: 'pay' }), ev('c', { day: '2027-05-06', what: 'pay', done: at }), ev('d', {})]), [link('DEADLINE SpyHack', '2027-05-07', { url: 'https://example.com' }), link('Dentist', '2027-05-07')]);
+    const out = list(own([ev('a', { day: '2027-05-12', what: 'apply' }), ev('b', { day: TODAY, time: '17:00', what: 'pay' }), ev('c', { day: '2027-05-06', what: 'pay', done: at }), ev('d', {})]), [link('DEADLINE CityHack', '2027-05-07', { url: 'https://example.com' }), link('Dentist', '2027-05-07')]);
     expect(out.map((d) => [d.title, d.src, d.left, d.late, d.words])).toEqual([
       ['Event b', 'own', 0, false, 'Pay today by 17:00'],
-      ['DEADLINE SpyHack', 'linked', 2, false, 'Due Friday'],
+      ['DEADLINE CityHack', 'linked', 2, false, 'Due Friday'],
       ['Event a', 'own', 7, false, `Apply by ${dateWords('2027-05-12', TODAY)}`],
     ]);
     expect(out[1].url).toBe('https://example.com');
@@ -52,25 +52,25 @@ describe('the open ones', () => {
   });
 
   it('count once when two calendars have it, and your own one wins, done or not', () => {
-    const two = [link('DEADLINE SpyHack', '2027-05-07'), link('Deadline  spyhack', '2027-05-07', { id: 'other' })];
+    const two = [link('DEADLINE CityHack', '2027-05-07'), link('Deadline  cityhack', '2027-05-07', { id: 'other' })];
     expect(list({}, two)).toHaveLength(1);
-    expect(list(own([ev('a', { day: '2027-05-07', what: 'apply' }, { title: 'DEADLINE SpyHack' })]), two).map((d) => d.src)).toEqual(['own']);
-    expect(list(own([ev('a', { day: '2027-05-07', what: 'apply', done: at }, { title: 'DEADLINE SpyHack' })]), two)).toEqual([]);
+    expect(list(own([ev('a', { day: '2027-05-07', what: 'apply' }, { title: 'DEADLINE CityHack' })]), two).map((d) => d.src)).toEqual(['own']);
+    expect(list(own([ev('a', { day: '2027-05-07', what: 'apply', done: at }, { title: 'DEADLINE CityHack' })]), two)).toEqual([]);
   });
 
   it('close with their key in the dismissed list, and open again when the day moves', () => {
-    const one = link('DEADLINE SpyHack', '2027-05-07');
+    const one = link('DEADLINE CityHack', '2027-05-07');
     const [d] = list({}, [one]);
     expect(closedKey(d)).toBe(`need:${needId(d)}`);
     const dismissed = { [closedKey(d)]: 1 };
     expect(list({}, [one], dismissed)).toEqual([]);
-    expect(list({}, [link('DEADLINE SpyHack', '2027-05-09')], dismissed)).toHaveLength(1);
+    expect(list({}, [link('DEADLINE CityHack', '2027-05-09')], dismissed)).toHaveLength(1);
     // The same key on another device, where the log gave it another id.
     expect(list({}, [{ ...one, id: 'x' }])[0].key).toBe(d.key);
   });
 
   it('read the time of a timed one, the last day of a long one, and what the notes said', () => {
-    expect(list({}, [link('DEADLINE SpyHack', TODAY, { allDay: false, start: t(TODAY, 17), end: t(TODAY, 17) })])[0]).toMatchObject({ time: '17:00', late: false });
+    expect(list({}, [link('DEADLINE CityHack', TODAY, { allDay: false, start: t(TODAY, 17), end: t(TODAY, 17) })])[0]).toMatchObject({ time: '17:00', late: false });
     expect(list({}, [link('Applications closes', '2027-05-06', { end: t('2027-05-09') })])[0].day).toBe('2027-05-08');
     const l = linkedOf({ id: 'x', title: 'Summer school', at: t('2027-06-01'), meta: { allDay: true, due: 'apply 2027-05-08', status: 'maybe' } });
     expect(list({}, [l])[0]).toMatchObject({ what: 'apply', day: '2027-05-08', status: 'maybe' });
@@ -145,7 +145,7 @@ describe('reminders for other calendars', () => {
     expect(go([timed('Lecture', TODAY, 14)], mine)).toEqual([]);
     expect(go([timed('Lab', TODAY, 14), timed('Lab', TODAY, 14, { id: 'b' })])).toHaveLength(1);
     expect(go([link('Camp', '2027-05-08'), link('Camp', '2027-05-09', { id: 'b' }), link('Camp', '2027-05-10', { id: 'c' })])).toEqual([['Camp', '2027-05-07 19:00']]);
-    expect(go([timed('Talk', TODAY, 14, { status: 'no' }), link('DEADLINE SpyHack', '2027-05-08')])).toEqual([]);
+    expect(go([timed('Talk', TODAY, 14, { status: 'no' }), link('DEADLINE CityHack', '2027-05-08')])).toEqual([]);
   });
 
   it('keep the quiet hours', () => {

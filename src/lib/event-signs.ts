@@ -29,7 +29,7 @@ const LEAD = /^\s*[[(]?(NOT GOING|APPLY NOW|APPLIED|APPLY|GOING|MAYBE|WATCH|PICK
 export interface Lead {
   status?: Status;
   what?: ByWhat;
-  sure: boolean; // set apart from the rest ("APPLIED: SpyHack"), so the title can do without it
+  sure: boolean; // set apart from the rest ("APPLIED: CityHack"), so the title can do without it
   rest: string; // the text after it
 }
 
@@ -114,7 +114,7 @@ export function dueInTitle(title: string, day: string): Found | null {
     if (GUESS.test(p.after.slice(0, 12))) return null;
     return { what: lead?.what || p.what, day: dayAt(p.after, day) || day };
   }
-  // "APPLY: Summer school", "APPLY NOW SpyHack": the day is when to have done it.
+  // "APPLY: Summer school", "APPLY NOW CityHack": the day is when to have done it.
   if (lead?.what && lead.rest && (lead.sure || /^\s*[[(]?APPLY NOW/.test(title))) return { what: lead.what, day };
   return null;
 }

@@ -219,7 +219,7 @@ describe('where it stands, deadlines and links', () => {
   const file = (...lines: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:x1@example.com', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const one = (...lines: string[]) => fromIcs(file(...lines), NOW, 'UTC').events[0];
   const ALL = pool([
-    { id: 's1', title: 'SpyHack', allDay: true, start: '2026-11-07', url: 'https://example.com/spy', status: 'applied', by: { day: '2026-10-20', time: '17:00', what: 'pay' } },
+    { id: 's1', title: 'CityHack', allDay: true, start: '2026-11-07', url: 'https://example.com/spy', status: 'applied', by: { day: '2026-10-20', time: '17:00', what: 'pay' } },
     { id: 's2', title: 'Robot fair', allDay: true, start: '2026-11-08', status: 'no', by: { day: '2026-10-21', what: 'cancel', done: Date.UTC(2026, 9, 1, 11) } },
     { id: 's3', title: 'APPLIED: maths', allDay: true, start: '2026-11-09' },
   ]);
@@ -240,10 +240,10 @@ describe('where it stands, deadlines and links', () => {
   });
 
   it('are read from the words of a file from elsewhere, without losing any', () => {
-    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:APPLIED: SpyHack', 'DESCRIPTION:Ten places. example.com/spy')).toMatchObject({ title: 'SpyHack', status: 'applied', notes: 'Ten places. example.com/spy', url: 'https://example.com/spy' });
-    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:WATCH SpyHack').title).toBe('WATCH SpyHack');
+    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:APPLIED: CityHack', 'DESCRIPTION:Ten places. example.com/spy')).toMatchObject({ title: 'CityHack', status: 'applied', notes: 'Ten places. example.com/spy', url: 'https://example.com/spy' });
+    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:WATCH CityHack').title).toBe('WATCH CityHack');
     expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:PAY: house share')).toMatchObject({ title: 'PAY: house share', by: { what: 'pay', day: '2026-11-07' } });
-    expect(one('DTSTART;VALUE=DATE:20261107', 'DTEND;VALUE=DATE:20261108', 'SUMMARY:DEADLINE SpyHack', 'DESCRIPTION:APPLY NOW. Free.')).toMatchObject({ by: { what: 'apply', day: '2026-11-07' } });
+    expect(one('DTSTART;VALUE=DATE:20261107', 'DTEND;VALUE=DATE:20261108', 'SUMMARY:DEADLINE CityHack', 'DESCRIPTION:APPLY NOW. Free.')).toMatchObject({ by: { what: 'apply', day: '2026-11-07' } });
     const plain = one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:Dentist', 'STATUS:CONFIRMED', 'URL:javascript:alert(1)');
     expect([plain.status, plain.by, plain.url]).toEqual([undefined, undefined, undefined]);
     expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:Dentist', 'STATUS:TENTATIVE').status).toBe('maybe');

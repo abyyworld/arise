@@ -398,7 +398,7 @@ describe('where an event stands, and something to do by a day', () => {
     expect(Object.values(S.state.events as Record<string, { by?: { done?: number } }>)[0].by?.done).toBeGreaterThan(0);
   });
   it('shows a linked one its deadline and link, with Done on every device', async () => {
-    const due = { id: 'calendar:ics:d', source: 'calendar', kind: 'event', at: new Date(2026, 10, 16).getTime(), end: new Date(2026, 10, 17).getTime(), title: 'DEADLINE SpyHack', tier: 2, url: 'https://example.com/spy', meta: { app: 'ics', calendar: 'Hacks', allDay: true, status: 'maybe' } };
+    const due = { id: 'calendar:ics:d', source: 'calendar', kind: 'event', at: new Date(2026, 10, 16).getTime(), end: new Date(2026, 10, 17).getTime(), title: 'DEADLINE CityHack', tier: 2, url: 'https://example.com/spy', meta: { app: 'ics', calendar: 'Hacks', allDay: true, status: 'maybe' } };
     const { S } = await boot({ linked: [due] });
     const DUE = await import('./deadlines');
     await DUE.refresh({ maxAge: 0 });

@@ -189,8 +189,8 @@ describe('repeats', () => {
 
 describe('what the words of an event say', () => {
   it('is kept: where it stands, a deadline and a link, never the notes', () => {
-    const [e] = read(cal(ev('UID:d1', 'DTSTART;VALUE=DATE:20261124', 'DTEND;VALUE=DATE:20261125', 'SUMMARY:DEADLINE SpyHack', 'DESCRIPTION:APPLY NOW. Ten places only. example.com/spy')));
-    expect(e).toMatchObject({ title: 'DEADLINE SpyHack', url: 'https://example.com/spy', meta: { allDay: true, due: 'apply 2026-11-24' } });
+    const [e] = read(cal(ev('UID:d1', 'DTSTART;VALUE=DATE:20261124', 'DTEND;VALUE=DATE:20261125', 'SUMMARY:DEADLINE CityHack', 'DESCRIPTION:APPLY NOW. Ten places only. example.com/spy')));
+    expect(e).toMatchObject({ title: 'DEADLINE CityHack', url: 'https://example.com/spy', meta: { allDay: true, due: 'apply 2026-11-24' } });
     expect(JSON.stringify(e)).not.toContain('Ten places');
     const [f] = read(cal(ev('UID:d2', 'DTSTART:20261124T090000Z', 'SUMMARY:Robot fair', 'DESCRIPTION:APPLIED. Waiting.', 'STATUS:CONFIRMED')));
     expect(f.meta).toMatchObject({ status: 'applied' });
