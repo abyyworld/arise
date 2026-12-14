@@ -352,3 +352,17 @@
 [data-theme='arise'] #sheet .btn.ghost { border: 0; background: none; padding-left: 0; padding-right: 0; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 6px; }
 [data-theme='arise'] #sheet .ev-form textarea { padding: 12px 14px; border: 1px solid var(--line-strong); background: var(--card); color: var(--text); font: 400 1rem/1.45 var(--font-ui); }
 [data-theme='arise'] #sheet .btn.danger { border: 0; background: none; padding: 0; margin-left: 14px; }
+
+/* The look picker draws the looks as they are now: a ridge, a nearer one, and the yellow dot. */
+[data-theme] .look-swatch:not(.look-system) { border-radius: 4px; box-shadow: none; background: linear-gradient(#7ea5c3, #eaf0f3 75%); }
+[data-theme] .look-swatch.look-dark { background: linear-gradient(#0c1826, #1d3347 75%); }
+[data-theme] .look-swatch.look-auto { background: linear-gradient(90deg, #a9c2d2 50%, #14263a 50%); }
+[data-theme] .look-swatch:not(.look-system) i { border-radius: 0; box-shadow: none; }
+[data-theme] .look-swatch:not(.look-system) i:nth-child(1) { inset: 14px 0 0; width: auto; height: auto; background: #9db4c3; clip-path: polygon(0 70%, 12% 44%, 20% 58%, 34% 12%, 44% 50%, 56% 30%, 66% 56%, 80% 8%, 90% 46%, 100% 34%, 100% 100%, 0 100%); }
+[data-theme] .look-swatch:not(.look-system) i:nth-child(2) { inset: 30px 0 0; width: auto; height: auto; background: #fff; clip-path: polygon(0 60%, 16% 24%, 30% 62%, 48% 30%, 62% 58%, 74% 16%, 88% 60%, 100% 42%, 100% 100%, 0 100%); }
+[data-theme] .look-swatch.look-dark i:nth-child(1) { background: #2b4258; }
+[data-theme] .look-swatch.look-dark i:nth-child(2) { background: #0c1724; }
+[data-theme] .look-swatch.look-auto i:nth-child(1) { background: linear-gradient(90deg, #8ea9ba 50%, #2b4258 50%); }
+[data-theme] .look-swatch.look-auto i:nth-child(2) { background: linear-gradient(90deg, #fff 50%, #0c1724 50%); }
+[data-theme] .look-swatch:not(.look-system) i:nth-child(3) { left: 74%; right: auto; top: 33px; width: 9px; height: 9px; border-radius: 50%; background: #ffc42e; transform: translateX(-50%); box-shadow: 0 0 0 1.5px #10222e; }
+[data-theme='arise'] #app .look-opt { border-radius: 6px; background: none; padding: 6px; }
