@@ -4,6 +4,19 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.43.0',
+    notes: [
+      'A new look. Your last two weeks are a landscape, drawn on your device from your own days. The black line is today, and the yellow dot is now.',
+      'Drag it, or tap Look back, to walk to any day. Days opens on the same land, with that day\'s journal under it.',
+      'Every screen starts with one sentence: what to do next, what\'s coming, how your week went.',
+      'Deadlines: give an event something to do by a day, like apply, pay or cancel. Arise reminds you 7, 3 and 1 days before and on the day, until you tap Done. Events in your other calendars that say "deadline" or "apply by" count too.',
+      'Reminders for your Google, Outlook and linked calendars, with Done, In an hour and Tomorrow on the reminder itself. On the web they come while Arise is open.',
+      'Quiet hours for every reminder: turn it on in Settings, Your plan and next steps.',
+      'Mark where an event stands: Not sure yet, Applied, Going or Not going. Two things at once is only a small note while one can still be cancelled.',
+      'Prefer the old look? Settings, Look, System hasn\'t changed.',
+    ],
+  },
+  {
     version: '1.42.0',
     notes: [
       'Make a tracker: describe it, like "water I drink" or "books this year", and Arise builds a small page with counts, lists, checklists and a chart. It fills in what Arise already knows, like steps, sleep, meals or calls.',
