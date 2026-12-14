@@ -86,6 +86,8 @@ The iPhone app (Arise.ipa) updates itself. If yours is an early one (Settings ha
 
 ### Privacy
 
+Don't take our word for it: [docs/CHECK.md](docs/CHECK.md) shows where the encryption is, what leaves your device, and how to check that the live site is this code.
+
 The full policy is on the website: [Arise privacy policy](https://abyyworld.github.io/arise/privacy.html) (`public/privacy.html`). In short:
 
 - Everything you enter is saved on your device: your life check-in and daily check-ins, workouts, weigh-ins and body measurements, your goals and intro answers, settings, and your AI coach chats.
@@ -464,7 +466,9 @@ ios/                     the iPhone app's Xcode project
 
 - Videos are YouTube tutorials by their creators. Each how-to screen shows the title and links to the original.
 - Photos come from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (public domain).
-- Fonts: Bebas Neue, Rajdhani and Cormorant Garamond (SIL Open Font License).
+- Fonts: Geologica, Bebas Neue, Rajdhani and Cormorant Garamond (SIL Open Font License, `src/assets/fonts/LICENSE.txt`).
+- iPhone health: [capacitor-health](https://github.com/Cap-go/capacitor-health) (MPL 2.0).
+- Search by meaning and voice notes: [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT).
 - AI: [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) (MIT) for Claude. Gemini and OpenAI-format services are called directly.
 - Accounts and sync: [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0).
 - iPhone app: [Capacitor](https://capacitorjs.com) and its notification, share and file plugins (MIT).
