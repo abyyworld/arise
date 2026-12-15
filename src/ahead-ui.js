@@ -13,6 +13,7 @@ import * as S from './store';
 import * as AH from './ahead';
 import * as AI from './ai.js';
 import { hours } from './lib/ahead';
+import { remindLabel } from './lib/events';
 import { OUTCOME_TEXT } from './lib/decisions';
 import { BOXES } from './lib/priorities';
 import { TOPICS, cleanTopics } from './lib/nudge-topics';
@@ -346,6 +347,13 @@ export function settingsHTML() {
       ${TOPICS.map((t) => `<label class="check"><input type="checkbox" data-set="topic" value="${t.key}" ${(st.nudgeOff || []).includes(t.key) ? '' : 'checked'}> ${esc(t.label)} <span class="muted small">· ${esc(t.hint)}</span></label>`).join('')}
     </fieldset>
     <label class="check"><input type="checkbox" data-set="nudgeUrgent" ${st.nudgeUrgent ? 'checked' : ''}> Only when it matters <span class="muted small">· a deadline close, money due, a date today</span></label>
+    <label class="check"><input type="checkbox" data-set="quietAll" ${st.quietAll ? 'checked' : ''}> Quiet hours for every reminder <span class="muted small">· events and deadlines too. One that falls inside comes when they end, or a little before they start. A to-do still comes at the time you picked, and so does the last hour before something that starts in them</span></label>
+    <label class="field"><span>Events in your other calendars</span>
+      <select data-set="calRemind">${[...new Set([-1, 0, 10, 30, 60, 120, st.calRemind])]
+        .sort((a, b) => a - b)
+        .map((n) => `<option value="${n}" ${st.calRemind === n ? 'selected' : ''}>${n < 0 ? "Don't remind me" : esc(remindLabel(n))}</option>`)
+        .join('')}</select></label>
+    <p class="small muted">Google, Outlook, calendars by link and your phone's. A whole-day event comes the evening before, at 19:00. Their deadlines remind you 7, 3 and 1 days before and on the day.</p>
     <label class="field"><span>I think best in</span>
       <select data-set="bestTime">${[
         ['', 'Work it out from when I wake'],
@@ -383,6 +391,8 @@ globalThis.document?.addEventListener('change', (e) => {
     else off.add(el.value);
     st.nudgeOff = cleanTopics([...off]);
   } else if (key === 'nudgeUrgent') st.nudgeUrgent = !!el.checked;
+  else if (key === 'quietAll') st.quietAll = !!el.checked;
+  else if (key === 'calRemind' && Number.isInteger(Number(el.value)) && Number(el.value) >= -1 && Number(el.value) <= 1440) st.calRemind = Number(el.value);
   else if (key === 'review') {
     REVIEW.setOn(el.value === 'on');
     toast('Saved.');

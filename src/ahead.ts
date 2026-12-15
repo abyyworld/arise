@@ -150,7 +150,7 @@ export function gather(now = Date.now(), { cap = 3 }: { cap?: number } = {}): A.
   }
   // Fixed times: your own events and the life log's calendars, today to a week ahead.
   const mid = S.parseKey(today).getTime();
-  for (const o of S.eventsBetween(mid, mid + 8 * DAY_MS)) if (!o.allDay && o.end > o.start) busy.push({ start: o.start, end: o.end, title: o.title });
+  for (const o of S.eventsBetween(mid, mid + 8 * DAY_MS)) if (!o.allDay && o.end > o.start && o.status !== 'no') busy.push({ start: o.start, end: o.end, title: o.title });
   for (const b of cap >= 2 ? logBusy : []) if (!busy.some((x) => x.start === b.start && x.title === b.title)) busy.push(b);
   const nights = cap < 3 ? [] : (INS.peek()?.signals || []).filter((d) => typeof d.sleepMin === 'number').map((d) => ({ day: d.day, min: d.sleepMin! }));
   return {

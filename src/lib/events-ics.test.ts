@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { cleanEvents, occurrences, type CalEvent, type CalEvents } from './events';
-import { fromIcs, toIcs } from './events-ics';
+import { fromIcs, inviteIcs, toIcs } from './events-ics';
 import { parseIcs } from '../connect/ics';
 
 const NOW = Date.UTC(2026, 9, 1, 12);
@@ -212,5 +212,40 @@ describe('inviting people to an event', () => {
     expect(inviteIcs(e)).toContain('METHOD:PUBLISH');
     // Read back: the guests come with it.
     expect(fromIcs(raw).events[0].guests).toEqual(['sam@example.com']);
+  });
+});
+
+describe('where it stands, deadlines and links', () => {
+  const file = (...lines: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:x1@example.com', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const one = (...lines: string[]) => fromIcs(file(...lines), NOW, 'UTC').events[0];
+  const ALL = pool([
+    { id: 's1', title: 'CityHack', allDay: true, start: '2026-11-07', url: 'https://example.com/spy', status: 'applied', by: { day: '2026-10-20', time: '17:00', what: 'pay' } },
+    { id: 's2', title: 'Robot fair', allDay: true, start: '2026-11-08', status: 'no', by: { day: '2026-10-21', what: 'cancel', done: Date.UTC(2026, 9, 1, 11) } },
+    { id: 's3', title: 'APPLIED: maths', allDay: true, start: '2026-11-09' },
+  ]);
+
+  it('go out so other apps understand, and come back the same', () => {
+    const text = toIcs(ALL, NOW);
+    expect(text).toContain('URL:https://example.com/spy');
+    expect(text).toContain('STATUS:TENTATIVE');
+    expect(text).toContain('STATUS:CANCELLED');
+    const back = fromIcs(text, NOW + 5, 'UTC').events;
+    expect(back.map(strip)).toEqual(Object.values(ALL).map((e) => strip(e as CalEvent)));
+  });
+
+  it('never go in an invite, except the link', () => {
+    const text = inviteIcs(ALL.s1 as CalEvent, { now: NOW });
+    expect(text).toContain('URL:https://example.com/spy');
+    expect(text).not.toMatch(/TENTATIVE|X-ARISE-(STATUS|BY)/);
+  });
+
+  it('are read from the words of a file from elsewhere, without losing any', () => {
+    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:APPLIED: CityHack', 'DESCRIPTION:Ten places. example.com/spy')).toMatchObject({ title: 'CityHack', status: 'applied', notes: 'Ten places. example.com/spy', url: 'https://example.com/spy' });
+    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:WATCH CityHack').title).toBe('WATCH CityHack');
+    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:PAY: house share')).toMatchObject({ title: 'PAY: house share', by: { what: 'pay', day: '2026-11-07' } });
+    expect(one('DTSTART;VALUE=DATE:20261107', 'DTEND;VALUE=DATE:20261108', 'SUMMARY:DEADLINE CityHack', 'DESCRIPTION:APPLY NOW. Free.')).toMatchObject({ by: { what: 'apply', day: '2026-11-07' } });
+    const plain = one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:Dentist', 'STATUS:CONFIRMED', 'URL:javascript:alert(1)');
+    expect([plain.status, plain.by, plain.url]).toEqual([undefined, undefined, undefined]);
+    expect(one('DTSTART;VALUE=DATE:20261107', 'SUMMARY:Dentist', 'STATUS:TENTATIVE').status).toBe('maybe');
   });
 });

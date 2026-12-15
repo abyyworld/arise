@@ -76,7 +76,7 @@ describe('Your days', () => {
 
     click('[data-act="life-day"][data-d="-1"]');
     await vi.waitFor(() => expect(document.querySelectorAll('#lifeDay .tl-ev')).toHaveLength(3));
-    expect(text('.life-nav-day b')).toBe('Yesterday');
+    expect(text('#daysSay .first-title')).toBe('Yesterday');
     const clock = (h: number, m = 0) => new Date(2026, 9, 16, h, m).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     expect([...document.querySelectorAll('.tl-hour')].map((h) => [h.querySelector('.tl-h')!.textContent, h.querySelectorAll('.tl-ev').length])).toEqual([
       [clock(9), 2],
@@ -139,7 +139,7 @@ describe('Your days', () => {
     document.getElementById('lifeSearch')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(document.querySelectorAll('#lifeResults .tl-ev')).toHaveLength(1));
     click('#lifeResults .tl-ev');
-    await vi.waitFor(() => expect(text('.life-nav-day b')).toBe('Yesterday'));
+    await vi.waitFor(() => expect(text('#daysSay .first-title')).toBe('Yesterday'));
   });
 
   it('searches by meaning too: related words, on this device', async () => {
@@ -230,9 +230,9 @@ describe('the calendar in Your days', () => {
   it('shows the month, Monday first, each day shaded by how much is in its log, with a dot for how you felt', async () => {
     await boot('days', { events: [...EVENTS, ...many('2026-10-05', 12), ...many('2026-10-03', 45)], data: { logs: checkins } });
     const cal = document.getElementById('lifeCal')!;
-    // At the top, under the heading and above the day.
-    expect(cal.compareDocumentPosition(document.querySelector('.life-nav')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(cal.compareDocumentPosition(document.querySelector('.page-head')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    // Beside the day's journal, under the land with the day's name.
+    expect(cal.compareDocumentPosition(document.querySelector('#daysTop')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(cal.closest('.days-cols')!.querySelector('#lifeDay')).not.toBeNull();
     expect(text('#lifeCal .cal-title')).toBe(new Date(2026, 9, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
     expect([...cal.querySelectorAll('.cal-wd')].map((d) => d.textContent)).toEqual([12, 13, 14, 15, 16, 17, 18].map((d) => new Date(2026, 9, d).toLocaleDateString(undefined, { weekday: 'short' })));
     // 1 October 2026 is a Thursday: three empty places first.
@@ -281,6 +281,16 @@ describe('the calendar in Your days', () => {
     expect([0, 1, 9, 10, 39, 40, 5000].map(activityLevel)).toEqual([0, 1, 1, 2, 2, 3, 3]);
   });
 
+  it('in the System look, sits at the top, under the heading and above the day', async () => {
+    await boot('days', { data: { settings: { look: 'system' } } });
+    const cal = document.getElementById('lifeCal')!;
+    expect(cal.compareDocumentPosition(document.querySelector('.life-nav')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cal.compareDocumentPosition(document.querySelector('.page-head')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(document.querySelector('#daysTop')).toBeNull();
+    click('#lifeCal .cal-day[data-day="2026-10-16"]');
+    expect(text('.life-nav-day b')).toBe('Yesterday');
+  });
+
   it('goes back a month and forward again, and Today comes back to this month', async () => {
     await boot('days', { events: [...EVENTS, ...many('2026-09-10', 50)] });
     await vi.waitFor(() => expect(lvl('2026-10-16')).toBe('1'));
@@ -291,7 +301,7 @@ describe('the calendar in Your days', () => {
     expect(document.querySelector('#lifeCal [data-act="life-cal-today"]')).not.toBeNull();
     // The arrow keeps the focus, and the day below stays as it was.
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Previous month');
-    expect(text('.life-nav-day b')).toBe('Today');
+    expect(text('#daysSay .first-title')).toBe('Today');
     await vi.waitFor(() => expect(lvl('2026-09-10')).toBe('3'));
     expect(lvl('2026-09-11')).toBe('0');
 
@@ -308,14 +318,14 @@ describe('the calendar in Your days', () => {
     click('#lifeCal [aria-label="Previous month"]');
     click('#lifeCal [data-act="life-cal-today"]');
     expect(document.getElementById('lifeCal')!.dataset.month).toBe('2026-10');
-    expect(text('.life-nav-day b')).toBe('Today');
+    expect(text('#daysSay .first-title')).toBe('Today');
   });
 
   it('opens a tapped day like picking it, on its journal', async () => {
     await boot('days');
     click('[data-act="life-pane"][data-v="events"]');
     click('#lifeCal .cal-day[data-day="2026-10-16"]');
-    expect(text('.life-nav-day b')).toBe('Yesterday');
+    expect(text('#daysSay .first-title')).toBe('Yesterday');
     expect((document.getElementById('lifeDate') as HTMLInputElement).value).toBe('2026-10-16');
     expect(document.querySelector('[data-act="life-pane"][data-v="journal"]')?.getAttribute('aria-pressed')).toBe('true');
     await vi.waitFor(() => expect(document.querySelector('#lifeDay [data-pane="journal"]')).not.toBeNull());

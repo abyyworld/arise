@@ -1,5 +1,6 @@
 // Reminders in a linked browser: Arise hands the Arise extension the next few days of reminders
-// (to-dos with a time, your own events' reminders, the morning brief if it's on), so the browser
+// (to-dos with a time, your own events' reminders, deadlines, your other calendars' events and the
+// morning brief, if they're on), so the browser
 // shows each at its time even while Arise isn't open (extension/src/lib/remind.ts). Only while
 // the switch is on, in Arise's browser panel or the extension's menu (one switch, kept in the
 // extension). Sent again whenever Arise saves.
@@ -14,14 +15,16 @@ import * as EV from '../lib/events';
 import * as BL from './browser-link';
 import { sealBatch } from '../../extension/src/lib/seal';
 import { randomId } from '../../extension/src/lib/bytes';
-import type { RemindItem, RemindPack } from '../../extension/src/lib/remind';
+import { isQuiet, type RemindItem, type RemindPack } from '../../extension/src/lib/remind';
 
-export const DAYS = 3;
+export const DAYS = 7; // (the extension takes up to 8)
 const DAY = 86_400_000;
-const MAX = 60;
+const MAX = 100;
 
 type Nudge = { at: number; title: string; body: string; tag: string };
-let hooks = { brief: (_now: number): Nudge[] => [], now: () => Date.now() };
+// `calendar`: deadlines and the events of other calendars (src/deadlines.ts calendarReminders).
+// `sent`: called when the list went, so the page open now doesn't show the same ones.
+let hooks = { brief: (_now: number): Nudge[] => [], calendar: (_now: number, _until: number): Nudge[] => [], sent: () => {}, now: () => Date.now() };
 
 export const status = { on: false, known: false, sending: false, sent: 0, error: '' };
 
@@ -45,6 +48,9 @@ export function upcoming(now = hooks.now(), days = DAYS): RemindItem[] {
   }
   for (const r of EV.reminders(S.state.events, now, until)) out.push({ id: r.tag, at: r.at, ...EV.reminderText(r, details) });
   try {
+    for (const r of hooks.calendar(now, until) || []) if (r && r.at > now && r.at <= until) out.push({ id: r.tag, at: r.at, title: r.title, body: r.body });
+  } catch {}
+  try {
     for (const b of hooks.brief(now) || []) if (b && b.at > now && b.at <= until) out.push({ id: b.tag, at: b.at, title: b.title, body: b.body });
   } catch {}
   const clean = out.filter((r) => /^[A-Za-z0-9:._-]{1,160}$/.test(r.id));
@@ -55,6 +61,10 @@ export function pack(now = hooks.now()): RemindPack {
   const st = S.state.settings;
   return { v: 1, made: now, items: upcoming(now), quietFrom: st.quietFrom || '', quietTo: st.quietTo || '' };
 }
+
+// What the extension has and will show itself. (In the quiet hours it only counts them.)
+let has: RemindPack | null = null;
+export const shows = (id: string, at: number) => status.on && !!has && has.items.some((r) => r.id === id && r.at === at) && !isQuiet(at, has.quietFrom, has.quietTo);
 
 // ---------- talking to the extension
 
@@ -83,6 +93,10 @@ export async function setOn(on: boolean): Promise<boolean> {
   status.on = !!r.remind;
   status.known = true;
   if (status.on) await send();
+  else {
+    has = null;
+    hooks.sent();
+  }
   return true;
 }
 
@@ -102,6 +116,8 @@ export async function send(): Promise<number> {
     if (!r?.ok) throw new Error(r?.error || 'no answer');
     status.sent = now;
     status.error = '';
+    has = p;
+    hooks.sent();
     return p.items.length;
   } catch {
     status.error = "Couldn't hand the reminders to this browser. They'll go again next time Arise saves.";
@@ -119,6 +135,9 @@ function soon(ms = 1500) {
     void send().catch(() => {});
   }, ms);
 }
+
+// Its reminders changed without a save here (another calendar was read).
+export const again = () => soon();
 
 export function initBrowserRemind(h: Partial<typeof hooks> = {}) {
   hooks = { ...hooks, ...h };

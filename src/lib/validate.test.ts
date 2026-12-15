@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanLifeEvent, cleanLifeFact, cleanLifePrefs, cleanLifeSummary, cleanLocalAI, cleanState, type Settings } from './validate';
 
-const DEFAULTS: Settings = { restBig: 120, restSmall: 60, sound: true, vibrate: true, name: '', remindAt: '07:00', aiDaily: true, template: 'ab', perWeek: 5, notify: false, evening: true, eveningAt: '20:30', aiProvider: '', aiModel: '', aiBase: '', aiEngine: '', bar: 'home', dayOff: true, privateModel: '', freeModel: '', look: 'auto', checkin: true, checkinAt: '21:30', recap: true, recapAt: '', notifyDetails: false, journalVoice: 'first', nudges: 2, quietFrom: '22:00', quietTo: '08:00', nudgeOff: [], nudgeUrgent: false, bestTime: '', currency: '', voice: '', briefAt: '' };
+const DEFAULTS: Settings = { restBig: 120, restSmall: 60, sound: true, vibrate: true, name: '', remindAt: '07:00', aiDaily: true, template: 'ab', perWeek: 5, notify: false, evening: true, eveningAt: '20:30', aiProvider: '', aiModel: '', aiBase: '', aiEngine: '', bar: 'home', dayOff: true, privateModel: '', freeModel: '', look: 'auto', checkin: true, checkinAt: '21:30', recap: true, recapAt: '', notifyDetails: false, journalVoice: 'first', nudges: 2, quietFrom: '22:00', quietTo: '08:00', nudgeOff: [], nudgeUrgent: false, quietAll: false, calRemind: 30, bestTime: '', currency: '', voice: '', briefAt: '' };
 const XSS = '"><img src=x onerror=alert(1)>';
 
 const goodSession = (over = {}) => ({
@@ -257,5 +257,14 @@ describe('the life log', () => {
     expect(cleanLifeSummary({ id: 'w:2026-10-16', kind: 'day', key: '2026-10-16', text: 'A day.' })).toBeNull();
     expect(cleanLifeSummary({ id: 'm:2026-10', kind: 'month', key: '2026-10', text: 'A month.' })).toMatchObject({ tier: 3 });
     expect(cleanLifePrefs({ lessPrivate: 'true', paused: true })).toEqual({ lessPrivate: false, paused: true });
+  });
+});
+
+describe('settings for calendar reminders and quiet hours', () => {
+  it('are kept when right, and the usual ones otherwise', () => {
+    const s = (settings: object) => clean({ settings }).settings;
+    expect(s({ quietAll: true, calRemind: -1 })).toMatchObject({ quietAll: true, calRemind: -1 });
+    expect(s({ calRemind: 120 }).calRemind).toBe(120);
+    for (const calRemind of [-2, 1441, 'soon', 1.5]) expect(s({ quietAll: 'yes', calRemind })).toMatchObject({ quietAll: false, calRemind: 30 });
   });
 });

@@ -186,3 +186,16 @@ describe('repeats', () => {
     expect(times(['DTSTART:20261123T090000Z', 'RRULE:FREQ=HOURLY;COUNT=5'])).toEqual(['2026-11-23T09:00:00Z']);
   });
 });
+
+describe('what the words of an event say', () => {
+  it('is kept: where it stands, a deadline and a link, never the notes', () => {
+    const [e] = read(cal(ev('UID:d1', 'DTSTART;VALUE=DATE:20261124', 'DTEND;VALUE=DATE:20261125', 'SUMMARY:DEADLINE CityHack', 'DESCRIPTION:APPLY NOW. Ten places only. example.com/spy')));
+    expect(e).toMatchObject({ title: 'DEADLINE CityHack', url: 'https://example.com/spy', meta: { allDay: true, due: 'apply 2026-11-24' } });
+    expect(JSON.stringify(e)).not.toContain('Ten places');
+    const [f] = read(cal(ev('UID:d2', 'DTSTART:20261124T090000Z', 'SUMMARY:Robot fair', 'DESCRIPTION:APPLIED. Waiting.', 'STATUS:CONFIRMED')));
+    expect(f.meta).toMatchObject({ status: 'applied' });
+    expect(f.meta?.due).toBeUndefined();
+    const [g] = read(cal(ev('UID:d3', 'DTSTART:20261124T090000Z', 'SUMMARY:Lunch', 'STATUS:TENTATIVE')));
+    expect(g.meta?.status).toBe('maybe');
+  });
+});

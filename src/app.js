@@ -48,6 +48,7 @@ import * as HUB from './life/connect-hub.js';
 import * as TODOS from './todos-ui.js';
 import * as AHEAD from './ahead-ui.js';
 import * as NEEDSUI from './needs-ui.js';
+import * as FIRST from './first-ui.js'; // the top of Today in the Arise look
 import * as EVERYDAY from './everyday-ui.js';
 import * as DOITUI from './do-it-ui.js'; // Do it for me, on Coach (web only)
 import { forgetDoItLog, stop as stopDoIt } from './do-it';
@@ -57,8 +58,10 @@ import * as REVIEW from './review';
 import * as FOCUS from './focus';
 import * as FOCUSUI from './focus-ui.js';
 import { initAhead, onAheadChange, nudges as aheadNudges } from './ahead';
+import { calendarReminders, initDeadlines, onDeadlinesChange } from './deadlines';
 import { initNeeds, onNeedsChange } from './needs';
 import * as CAL from './calendar-ui.js';
+import * as BREMIND from './life/browser-remind';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -218,21 +221,29 @@ function render() {
 
 // ---------- today
 
-// Top to bottom: their day so far (what Arise saw, and how they feel if they want to say), yesterday,
-// the coach's message, then what's still to do (the workout and quests). Nothing to fill in: Arise
-// works the day out from their devices. The right column (on a phone, after the rest): You lately
-// and a small line of level and streak (today-side.js), then what matters to them or the quote of
-// the day. The System look keeps its status window and the quote. The week of training is on
-// Training, with the rest of it.
+// The Arise look starts with one thing to do next over the land of their last two weeks, and the box
+// to write in (first-ui.js). Under it, the day on the left (what Arise saw, how they feel if they
+// want to say, yesterday, the coach's message, a question, and what they keep track of) and what's to
+// do on the right (what needs them, the plan, the workout and quests, to-dos), then You lately, a
+// small line of level and streak, and what matters to them or the quote of the day. On a phone, one
+// after the other. Nothing to fill in: Arise works the day out from their devices. The System look
+// keeps one column, its status window and the quote. The week of training is on Training.
 function renderToday() {
   const k = S.todayKey();
-  const main = [FOCUSUI.bar(), PAUSEUI.todayCard(), EVERYDAY.captureCard(), dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard(), NEEDSUI.todayCard(), ...AHEAD.todayCards(), PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard(), `<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), TRACKUI.todayCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
   const life = S.state.profile?.life;
-  const side = isSystem() ? [statusWindow(), quoteCard(k)] : [SIDE.todaySide(), TOP.slot(), SIDE.gameLine(), life && (life.values?.length || life.hope) ? mattersCard(life) : quoteCard(k)];
+  const day = [dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard()];
+  const things = [NEEDSUI.todayCard(), ...AHEAD.todayCards()];
+  const asks = [PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard()];
+  const todos = [`<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k)];
+  const keeps = [TRACKUI.todayCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
+  const top = [FOCUSUI.bar(), PAUSEUI.todayCard()];
+  // The Arise look: the day on the left, what to do on the right. The System look: everything in
+  // one column, with its status window and the quote beside it.
+  const main = isSystem() ? [...top, EVERYDAY.captureCard(), ...day, ...things, ...asks, ...todos, ...keeps] : [...top, ...day, ...asks, ...keeps];
+  const side = isSystem() ? [statusWindow(), quoteCard(k)] : [...things, ...todos, SIDE.todaySide(), TOP.slot(), SIDE.gameLine(), life && (life.values?.length || life.hope) ? mattersCard(life) : quoteCard(k)];
 
   const hero = !isSystem();
   app.innerHTML = `
-    ${hero ? heroHTML(k) : ''}
     <header class="page-head${hero ? ' hero-head' : ''}">
       <div>
         <p class="kicker">${esc(fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
@@ -240,12 +251,14 @@ function renderToday() {
       </div>
       ${S.workoutsOn() && S.trainingStart() ? `<span class="tag-sys">Week ${S.programWeek(k)}</span>` : ''}
     </header>
+    ${hero ? FIRST.firstHTML() + heroHTML(k) : ''}
     <div class="cols${hero ? ' has-hero' : ''}">
       <div class="col">${main.join('')}</div>
       <div class="col">${side.join('')}</div>
     </div>`;
   SYS.afterToday();
   if (hero) {
+    FIRST.fillFirst();
     fillHero(k);
     void TOP.fill();
   }
@@ -284,6 +297,20 @@ function todayItems(k) {
   return items;
 }
 
+// For the first screen (first-ui.js): a workout under way, or the one the plan asks for today.
+function firstWorkout(k) {
+  const a = S.state.active;
+  if (a) {
+    const sets = a.items.flatMap((it) => it.sets).length;
+    const done = a.items.reduce((n, it) => n + doneCount(it), 0);
+    return { resume: { title: S.workoutName(a.workout, a), why: `${done} of ${sets} sets done` } };
+  }
+  if (!S.workoutsOn() || !S.trainingAsked(k) || S.sessionsOn(k).length || S.isFootball(k) || S.isRestDay(k)) return {};
+  const id = S.suggestedFor(k);
+  const wo = id !== 'rest' && S.workouts()[id];
+  return wo ? { workout: { id, title: wo.name, why: `${wo.slots.length} exercises, about ${estMinutes(id, false)} min` } } : {};
+}
+
 function hiAndName() {
   const h = new Date().getHours();
   const name = (S.state.settings.name || S.state.profile?.name || '').trim();
@@ -295,17 +322,10 @@ function greeting() {
   return name ? `${hi}, ${name}` : hi;
 }
 
-// ---------- the hero at the top of Today (the Arise look): the date, a big hello, one line for the
-// time of day, and the day at a glance (what's on the calendar, to-dos and quests left), with the
-// atmosphere picker. Worked out on this device.
+// ---------- the heading over the rest of Today (the Arise look): the date and the day at a glance
+// (what's on the calendar, to-dos and quests left), with the atmosphere picker. Worked out on this
+// device.
 
-const HERO_LINES = [
-  [5, 'Late now. Rest is part of the plan too.'],
-  [12, 'A fresh page. Start with one small thing.'],
-  [18, 'Halfway there. A short break counts too.'],
-  [22, 'Winding down. What went well today?'],
-  [24, 'Late now. Rest is part of the plan too.'],
-];
 let atmoOpen = false;
 
 function atmoMenu() {
@@ -318,20 +338,16 @@ function atmoMenu() {
 }
 
 function heroHTML(k) {
-  const { hi, name, h } = hiAndName();
-  const line = HERO_LINES.find(([until]) => h < until)?.[1] || '';
   const left = S.questsFor(k).filter((x) => !x.done).length;
   const todos = S.todosFor(k).open.length;
-  return `<section class="hero" id="hero">
-    <div class="hero-tools"><button class="atmo-btn" data-act="atmo-menu" aria-expanded="${atmoOpen}" aria-controls="atmoMenu">${icon('contrast')} Atmosphere</button>${atmoOpen ? atmoMenu() : ''}</div>
-    <p class="hero-date">${esc(fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
-    <p class="hero-hi">${esc(hi)}${name ? `, <span class="hero-name">${esc(name)}</span>` : ''}.</p>
-    <p class="hero-sub">${esc(line)}</p>
+  return `<section class="rest-head" id="hero">
+    <h2 class="hero-date">${esc(fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
     <div class="hero-glance">
       <button data-act="nav" data-v="${CAL.VIEW}"><b id="heroCal">·</b> <span>on your calendar today</span></button>
       <button data-act="to-todo-card"><b>${todos}</b> <span>${todos === 1 ? 'to-do' : 'to-dos'}</span></button>
       <button data-act="nav" data-v="goals"><b>${left}</b> <span>${left === 1 ? 'quest' : 'quests'} left</span></button>
     </div>
+    <div class="hero-tools"><button class="atmo-btn" data-act="atmo-menu" aria-expanded="${atmoOpen}" aria-controls="atmoMenu">Atmosphere</button>${atmoOpen ? atmoMenu() : ''}</div>
   </section>`;
 }
 
@@ -1378,7 +1394,7 @@ function renderProgress() {
   const sys = isSystem();
   app.innerHTML = `
     <header class="page-head"><div><p class="kicker">${w('youKicker')}</p><h1 class="display">${w('youTitle')}</h1></div></header>
-    ${sys ? statusTiles() : ''}
+    ${sys ? statusTiles() : YOU.topPanel()}
     <div class="cols">
       <div class="col">
         ${YOU.aboutPanel()}
@@ -1389,7 +1405,7 @@ function renderProgress() {
         ${YOU.checkinsPanel(ui.histLimit)}
       </div>
       <div class="col">
-        ${YOU.weekPanel()}
+        ${sys ? YOU.weekPanel() : ''}
         ${S.workoutsOn() || S.state.sessions.length ? trainingCard() : ''}
         ${GOALS.goalsProgress()}
         ${PEOPLE.entryCard()}
@@ -2050,7 +2066,8 @@ document.addEventListener('click', async (e) => {
   if (!el || el.disabled) return;
   const d = el.dataset;
   const a = S.state.active;
-  unlockAudio();
+  // Waking the sound takes a moment, and nothing on the first screen of Today beeps.
+  if (!el.closest('#first')) unlockAudio();
   switch (d.act) {
     case 'nav':
       closeSheet();
@@ -2399,6 +2416,7 @@ document.addEventListener('click', async (e) => {
       if (IMPORT.handleAction(d.act, el)) break;
       if (GOALS.handleAction(d.act, el)) break;
       if (STUDY.handleAction(d.act, el)) break;
+      if (FIRST.handleAction(d.act, el)) break;
       if (TODOS.handleAction(d.act, el)) break;
       if (EVERYDAY.handleAction(d.act, el)) break;
       if (DOITUI.handleAction(d.act, el)) break;
@@ -2696,6 +2714,8 @@ LOCK.initLock({
 if (!lsGet(LOOK_HINT)) lsSet(LOOK_HINT, S.state.profile?.onboarded || S.state.sessions.length || S.state.goals.length ? 'pending' : 'seen');
 applyLook();
 buildNav();
+FIRST.initFirst({ workout: firstWorkout, capture: () => EVERYDAY.captureCard({ short: true }) });
+FIRST.start();
 SYS.initSystem({ go, render, view: () => view });
 GOALS.initGoals({ go, render, view: () => view, heatmap: () => heatmap('Your last 16 weeks') });
 LIFE.initLife({ go, render, view: () => view, saveFile });
@@ -2798,19 +2818,44 @@ setTimeout(() => void EVERYDAY.refreshLoose(), 4000);
 // Next-step messages: planned on the phone in the phone apps, shown while open on the web.
 N.useNudges((now) => [...peopleNudges(now), ...aheadNudges(now), ...BRIEF.nudges(now), ...REVIEW.nudges(now), ...FOCUS.nudges(now)]);
 ALERTS.useNudges((now) => [...peopleNudges(now, 2), ...aheadNudges(now, 2), ...BRIEF.nudges(now, 2), ...REVIEW.nudges(now, 2), ...FOCUS.nudges(now)]);
+// Deadlines and the reminders for your other calendars, and the buttons on every reminder
+// ("Done", "In an hour"): what a tap did is said here, or what it's about opens on the Calendar.
+initDeadlines({
+  did: ({ said, open }) => {
+    if (open) {
+      go(CAL.VIEW);
+      if (open.day) CAL.handleAction('cal-open-day', { dataset: { d: open.day } });
+      if (open.event) CAL.openEvent(open.event);
+    }
+    if (said) toast(said);
+  },
+});
+onDeadlinesChange(() => {
+  NEEDSUI.repaint();
+  FIRST.repaint();
+  if (!N.isNative) BREMIND.again();
+});
+ALERTS.useElsewhere(BREMIND.shows);
 // Focus blocks: their end comes through the same path.
 FOCUSUI.initFocus({ replan: () => (N.isNative ? void N.syncNotifications() : ALERTS.planAlerts()) });
 onAheadChange(() => {
   AHEAD.repaintCards();
   NEEDSUI.repaint();
+  FIRST.repaint();
   if (N.isNative) void N.syncNotifications();
   else ALERTS.planAlerts();
 });
 S.onSave(() => AHEAD.repaintCards());
 // Needs you: replies owed and loose ends come from the life log, read a few seconds after opening.
 initNeeds();
-onNeedsChange(() => NEEDSUI.repaint());
-S.onSave(() => NEEDSUI.repaint());
+onNeedsChange(() => {
+  NEEDSUI.repaint();
+  FIRST.repaint();
+});
+S.onSave(() => {
+  NEEDSUI.repaint();
+  FIRST.repaint();
+});
 initJournalNotes();
 // Linked accounts (Settings, Your life) sync on opening and every few minutes while open.
 CONNECT.initConnect();
@@ -2830,11 +2875,14 @@ if (!N.isNative) {
     // Only the browser panel changes, so nothing else in Settings or Connect (like a half-typed
     // form) is touched. It keeps the name Connect gave it.
     render: () => {
-      const panel = document.getElementById('browserPanel');
+      const panel = globalThis.document?.getElementById('browserPanel'); // (the answer can come after the page has gone)
       if (panel) panel.outerHTML = BROWSER.browserPanel(panel.dataset.title);
+      CAL.paintReminders();
     },
     // Reminders in the browser (life/browser-remind.ts) include the morning brief, if it's on.
     brief: (now) => BRIEF.nudges(now, 3),
+    calendar: calendarReminders,
+    sent: () => ALERTS.planAlerts(),
   });
 }
 // The private AI is for signed-in players; the account proves it to the AI proxy.

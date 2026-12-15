@@ -6,7 +6,10 @@ import * as S from './store';
 import * as R from './reminders.js';
 import * as LOCK from './lib/lock';
 import * as EV from './lib/events';
+import { ownReminders } from './lib/deadlines';
 import { keepNudges } from './lib/nudge-topics';
+import { BUTTONS, buttonsFor, cleanAct } from './lib/notify-acts';
+import { quietNudges, quietOf } from './lib/quiet';
 
 const cap = window.Capacitor;
 export const isNative = !!cap?.isNativePlatform?.();
@@ -72,25 +75,40 @@ function timeOn(k, hhmm, fallback) {
   return d;
 }
 
-// To-dos not done yet with a day and a time, from `now` until the day `until` (not included).
+// To-dos not done yet with a day and a time, from `now` until the day `until` (not included),
+// outside the quiet hours (lib/quiet.ts).
 export function todoReminders(now = new Date(), until = S.addDays(S.todayKey(), MORNING_DAYS)) {
   const details = !!S.state.settings.notifyDetails;
   return Object.values(S.state.todos)
     .filter((t) => !t.gone && !t.done && t.day && t.time && t.day < until)
-    .map((t) => ({ t, at: timeOn(t.day, t.time, '09:00') }))
+    .map((t) => ({ t, at: timeOn(t.day, t.time, '09:00') })) // the time they picked, in the quiet hours too
     .filter((x) => x.at > now)
     .sort((a, b) => a.at - b.at)
     .slice(0, 20)
-    .map(({ t, at }) => ({ title: details ? t.title : 'Something on your to-do list', body: details ? 'On your to-do list in Arise.' : 'Open Arise to see it.', at }));
+    .map(({ t, at }) => ({ title: details ? t.title : 'Something on your to-do list', body: details ? 'On your to-do list in Arise.' : 'Open Arise to see it.', at, act: { kind: 'todo', ref: t.id } }));
 }
 
 // Reminders for your own calendar events (lib/events.ts), from `now` until the day `until` (not
 // included). Planned on the phone only: no server ever learns when your events are.
 export function eventReminders(now = new Date(), until = S.addDays(S.todayKey(), MORNING_DAYS)) {
   const details = !!S.state.settings.notifyDetails;
-  return EV.reminders(S.state.events, now.getTime(), S.parseKey(until).getTime() - 1)
+  return ownReminders(S.state.events, now.getTime(), S.parseKey(until).getTime() - 1, quietOf(S.state.settings))
     .slice(0, 30)
-    .map((r) => ({ ...EV.reminderText(r, details), at: new Date(r.at) }));
+    .map((r) => ({ ...EV.reminderText(r, details), at: new Date(r.at), act: { kind: 'event', ref: r.id } }));
+}
+
+// Deadlines, and what's in your other calendars (src/deadlines.ts, which hooks itself in here).
+// None until it has.
+let calendarSource = () => [];
+export function useCalendar(fn) {
+  calendarSource = fn;
+}
+function calendarList(now, until) {
+  try {
+    return (calendarSource(now.getTime(), S.parseKey(until).getTime() - 1) || []).map((r) => ({ title: r.title, body: r.body, at: new Date(r.at), act: { kind: r.kind, ref: r.ref, ...(r.last ? { last: true } : {}) } }));
+  } catch {
+    return [];
+  }
 }
 
 // Where the next-step messages come from (app.js: src/ahead.ts nudges). None until it's set.
@@ -102,7 +120,9 @@ export function useNudges(fn) {
 }
 function nudgeList(now) {
   try {
-    return keepNudges((nudgeSource(now.getTime()) || []).filter((n) => n && n.at > now.getTime()), S.state.settings).slice(0, 15);
+    return quietNudges(keepNudges(nudgeSource(now.getTime()) || [], S.state.settings), quietOf(S.state.settings))
+      .filter((n) => n && n.at > now.getTime())
+      .slice(0, 15);
   } catch {
     return [];
   }
@@ -114,7 +134,7 @@ function nudgeList(now) {
 export function upcoming(now = new Date()) {
   const st = S.state.settings;
   const today = S.todayKey();
-  /** @type {{ id: number; title: string; body: string; at: Date; open?: string }[]} */
+  /** @type {{ id: number; title: string; body: string; at: Date; open?: string; act?: { kind: 'todo' | 'deadline' | 'event'; ref: string; last?: boolean } }[]} */
   const list = [];
   R.days(MORNING_DAYS, today).forEach((d, i) => {
     if (!d.morning) return;
@@ -134,6 +154,9 @@ export function upcoming(now = new Date()) {
   todoReminders(now, S.addDays(today, MORNING_DAYS)).forEach((r, i) => list.push({ id: 6000 + i, ...r }));
   // Your own calendar events' reminders (lib/events.ts), the same way.
   eventReminders(now, S.addDays(today, MORNING_DAYS)).forEach((r, i) => list.push({ id: 7000 + i, ...r }));
+  // Deadlines and the events of your other calendars: the soonest 40, since a full calendar could
+  // take every place iOS has.
+  calendarList(now, S.addDays(today, MORNING_DAYS)).slice(0, 40).forEach((r, i) => list.push({ id: 9000 + i, ...r }));
   // Next-step messages from the plan and the early warnings (src/ahead.ts, which app.js hooks in
   // with useNudges), for the next 3 days: planned again whenever the app opens or the plan changes.
   nudgeList(now).forEach((r, i) => list.push({ id: 8000 + i, title: r.title, body: r.body, at: new Date(r.at) }));
@@ -158,6 +181,21 @@ export function upcoming(now = new Date()) {
 // Arise's own small icon.
 const ANDROID_EXTRAS = isAndroid ? { isExactNotification: false, smallIcon: 'ic_stat_arise' } : {};
 
+// The buttons on reminders (lib/notify-acts.ts). Each opens Arise, which does it: without that the
+// phone may stop the app before it's saved. Told to the phone once each time the app starts.
+let buttonsSet = false;
+async function setButtons() {
+  if (buttonsSet) return;
+  try {
+    await call('LocalNotifications', 'registerActionTypes', { types: Object.entries(BUTTONS).map(([id, list]) => ({ id, actions: list.map((b) => ({ id: b.id, title: b.title, foreground: true })) })) });
+    buttonsSet = true;
+  } catch {}
+}
+const extrasOf = (n) => {
+  if (n.open) return { extra: { open: 'journal', day: n.open } };
+  return n.act ? { actionTypeId: buttonsFor(n.act.kind, n.act.ref, n.act.last), extra: { open: 'act', kind: n.act.kind, ref: n.act.ref } } : {};
+};
+
 let lastSig = '';
 let queue = Promise.resolve();
 let syncTimer = null;
@@ -170,9 +208,10 @@ async function doSync(force) {
   try {
     await call('LocalNotifications', 'cancelAll');
     if (!list.length || (await permission()) !== 'granted') return;
+    if (list.some((n) => n.act)) await setButtons();
     await call('LocalNotifications', 'schedule', {
       // A sound name iOS can't find plays the normal alert sound. Without one, the plugin sends them silently.
-      notifications: list.map((n) => ({ id: n.id, title: n.title, body: n.body, schedule: { at: n.at }, sound: 'default', threadIdentifier: 'arise', ...ANDROID_EXTRAS, ...(n.open ? { extra: { open: 'journal', day: n.open } } : {}) })),
+      notifications: list.map((n) => ({ id: n.id, title: n.title, body: n.body, schedule: { at: n.at }, sound: 'default', threadIdentifier: 'arise', ...ANDROID_EXTRAS, ...extrasOf(n) })),
     });
   } catch (err) {
     lastSig = '';
@@ -196,11 +235,17 @@ function queueSync() {
 
 // Tapping a journal notification opens that day's journal: the app listens for 'arise:journal'
 // (from before this starts). The plugin keeps the tap that opened the app until a listener is here.
+// A reminder's, or one of its buttons, goes to 'arise:act' (src/deadlines.ts).
 function listenForTaps() {
   if (!canNotify() || typeof cap.nativeCallback !== 'function') return;
   try {
     cap.nativeCallback('LocalNotifications', 'addListener', { eventName: 'localNotificationActionPerformed' }, (data) => {
       const extra = data?.notification?.extra;
+      if (extra?.open === 'act') {
+        const act = data.actionId === 'dismiss' ? null : cleanAct({ kind: extra.kind, ref: extra.ref, act: data.actionId });
+        if (act) window.dispatchEvent(new CustomEvent('arise:act', { detail: act }));
+        return;
+      }
       if (extra?.open !== 'journal' || !/^\d{4}-\d{2}-\d{2}$/.test(String(extra.day || ''))) return;
       window.dispatchEvent(new CustomEvent('arise:journal', { detail: { day: extra.day } }));
     });

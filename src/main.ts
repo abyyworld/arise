@@ -15,4 +15,13 @@ if (isShareHash(location.hash) || isMeHash(location.hash)) import('./share-view'
 // A plan someone shared: their page (plan-view.ts) for someone without Arise in this browser;
 // with Arise here, the app answers it, and it goes in their calendar (plans-ui.js).
 else if (isPlanHash(location.hash) && !hasAriseHere()) import('./plan-view');
-else if (!handleOAuthReturn()) import('./app.js');
+else if (!handleOAuthReturn()) {
+  // `npm run sample`: a made-up fortnight to look at (sample.ts). Never in a build.
+  if (import.meta.env.MODE === 'sample')
+    void import('./sample').then(async (m) => {
+      await m.fresh();
+      await m.fill();
+      await import('./app.js');
+    });
+  else import('./app.js');
+}

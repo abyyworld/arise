@@ -48,7 +48,7 @@ const BAR_SWAPS = BAR_SWAPS_JS as unknown as Record<string, { ex: string; min: n
 
 const KEY = 'pit-data-v1';
 
-export const DEFAULT_SETTINGS: Settings = { restBig: 120, restSmall: 60, sound: true, vibrate: true, name: '', remindAt: '07:00', aiDaily: true, template: 'ab', perWeek: 5, notify: false, evening: true, eveningAt: '20:30', aiProvider: '', aiModel: '', aiBase: '', aiEngine: '', bar: 'home', dayOff: true, privateModel: '', freeModel: '', look: 'auto', checkin: true, checkinAt: '21:30', recap: true, recapAt: '', notifyDetails: false, journalVoice: 'first', nudges: 2, quietFrom: '22:00', quietTo: '08:00', nudgeOff: [], nudgeUrgent: false, bestTime: '', currency: '', voice: '', briefAt: '' };
+export const DEFAULT_SETTINGS: Settings = { restBig: 120, restSmall: 60, sound: true, vibrate: true, name: '', remindAt: '07:00', aiDaily: true, template: 'ab', perWeek: 5, notify: false, evening: true, eveningAt: '20:30', aiProvider: '', aiModel: '', aiBase: '', aiEngine: '', bar: 'home', dayOff: true, privateModel: '', freeModel: '', look: 'auto', checkin: true, checkinAt: '21:30', recap: true, recapAt: '', notifyDetails: false, journalVoice: 'first', nudges: 2, quietFrom: '22:00', quietTo: '08:00', nudgeOff: [], nudgeUrgent: false, quietAll: true, calRemind: 30, bestTime: '', currency: '', voice: '', briefAt: '' };
 
 export const blank = (): State => cleanState({}, DEFAULT_SETTINGS);
 export const clean = (data: unknown): State => migrate(cleanState(data, DEFAULT_SETTINGS));
@@ -1733,6 +1733,14 @@ export function removeEvent(id: string) {
   save();
 }
 
+// The deadline of an event, done or not done after all. Nothing else changes. False when it has none.
+export function setEventDone(id: string, done: boolean): boolean {
+  const e = state.events[id];
+  if (!e || e.gone || !e.by) return false;
+  const { done: _d, ...by } = e.by;
+  return !!putEvent({ ...e, by: { ...by, ...(done ? { done: Date.now() } : {}) }, at: Date.now() });
+}
+
 // One time of a repeating event: left out, or changed on its own.
 export function skipEventTime(id: string, key: string) {
   const e = state.events[id];
@@ -1753,7 +1761,11 @@ export function importEvents(list: EV.CalEvent[]): number {
   const next: Record<string, unknown> = { ...state.events };
   for (const e of list) {
     const was = state.events[e.id];
-    next[e.id] = { ...e, created: was && !was.gone ? was.created : now, at: now };
+    const here = was && !was.gone ? was : null;
+    // What they set here stays when the file doesn't say: where it stands, the link, the deadline
+    // and that it was done.
+    const by = !e.by ? here?.by : here?.by?.done && !e.by.done && here.by.day === e.by.day && here.by.what === e.by.what ? here.by : e.by;
+    next[e.id] = { ...(here?.url ? { url: here.url } : {}), ...(here?.status ? { status: here.status } : {}), ...e, ...(by ? { by } : {}), created: here ? here.created : now, at: now };
   }
   state.events = EV.cleanEvents(next);
   save();

@@ -16,10 +16,10 @@ let render = () => {};
 let xpiReady = null; // Firefox: whether the copy Mozilla signed is on the website (null: not checked)
 
 // `brief`: the morning brief's notifications (src/brief.ts nudges), for reminders in the browser.
-export function initBrowserUI({ accountKey, render: r, brief }) {
+export function initBrowserUI({ accountKey, render: r, brief, calendar, sent }) {
   render = r;
   const started = BL.initBrowserLink({ accountKey, render: r });
-  BR.initBrowserRemind(brief ? { brief } : {});
+  BR.initBrowserRemind({ ...(brief ? { brief } : {}), ...(calendar ? { calendar } : {}), ...(sent ? { sent } : {}) });
   // Whether reminders are on there: asked once it's known what's linked here.
   BL.onLinkChange(() => void BR.check().then(() => r()));
   return started;
@@ -30,7 +30,7 @@ function remindRow() {
   const on = BR.status.on;
   return `<div class="bl-remind">
     <div class="row between"><b>Reminders in this browser</b><button class="btn small ${on ? 'primary' : 'ghost'}" data-act="bl-remind" data-on="${on ? '' : '1'}" aria-pressed="${on}">${on ? 'On' : 'Off'}</button></div>
-    <p class="muted small">Your to-dos with a time, your events and the morning brief show here as a notification, even with Arise closed, with a count on the extension's button. ${on ? "Arise hands the extension the next 3 days each time it saves. They're kept only in this browser and" : 'They would be kept only in this browser and'} never sent anywhere. Plain words unless details in notifications are on, and nothing pops up in your quiet hours.</p>
+    <p class="muted small">Your to-dos with a time, your events, deadlines, your other calendars and the morning brief show here as a notification, even with Arise closed, with a count on the extension's button. ${on ? "Arise hands the extension the next 7 days each time it saves. They're kept only in this browser and" : 'They would be kept only in this browser and'} never sent anywhere. Plain words unless details in notifications are on, and nothing pops up in your quiet hours.</p>
     ${BR.status.error ? `<p class="error small">${esc(BR.status.error)}</p>` : ''}
   </div>`;
 }

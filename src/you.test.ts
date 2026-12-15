@@ -113,7 +113,7 @@ describe('the Me tab', () => {
     expect(text('#lifePanel .panel-title')).toBe('Life status');
   });
 
-  it('starts with about you, your life, what Arise noticed and looking back, ends with your check-ins, and has your week on the right', async () => {
+  it('starts with about you, your life, what Arise noticed and looking back, ends with your check-ins, and has your week on top', async () => {
     await boot({ data: { logs: { '2026-10-16': { s: 2, e: 3, m: 4, t: 'Long day, early night.', at: 1 } } } });
     const left = [...document.querySelectorAll('.cols > .col:first-child > section')];
     expect(left.slice(0, 4).map((s) => s.id)).toEqual(['aboutYou', 'lifePanel', 'lifePatterns', 'lifeBack']);
@@ -121,7 +121,14 @@ describe('the Me tab', () => {
     expect(texts('.checkins .log-list li .hist-date span')).toEqual(['Fri, Oct 16', 'Sleep 2 · Energy 3 · Mood 4']);
     expect(text('.checkins .log-list li p')).toBe('Long day, early night.');
     expect($('#app')!.textContent).not.toContain('Daily log');
+    expect($('.me-top #youWeek')!.compareDocumentPosition($('.cols')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelectorAll('#youWeek')).toHaveLength(1);
+  });
+
+  it('has your week on the right in the System look', async () => {
+    await boot({ data: { settings: { look: 'system' } } });
     expect($('.cols > .col:last-child > section')!.id).toBe('youWeek');
+    expect($('.me-top')).toBeNull();
   });
 
   it('counts the level and the streak in one line', async () => {

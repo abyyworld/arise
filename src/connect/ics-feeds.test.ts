@@ -88,6 +88,25 @@ describe('reading a calendar', () => {
     expect(F.get(f.id)!.count).toBe(2);
   });
 
+  it("reads a calendar file in a private GitHub repository with the GitHub key, and says what's missing without one", async () => {
+    useWeb(net);
+    const link = 'https://github.com/sam/plans/blob/main/My%20events.ics';
+    expect(F.gitFile(link)).toEqual({ repo: 'sam/plans', ref: 'main', path: 'My events.ics' });
+    expect(F.gitFile('https://raw.githubusercontent.com/sam/plans/refs/heads/main/a/b.ics?token=ABC')).toEqual({ repo: 'sam/plans', ref: 'main', path: 'a/b.ics' });
+    for (const no of ['https://github.com/sam/plans', 'https://github.com/sam/plans/blob/main/readme.md', 'https://example.com/sam/plans/blob/main/a.ics', 'https://github.com/sam/plans/blob/main/../a.txt']) expect(F.gitFile(no)).toBeNull();
+    const key = `ghp_${'a'.repeat(36)}`;
+    net.on(/api\.github\.com\/repos\/sam\/plans\/contents\/My%20events\.ics\?ref=main/, (c: { headers?: Record<string, string> }) => (c.headers?.authorization === `Bearer ${key}` ? { body: ics(ev('a', '20261124T090000Z', 'Dentist')) } : { status: 404, body: '{"message":"Not Found"}' }));
+    const f = F.addFeed({ name: 'Plans', url: link }, NOW);
+    await F.syncFeed(f.id, { now: NOW });
+    expect(F.get(f.id)!.error).toContain('Connect GitHub');
+    expect(life.titles()).toEqual([]);
+    localStorage.setItem('arise-connect-github', JSON.stringify({ on: true, account: 'sam', auth: { token: key } }));
+    await F.syncFeed(f.id, { now: NOW + 3600_000, manual: true });
+    expect(F.get(f.id)!.error).toBe('');
+    expect(life.titles()).toEqual(['Dentist']);
+    expect(net.calls.every((c) => c.url.startsWith('https://api.github.com/'))).toBe(true);
+  });
+
   it('on the web, straight from the server when it allows web pages', async () => {
     useWeb(net);
     net.on(/cal\.example\.com/, { body: ics(ev('a', '20261124T090000Z', 'Dentist')) });

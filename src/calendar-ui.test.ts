@@ -334,3 +334,84 @@ describe('inviting people', () => {
     clicks.mockRestore();
   });
 });
+
+describe('where an event stands, and something to do by a day', () => {
+  it('is set in the sheet, read back, and done there', async () => {
+    const { S } = await boot({ events: EVENTS });
+    const CAL = await import('./calendar-ui.js');
+    CAL.openEvent('trip');
+    expect(($('#evBy') as HTMLSelectElement).value).toBe('');
+    set('#evUrl', 'example.com/rome');
+    set('#evStatus', 'applied');
+    set('#evBy', 'cancel');
+    submit();
+    expect(S.state.events.trip.by).toBeUndefined(); // no day yet: asked, nothing saved
+    expect(text('#toast')).toContain('Pick the day');
+    set('#evByDay', '2026-11-16');
+    set('#evByTime', '17:00');
+    submit();
+    expect(S.state.events.trip).toMatchObject({ title: 'Trip to Rome', url: 'https://example.com/rome', status: 'applied', by: { what: 'cancel', day: '2026-11-16', time: '17:00' } });
+    CAL.openEvent('trip');
+    expect(text('.ev-by')).toContain('Cancel by Monday at 17:00, or keep it.');
+    expect($('.ev-form a[href="https://example.com/rome"]')).not.toBeNull();
+    tick('#evByDone');
+    submit();
+    expect(S.state.events.trip.by?.done).toBe(at);
+    CAL.openEvent('trip');
+    set('#evByDay', '2026-11-18'); // a new day: to do again
+    submit();
+    expect(S.state.events.trip.by).toEqual({ what: 'cancel', day: '2026-11-18', time: '17:00' });
+    CAL.openEvent('trip');
+    set('#evBy', '');
+    set('#evStatus', '');
+    set('#evUrl', '');
+    submit();
+    expect([S.state.events.trip.by, S.state.events.trip.status, S.state.events.trip.url]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("refuses a link that isn't one, and keeps it all when one time of a repeat changes", async () => {
+    const klass = { ...EVENTS.standup, url: 'https://example.com/a', status: 'going', by: { day: '2026-11-20', what: 'pay' } };
+    const { S } = await boot({ events: { standup: klass } });
+    const CAL = await import('./calendar-ui.js');
+    CAL.openEvent('standup', '2026-11-16T09:00');
+    expect($('#evBy')).toBeNull(); // one time only: they're for all of them
+    submit();
+    expect(S.state.events.standup).toMatchObject({ url: 'https://example.com/a', status: 'going', by: { what: 'pay' } });
+    CAL.openEvent('standup', '2026-11-16T09:00');
+    click('[data-act="ev-scope"][data-v="all"]');
+    set('#evUrl', 'javascript:alert(1)');
+    submit();
+    expect(text('#toast')).toContain("doesn't look right");
+    expect(S.state.events.standup.url).toBe('https://example.com/a');
+  });
+
+  it('lists what to do first, and Done takes it off', async () => {
+    const { S } = await boot();
+    const day = S.addDays(S.todayKey(), 2);
+    S.addEvent({ title: 'Robot fair', start: S.addDays(day, 14), allDay: true, by: { what: 'apply', day } });
+    view('month');
+    await vi.waitFor(() => expect(text('#calFirst')).toContain('Robot fair'));
+    expect(text('#calFirst')).toContain('Do first');
+    expect(text('#calFirst')).toContain('Apply by');
+    click('[data-act="cal-deadline"]');
+    expect(text('#calFirst')).toBe('');
+    expect(Object.values(S.state.events as Record<string, { by?: { done?: number } }>)[0].by?.done).toBeGreaterThan(0);
+  });
+  it('shows a linked one its deadline and link, with Done on every device', async () => {
+    const due = { id: 'calendar:ics:d', source: 'calendar', kind: 'event', at: new Date(2026, 10, 16).getTime(), end: new Date(2026, 10, 17).getTime(), title: 'DEADLINE CityHack', tier: 2, url: 'https://example.com/spy', meta: { app: 'ics', calendar: 'Hacks', allDay: true, status: 'maybe' } };
+    const { S } = await boot({ linked: [due] });
+    const DUE = await import('./deadlines');
+    await DUE.refresh({ maxAge: 0 });
+    view('week');
+    click('[data-act="cal-move"][data-n="1"]');
+    await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:d"]')).not.toBeNull());
+    click('[data-act="cal-linked"][data-id="calendar:ics:d"]');
+    await vi.waitFor(() => expect($('.ev-linked')).not.toBeNull());
+    expect(text('.ev-linked')).toContain('Due Monday · 3 days left');
+    expect(text('.ev-linked')).toContain('Where it stands: Not sure yet');
+    expect($('.ev-linked a[href="https://example.com/spy"]')).not.toBeNull();
+    click('[data-act="ev-due-done"]');
+    expect(Object.keys(S.state.dismissed)).toHaveLength(1);
+    expect(DUE.openDeadlines()).toEqual([]);
+  });
+});

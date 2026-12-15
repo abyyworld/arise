@@ -10,6 +10,7 @@
 //
 // Pure: no network, no storage. ics-feeds.ts fetches the text and hands the events over.
 
+import { addSigns } from '../lib/event-signs';
 import type { LifeEvent } from '../life/types';
 import { text as clip } from './http';
 import { hash } from './sink';
@@ -565,8 +566,9 @@ export function readCalendar(text: string, feed: FeedInfo, now = Date.now()): Pa
       meta.location = place;
     }
     if (allDay) meta.allDay = true;
-    const url = (prop(c, 'URL')?.value || '').trim();
-    if (/^https:\/\/[^\s"'<>`]{1,1500}$/.test(url)) e.url = url;
+    // Where it stands, a deadline and a link, as the title, the notes and the calendar's own STATUS
+    // and URL say them (lib/event-signs.ts). The notes themselves aren't kept.
+    addSigns(e, unescape(prop(c, 'DESCRIPTION')?.value || ''), { status: prop(c, 'STATUS')?.value, url: (prop(c, 'URL')?.value || '').trim(), stands: prop(c, 'X-ARISE-STATUS')?.value });
     out.set(e.id, e);
   };
 

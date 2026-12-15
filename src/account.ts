@@ -104,6 +104,7 @@ export async function load(onChange: (u: User | null) => void): Promise<void> {
 }
 
 async function start() {
+  if (import.meta.env.MODE === 'sample') throw new AccountError('sample', 'This is the sample, so it has no account. Sign in on the real Arise.');
   try {
     fb = await import('./lib/firebase');
   } catch {

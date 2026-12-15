@@ -39,6 +39,22 @@ export interface Change {
   notes?: string;
 }
 
+// Where it stands: not sure yet, applied (or asked for a place), going, not going.
+export type Status = 'maybe' | 'applied' | 'going' | 'no';
+export const STATUSES: readonly Status[] = ['maybe', 'applied', 'going', 'no'];
+export const STATUS_LABELS: Record<Status, string> = { maybe: 'Not sure yet', applied: 'Applied', going: 'Going', no: 'Not going' };
+
+// Something to do by a day, kept with the event: it keeps reminding until it's done
+// (lib/deadlines.ts). `time` is on this device's clock, like a to-do's.
+export type ByWhat = 'apply' | 'pay' | 'cancel' | 'reply' | 'other';
+export const BY_WHATS: readonly ByWhat[] = ['apply', 'pay', 'cancel', 'reply', 'other'];
+export interface By {
+  day: string; // YYYY-MM-DD
+  time?: string; // HH:MM
+  what: ByWhat;
+  done?: number; // when it was done
+}
+
 export interface CalEvent {
   id: string;
   title: string;
@@ -55,6 +71,9 @@ export interface CalEvent {
   remind?: number[]; // minutes before (0: at the time); a whole day's count from 9:00 that day
   from?: string; // the app that added it, if not the Player
   guests?: string[]; // who's invited: email addresses or names (since SCHEMA 14)
+  url?: string; // its page, http or https (since SCHEMA 21, like the two below)
+  status?: Status;
+  by?: By;
   plan?: EventPlan; // planned with someone through a private link (lib/plan-link.ts, lib/plans.ts)
   created: number;
   at: number; // when it last changed
@@ -175,6 +194,25 @@ function cleanChange(raw: unknown): Change | null {
   return out;
 }
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const LINK = /^https?:\/\/[^\s"'<>`\\]{1,1500}$/i;
+// A web address as typed or read ('example.com/x' gets https://), or '' when it isn't one.
+export function cleanUrl(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  let u = v.trim();
+  if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i.test(u)) u = `https://${u}`;
+  return LINK.test(u) ? u : '';
+}
+export function cleanBy(raw: unknown): By | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!isDay(r.day) || !BY_WHATS.includes(r.what as ByWhat)) return undefined;
+  const out: By = { day: r.day, what: r.what as ByWhat };
+  if (typeof r.time === 'string' && HHMM.test(r.time)) out.time = r.time;
+  if (isTime(r.done)) out.done = r.done;
+  return out;
+}
+
 const isKey = (k: unknown, allDay: boolean): k is string => (allDay ? isDay(k) : isWallTime(k));
 
 export function cleanEvent(raw: unknown): CalEvent | null {
@@ -221,6 +259,11 @@ export function cleanEvent(raw: unknown): CalEvent | null {
     const guests = [...new Set(r.guests.map((g) => line(g, 120)).filter(Boolean))].slice(0, MAX_GUESTS);
     if (guests.length) out.guests = guests;
   }
+  const url = cleanUrl(r.url);
+  if (url) out.url = url;
+  if (STATUSES.includes(r.status as Status)) out.status = r.status as Status;
+  const by = cleanBy(r.by);
+  if (by) out.by = by;
   const plan = cleanEventPlan(r.plan);
   if (plan) out.plan = plan;
   return out;
@@ -271,6 +314,9 @@ export interface Occurrence {
   repeats: boolean;
   changed: boolean;
   from?: string;
+  url?: string;
+  status?: Status;
+  by?: By;
 }
 
 function ruleOf(r: Repeat): Rule {
@@ -321,6 +367,9 @@ function occurrence(e: CalEvent, key: string, start: string, end: string | undef
   if (location) out.location = location;
   if (notes) out.notes = notes;
   if (e.from) out.from = e.from;
+  if (e.url) out.url = e.url;
+  if (e.status) out.status = e.status;
+  if (e.by) out.by = e.by;
   return out;
 }
 
@@ -396,9 +445,10 @@ export interface Reminder {
   tag: string; // one per reminder, the same every time it's planned
 }
 
-// Reminders due after `now` and up to `until` (moments), soonest first.
+// Reminders due after `now` and up to `until` (moments), soonest first. None for one they're not
+// going to.
 export function reminders(events: CalEvents, now: number, until: number): Reminder[] {
-  const live = liveEvents(events).filter((e) => e.remind?.length);
+  const live = liveEvents(events).filter((e) => e.remind?.length && e.status !== 'no');
   if (!live.length) return [];
   const most = Math.max(...live.flatMap((e) => e.remind!));
   const out: Reminder[] = [];

@@ -17,6 +17,7 @@
 // ticked): the text of the files the Player picks, as notes (drive.ts).
 
 import { GOOGLE } from '../connect-config';
+import { addSigns } from '../lib/event-signs';
 import type { LifeEvent } from '../life/types';
 import { ConnectError, arr, obj, request, retryAfter, text, type Res } from './http';
 import { goOn, hand, hash, sink, takeBack } from './sink';
@@ -175,6 +176,8 @@ export function calendarEvent(raw: unknown, cal: { name: string }, now = Date.no
   const people = arr(e.attendees).length;
   if (people) meta.people = people;
   if (typeof e.htmlLink === 'string' && /^https:\/\/[^\s"'<>`]{1,1500}$/.test(e.htmlLink)) out.url = e.htmlLink;
+  // Where it stands and a deadline, when its words say. The notes themselves aren't kept.
+  addSigns(out, e.description, { status: e.status });
   return out;
 }
 

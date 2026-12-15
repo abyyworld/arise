@@ -14,7 +14,9 @@ const commit = (() => {
     return 'dev';
   }
 })();
-const built = new Date().toISOString();
+// ARISE_BUILT repeats a build with the time of an earlier one, so anyone can check that the live site
+// is this code (scripts/check-live.mjs).
+const built = process.env.ARISE_BUILT || new Date().toISOString();
 
 // Where the phone apps look for their updates: the GitHub Pages site of the repo GitHub is
 // building. Builds made anywhere else (in Xcode or Android Studio, say) don't update themselves.

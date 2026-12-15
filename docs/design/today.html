@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Today, the new look (a still)</title>
+<style>
+@font-face{font-family:Geologica;src:url(/node_modules/@fontsource-variable/geologica/files/geologica-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+:root{--ink:#10222e;--ink-2:#1c313f;--now:#ffc42e;--snow:#f4f8fa;--edge:clamp(20px,4.4vw,64px)}
+html.night{--ink:#eef4f8;--ink-2:#b9c9d5;--snow:#0d1826}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden}
+body{font:400 17px/1.4 Geologica,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;background:#c4d3d9}
+canvas,.day{position:absolute;inset:0;width:100%;height:100%}
+a,button{font:inherit;color:inherit;text-decoration:none;border:0;background:none}
+header{position:absolute;inset:0 0 auto;padding:26px var(--edge);display:flex;justify-content:space-between;align-items:baseline}
+header b{font-weight:600;font-size:21px;letter-spacing:-.02em}nav{display:flex;gap:34px}nav a{color:var(--ink-2)}nav [aria-current]{color:var(--ink);font-weight:600}
+.say{position:absolute;left:var(--edge);top:13.5vh;max-width:820px}
+h1{font-weight:560;font-size:clamp(46px,6.1vw,88px);line-height:1;letter-spacing:-.045em}
+.say p{font-size:clamp(19px,1.7vw,24px);margin-top:18px;color:var(--ink);max-width:30em}
+.do{display:flex;align-items:center;gap:28px;margin-top:28px;font-size:18px}
+.do a{white-space:nowrap}.do .go{background:var(--ink);color:var(--snow);font-weight:560;padding:15px 26px 16px;border-radius:6px}
+.mark{position:absolute;white-space:nowrap;font-size:17px;line-height:1.25;transform:translate(0,0)}
+.mark b{display:block;font-weight:600;font-size:15px}
+.mark i{position:absolute;left:-12px;top:3px;width:2px;height:64px;background:var(--ink)}#marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}.mark.now{transform:translateX(-50%)}
+.mark.now i{background:none}.mark.now{font-weight:600}
+svg .past{stroke:var(--ink);stroke-width:2.5;fill:none}
+form{position:absolute;left:var(--edge);right:var(--edge);bottom:22px;display:flex;align-items:center;gap:20px;border-top:1.5px solid var(--ink);padding-top:15px;font-size:21px}
+form span{flex:1;color:var(--ink-2)}form svg{width:26px;height:26px;stroke:var(--ink);stroke-width:1.8;fill:none;stroke-linecap:round}
+.key{position:absolute;right:var(--edge);top:31vh;text-align:right;font-size:14px;color:var(--ink);max-width:15em;line-height:1.35}
+@media(max-width:700px){nav{position:fixed;inset:auto 0 0;padding:14px var(--edge) 26px;justify-content:space-between;gap:0;font-size:15px;background:var(--snow);z-index:2}form{bottom:88px;font-size:18px;padding-top:15px}.say{top:11vh;right:var(--edge)}.do{gap:22px}.key{display:none}header{padding-top:22px}.mark{font-size:15px}}
+</style></head><body>
+<canvas></canvas><svg class="day" aria-hidden="true"></svg>
+<header><b>Arise</b><nav><a aria-current="page">Today</a><a>Calendar</a><a>Days</a><a>Coach</a><a>Me</a></nav></header>
+<section class="say"><h1></h1><p></p><div class="do"></div></section>
+<p class="key">Each ridge is one day. Two weeks, morning to night. Sample data.</p>
+<div id="marks"></div>
+<form><span>Write anything</span><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></form>
+<script type="module">
+import {drawLand,sampleDays} from './land.js';
+const q=new URLSearchParams(location.hash.slice(1)),night=q.get('l')==='night',phone=innerWidth<700,$=s=>document.querySelector(s);
+document.documentElement.classList.toggle('night',night);
+$('h1').textContent=night?'That was the day.':'Reply to Anna.';
+$('.say p').textContent=night?'You walked 6 km, finished two of three things and had dinner with Maya.':'The question about Saturday is two days old.';
+$('.do').innerHTML=night?'<a class="go">Say how it was</a><a>Tomorrow</a>':'<a class="go">Draft a reply</a><a>Later</a><a>'+(phone?'2 more':'2 more after this')+'</a>';
+const now=night?22.4:7.67,t=performance.now();
+const land=drawLand($('canvas'),{days:sampleDays(),now,from:phone?6:5,to:24,light:night?'night':'dawn',sunX:phone?.26:.2,horizon:phone?.54:.505,scale:2});
+document.title=Math.round(performance.now()-t)+' ms';
+const list=[[now,'Now','',1],...(night?[]:[[10,'10:00','Project meeting'],[16.5,'16:30',phone?'':'Call the dentist'],[19,'19:00',phone?'':'Dinner with Maya']])];
+let d='';for(let h=phone?6:5;h<=now;h+=.03)d+=(d?'L':'M')+land.xOf(h).toFixed(1)+' '+land.yAt(h).toFixed(1);
+$('.day').innerHTML=`<path class="past" d="${d}"/><circle cx="${land.xOf(now)}" cy="${land.yAt(now)}" r="10" fill="#ffc42e" stroke="${night?'#0d1826':'#10222e'}" stroke-width="2.5"/>`;
+$('#marks').innerHTML=list.map(([h,a,b,n])=>`<div class="mark${n?' now':''}" style="left:${land.xOf(h)}px;top:${land.yAt(h)+(n?16:-66)}px"><i></i><b>${a}</b>${b}</div>`).join('');
+</script></body></html>
