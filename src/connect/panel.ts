@@ -13,6 +13,7 @@ import * as DRIVE from './drive';
 import * as OAUTH from './oauth';
 import * as ICSUI from './ics-ui';
 import { initFeeds } from './ics-feeds';
+import { keptGithub, whereKept } from './vault-link';
 import { ConnectError, isNative } from './http';
 import { INFO, available, busy, deleteData, disconnect, finish, linked, syncNow, initEngine } from './engine';
 import { SERVICES, load, save, type ServiceId } from './state';
@@ -175,7 +176,7 @@ function connectSheet(id: ServiceId) {
       </ol>
       <label class="field"><span class="k">The token</span><input id="acctKey" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
       <label class="field"><span class="k">Repositories to read, one per line</span><textarea id="acctRepos" rows="3" autocomplete="off" spellcheck="false" placeholder="my-goals-and-networks&#10;my-portfolio">${esc(GH.reposOf(st).map((r) => (r.startsWith(`${st.user}/`) ? r.slice(st.user.length + 1) : r)).join('\n'))}</textarea></label>
-      <p class="muted small">The token can only read those repositories, and it stays on this device. What Arise gets goes into your life log, end-to-end encrypted, and only the private AI or the AI on your device reads it, unless you allow the less private ones. You can cancel the token on GitHub any time.</p>
+      <p class="muted small">The token can only read those repositories. ${whereKept('It')} What Arise gets goes into your life log, end-to-end encrypted, and only the private AI or the AI on your device reads it, unless you allow the less private ones. You can cancel the token on GitHub any time.</p>
       <p class="error small" id="acctErr" role="alert" hidden></p>
       <button class="btn primary block" data-act="acct-go" data-s="github">Connect GitHub</button>`);
   } else {
@@ -314,6 +315,7 @@ async function connectGithub(button: HTMLButtonElement) {
       st.last = 0;
     }
     st.auth = { token };
+    keptGithub(token); // in the account too, end-to-end encrypted
     st.user = login;
     st.account = login;
     st.cursors.repos = checked.join(',');
@@ -460,6 +462,7 @@ export async function handleAction(act: string, el: HTMLElement): Promise<boolea
     case 'acct-off':
       if (isService(id) && confirm(`Disconnect ${INFO[id].name}? Arise stops getting new things from it. What it already got stays until you delete it.`)) {
         disconnect(id);
+        if (id === 'github') keptGithub('');
         refresh();
         toast(`${INFO[id].name} is disconnected.${id === 'steam' ? ' You can also cancel the key on the Steam page.' : id === 'github' ? ' You can also delete the token on GitHub, under Settings, Developer settings.' : ''}`);
       }

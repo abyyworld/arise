@@ -3,6 +3,7 @@
 // it, with Sync now, Rename and Remove; and a sheet to add one. Its buttons use the app's
 // data-act clicks, handed over by panel.ts.
 
+import { whereKept } from './vault-link';
 import { esc, icon, openSheet, closeSheet, toast } from '../ui.js';
 import * as F from './ics-feeds';
 import { ConnectError } from './http';
@@ -65,7 +66,7 @@ function addSheet() {
     <label class="field"><span class="k">Name (if you like)</span><input id="icsName" type="text" maxlength="80" autocomplete="off" placeholder="Work"></label>
     <label class="field"><span class="k">The link</span><input id="icsUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://… or webcal://…"></label>
     ${helper}
-    <p class="muted small">The link works like a password, so it stays on this device: never synced, never in a backup, and Arise only ever shows its server. The events go into your life log, end-to-end encrypted.</p>
+    <p class="muted small">The link works like a password. ${whereKept('It')} It's never in a backup, and Arise only ever shows its server. The events go into your life log, end-to-end encrypted.</p>
     <p class="error small" id="icsErr" role="alert" hidden></p>
     <button class="btn primary block" data-act="ics-go">Add it</button>`);
 }

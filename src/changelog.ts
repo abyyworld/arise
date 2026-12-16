@@ -4,6 +4,13 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.44.0',
+    notes: [
+      'Your calendar links and your GitHub key are kept in your Arise account now, end-to-end encrypted. Sign in on another device and your calendars are there, with nothing to paste again.',
+      'No account yet? Adding a calendar or a key shows how to make one, so they are kept safe.',
+    ],
+  },
+  {
     version: '1.43.0',
     notes: [
       'A new look. Your last two weeks are a landscape, drawn on your device from your own days. The black line is today, and the yellow dot is now.',

@@ -14,6 +14,7 @@ import * as EV2 from './lib/everyday';
 import * as EV from './lib/events';
 import * as DC from './lib/decisions';
 import * as OS from './lib/own-storage';
+import * as VV from './lib/vault';
 import * as PN from './lib/place-names';
 import { mergePeople } from './lib/people';
 import { cleanSite, mergeSite, type Site } from './lib/site';
@@ -1206,8 +1207,9 @@ export function toggleMilestone(goalId: string, mid: string) {
 
 // The saved data only: the app lock (lib/lock.ts) is kept apart and never goes in a backup.
 export function exportData() {
-  // Not the own storage's key: a backup file isn't encrypted (lib/own-storage.ts).
-  const { active: _active, storage: _storage, ...rest } = state;
+  // Not the own storage's key, calendar links or the GitHub key: a backup file isn't encrypted
+  // (lib/own-storage.ts, lib/vault.ts).
+  const { active: _active, storage: _storage, vault: _vault, ...rest } = state;
   return { app: 'physical-improvement-tracker', exported: new Date().toISOString(), ...rest };
 }
 
@@ -1781,6 +1783,28 @@ export function setOwnStorage(s: OS.OwnStorage) {
 }
 export function removeOwnStorage() {
   state.storage = { account: '', bucket: '', keyId: '', secret: '', at: Math.max(Date.now(), (state.storage?.at || 0) + 1), off: true };
+  save();
+}
+
+// ---------- calendar links and the GitHub key, kept in the account (lib/vault.ts)
+
+export const vault = () => state.vault;
+const next = (old?: { at: number } | null) => Math.max(Date.now(), (old?.at || 0) + 1);
+// Saves a calendar added by its link (or its new name), or takes it out with `null`.
+export function keepFeed(id: string, f: Omit<VV.VaultFeed, 'at' | 'off'> | null) {
+  const old = state.vault.feeds[id];
+  const now = next(old);
+  if (!f && (!old || old.off)) return;
+  if (f && old && !old.off && old.url === f.url && old.name === f.name && old.named === f.named && old.helper === f.helper) return;
+  const v = VV.cleanVault({ ...state.vault, feeds: { ...state.vault.feeds, [id]: f ? { ...f, at: now } : { at: now, off: true } } });
+  if (!v.feeds[id]) return; // not a link that can be kept
+  state.vault = v;
+  save();
+}
+export function keepGithubKey(token: string) {
+  const now = next(state.vault.github);
+  if (token ? VV.githubToken(state.vault) === token : !VV.githubToken(state.vault)) return;
+  state.vault = { ...state.vault, github: token ? { token, at: now } : { token: '', at: now, off: true } };
   save();
 }
 
