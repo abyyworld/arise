@@ -61,3 +61,19 @@
   transform: translateY(var(--on-top, 0px)); transition: transform 0.38s var(--ease-out, ease), height 0.38s var(--ease-out, ease);
 }
 [data-theme='arise'] #app .set-index a.on { border-left-color: transparent; }
+
+/* Inside a part: a setting's name keeps its own column (it doesn't wrap word by word), a tick
+   box sits with its words and their note flows after them, and headings read as words, not
+   capitals. */
+[data-theme='arise'] #app .set-list label.field:has(> span:first-child + :is(select, input)) {
+  display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr); align-items: center; gap: 6px 16px;
+}
+[data-theme='arise'] #app .set-list label.field:has(> span:first-child + :is(select, input)) > :is(select, input) { width: 100%; max-width: 22rem; }
+[data-theme='arise'] #app .set-list label.check:has(> input[type='checkbox']:first-child) {
+  display: block; position: relative; padding: 6px 0 6px 30px; line-height: 1.45;
+}
+[data-theme='arise'] #app .set-list label.check:has(> input[type='checkbox']:first-child) > input:first-child { position: absolute; left: 0; top: 8px; margin: 0; }
+[data-theme='arise'] #app .set-list h3.sub { text-transform: none; letter-spacing: 0; font: 600 1rem/1.3 var(--font-ui); color: var(--text); margin-top: 18px; }
+@media (max-width: 520px) {
+  [data-theme='arise'] #app .set-list label.field:has(> span:first-child + :is(select, input)) { grid-template-columns: 1fr; }
+}
