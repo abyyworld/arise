@@ -111,7 +111,7 @@ export function leaveSheet(sheet) {
   ghost.append(back, copy);
   document.body.append(ghost);
   const gone = () => ghost.remove();
-  copy.addEventListener('animationend', gone, { once: true });
+  copy.addEventListener('animationend', (e) => e.target === copy && gone());
   setTimeout(gone, 400);
 }
 
