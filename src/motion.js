@@ -1,0 +1,140 @@
+// How the Arise look moves (styles/motion.css): the line under the menu slides to the screen
+// you're on, a new screen's headline rises once, a sheet that closes leaves softly (a copy of it,
+// since the real one is shut at once), and on a phone a sheet can be pulled down to close.
+// Nothing moves with reduced motion or Less motion, and nothing here changes what's on the page.
+
+const still = () => document.documentElement.dataset.motion === 'less' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const arise = () => document.documentElement.dataset.theme === 'arise';
+// Only in a real browser (one that can animate): never in tests.
+const canMove = () => typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function' && arise() && !still();
+
+// ---------- the menu's line
+
+export function markTab() {
+  const tabs = document.getElementById('tabs');
+  if (!tabs || !arise()) return;
+  let mark = tabs.querySelector(':scope > .tab-mark');
+  const on = tabs.querySelector('button.on[data-v]');
+  if (!on || !on.offsetWidth) {
+    mark?.classList.remove('on');
+    return;
+  }
+  if (!mark) {
+    mark = document.createElement('span');
+    mark.className = 'tab-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    tabs.append(mark);
+  }
+  const t = tabs.getBoundingClientRect();
+  const b = on.getBoundingClientRect();
+  const label = on.querySelector('span:not(.i)') || on;
+  const l = label.getBoundingClientRect();
+  const w = Math.max(12, Math.min(l.width, b.width - 8));
+  const x = l.left - t.left + (l.width - w) / 2;
+  const first = !mark.classList.contains('on');
+  if (first) mark.style.transition = 'none';
+  mark.style.transform = `translateX(${x}px) scaleX(${w})`;
+  mark.classList.add('on');
+  if (first) {
+    void mark.offsetWidth;
+    mark.style.transition = '';
+  }
+}
+
+// ---------- a new screen
+
+let last = '';
+export function arrived(view, app) {
+  const changed = view !== last;
+  last = view;
+  markTab();
+  if (!changed || !canMove() || !app) return;
+  app.classList.remove('arrive');
+  void app.offsetWidth;
+  app.classList.add('arrive');
+  clearTimeout(arrived.t);
+  arrived.t = setTimeout(() => app.classList.remove('arrive'), 900);
+}
+
+// ---------- sheets
+
+// The sheet as it was, leaving: called just before the real one is shut.
+export function leaveSheet(sheet) {
+  if (!canMove() || sheet.hidden) return;
+  const panel = sheet.querySelector('.sheet-panel');
+  if (!panel) return;
+  const ghost = document.createElement('div');
+  ghost.className = 'sheet-ghost';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  const copy = panel.cloneNode(true);
+  copy.removeAttribute('id');
+  for (const el of copy.querySelectorAll('[id]')) el.removeAttribute('id');
+  for (const v of copy.querySelectorAll('video, audio, iframe')) v.remove();
+  // From where it was pulled to, if it was.
+  const pulled = panel.style.transform;
+  if (pulled) copy.style.translate = pulled.replace(/translateY\(([^)]+)\)/, '0 $1');
+  copy.style.transform = '';
+  copy.classList.remove('dragging', 'letgo');
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop';
+  ghost.append(back, copy);
+  document.body.append(ghost);
+  const gone = () => ghost.remove();
+  copy.addEventListener('animationend', gone, { once: true });
+  setTimeout(gone, 400);
+}
+
+// On a phone: pull the sheet down from its top to close it (past a quarter of its height, or a quick
+// flick). Scrolling inside it works as before.
+export function pullToClose(sheet, close) {
+  const panel = sheet.querySelector('.sheet-panel');
+  if (!panel || panel.dataset.pull) return;
+  panel.dataset.pull = '1';
+  let start = null;
+  panel.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !canMove() || innerWidth >= 760 || panel.scrollTop > 0) return;
+    if (e.target.closest('input, textarea, select, [contenteditable], .no-pull')) return;
+    start = { y: e.clientY, t: e.timeStamp, dy: 0, moved: false, id: e.pointerId };
+  });
+  panel.addEventListener('pointermove', (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dy = e.clientY - start.y;
+    if (!start.moved && (dy < 6 || panel.scrollTop > 0)) {
+      if (dy < -4) start = null; // scrolling up inside it
+      return;
+    }
+    start.moved = true;
+    start.dy = Math.max(0, dy);
+    panel.classList.add('dragging');
+    panel.style.transform = `translateY(${start.dy}px)`;
+  });
+  const end = (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const s = start;
+    start = null;
+    panel.classList.remove('dragging');
+    if (!s.moved) return;
+    const speed = s.dy / Math.max(1, e.timeStamp - s.t); // px a ms
+    if (s.dy > panel.offsetHeight * 0.25 || speed > 0.4) {
+      close();
+      panel.style.transform = '';
+      return;
+    }
+    panel.classList.add('letgo');
+    panel.style.transform = '';
+    setTimeout(() => panel.classList.remove('letgo'), 450);
+  };
+  panel.addEventListener('pointerup', end);
+  panel.addEventListener('pointercancel', end);
+}
+
+// The line under the menu follows the window's size.
+if (typeof window !== 'undefined') {
+  let t;
+  window.addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(markTab, 120);
+  });
+  document.fonts?.ready?.then(markTab, () => {});
+}

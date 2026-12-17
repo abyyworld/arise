@@ -63,6 +63,8 @@ import { initNeeds, onNeedsChange } from './needs';
 import * as CAL from './calendar-ui.js';
 import * as BREMIND from './life/browser-remind';
 import * as VAULT from './connect/vault-link';
+import * as SETTIDY from './settings-tidy.js';
+import * as MOTION from './motion.js';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -217,6 +219,7 @@ function render() {
     else b.removeAttribute('aria-current');
   }
   VIEWS[view]();
+  MOTION.arrived(view, app); // the menu's line, and a new screen's headline rising (motion.js)
   updateTimers();
 }
 
@@ -1914,8 +1917,11 @@ function renderSettings() {
         </section>
       </div>
     </div>`;
+  if (!isSystem()) SETTIDY.tidySettings(app);
   if (N.isNative) N.permission().then((p) => $('#notifyBlocked')?.toggleAttribute('hidden', p !== 'denied'));
 }
+// Settings' groups: a panel's title opens it, the index jumps, the box finds (settings-tidy.js).
+for (const type of ['click', 'keydown', 'input']) document.addEventListener(type, (e) => view === 'settings' && SETTIDY.handleSettings(e));
 
 // What the app keeps, where, and who can read it. Plain words; kept in step with the README and
 // the full policy (public/privacy.html).
@@ -2077,6 +2083,7 @@ document.addEventListener('click', async (e) => {
     case 'go-account': // Settings, at the account
       closeSheet();
       go('settings');
+      SETTIDY.openPanel('accountPanel');
       $('#accountPanel')?.scrollIntoView({ block: 'center' });
       $('#accountPanel input, #accountPanel button')?.focus({ preventScroll: true });
       break;
@@ -2931,6 +2938,7 @@ initUpdates({
   showUpdates: () => {
     closeSheet();
     go('settings');
+    SETTIDY.openPanel('updatesPanel');
     document.getElementById('updatesPanel')?.scrollIntoView({ block: 'center' });
   },
 });

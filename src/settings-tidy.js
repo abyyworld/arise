@@ -1,0 +1,186 @@
+// Settings in the Arise look: its many panels sorted into a few groups, each panel folded to its
+// title and first line until it's opened, an index of the groups on a laptop, and a box to find a
+// setting by its words. The panels themselves are left as they are (the modules that make them,
+// their ids and actions all still work); they're only moved into their group. The System look
+// keeps its two columns.
+
+const GROUPS = [
+  ['look', 'You and the look', ['lookPanel', 'tabsPanel'], /^(You|Streak|Home screen|Rest timer|Pull-up bar|Easy week)$/],
+  ['remind', 'Reminders and your plan', ['remindersPanel', 'aheadPanel', 'pausePanel', 'notifyPanel', 'calendarPanel'], /^(Reminders|Notifications|Your plan)/],
+  ['coach', 'Coach and goals', ['aiSettings', 'studyPanel'], /^(AI coach|Your goals|Study)/],
+  ['life', 'What Arise reads', ['accountsPanel', 'lifePanel', 'browserPanel', 'androidLifePanel', 'androidLocationPanel', 'androidMorePanel', 'macPanel'], /^(Your life|Your history|Setup and connections)/],
+  ['safe', 'Account, privacy and backups', ['accountPanel', 'lockPanel', 'ownDbPanel', 'updatesPanel'], /^(Account|App lock|Backup|Your own database|Privacy|App updates|Credits|Danger zone)/],
+];
+const OPEN_KEY = 'arise-settings-open';
+
+const titleOf = (p) => (p.querySelector(':scope > .panel-title, :scope > .panel-head, :scope .hub-entry-title, :scope > b') || p).textContent.replace(/\s+/g, ' ').trim();
+// A panel's own name, to remember it open across redraws: its id, else its title.
+const nameOf = (p) => p.id || `t:${titleOf(p).slice(0, 40)}`;
+
+function groupOf(p) {
+  const t = titleOf(p);
+  for (const [id, , ids, words] of GROUPS) if (ids.includes(p.id) || words.test(t)) return id;
+  return 'look';
+}
+
+let open = new Set();
+try {
+  open = new Set(JSON.parse(sessionStorage.getItem(OPEN_KEY) || '[]'));
+} catch {}
+const keep = () => {
+  try {
+    sessionStorage.setItem(OPEN_KEY, JSON.stringify([...open]));
+  } catch {}
+};
+
+// One panel ready to fold: its title is the button that opens it.
+function fold(p) {
+  if (!p.matches('section.panel')) return;
+  p.classList.add('set-fold');
+  const name = nameOf(p);
+  p.dataset.fold = name;
+  const head = p.querySelector(':scope > .panel-title, :scope > .panel-head');
+  if (head) {
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.setAttribute('aria-expanded', String(open.has(name)));
+  }
+  p.classList.toggle('open', open.has(name) || !head);
+}
+
+let watcher = null;
+
+export function tidySettings(app) {
+  const cols = [...app.querySelectorAll(':scope > .cols > .col')];
+  if (!cols.length) return;
+  const panels = cols.flatMap((c) => [...c.children]);
+  const groups = new Map(GROUPS.map(([id]) => [id, []]));
+  for (const p of panels) groups.get(groupOf(p)).push(p);
+  const layout = document.createElement('div');
+  layout.className = 'set-layout';
+  layout.innerHTML = `<nav class="set-index" aria-label="Settings">
+      <label class="set-find"><span class="sr-only">Find a setting</span><input type="search" id="setFind" placeholder="Find a setting" autocomplete="off" spellcheck="false"></label>
+      <ol>${GROUPS.filter(([id]) => groups.get(id).length)
+        .map(([id, name]) => `<li><a href="#settings" data-act="set-jump" data-v="${id}">${name}</a></li>`)
+        .join('')}</ol>
+    </nav>
+    <div class="set-groups">${GROUPS.filter(([id]) => groups.get(id).length)
+      .map(([id, name]) => `<section class="set-group" id="set-${id}" aria-labelledby="set-${id}-h"><h2 class="set-group-title" id="set-${id}-h">${name}</h2><div class="set-list"></div></section>`)
+      .join('')}<p class="muted small set-none" hidden>No setting has those words.</p></div>`;
+  for (const [id, list] of groups) {
+    const box = layout.querySelector(`#set-${id} .set-list`);
+    for (const p of list) {
+      fold(p);
+      box.append(p);
+    }
+  }
+  app.querySelector(':scope > .cols').replaceWith(layout);
+  // A panel drawn again by its own module comes back as it was, open or folded.
+  watcher?.disconnect();
+  watcher = new MutationObserver((changes) => {
+    for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1 && n.parentElement?.classList.contains('set-list')) fold(n);
+  });
+  for (const list of layout.querySelectorAll('.set-list')) watcher.observe(list, { childList: true });
+  spy(layout);
+}
+
+// Changes the page with a soft move where the browser can (the View Transitions API), else at once.
+function softly(change) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'less';
+  if (still || !document.startViewTransition) return change();
+  document.startViewTransition(change);
+}
+
+function toggle(p, to = !p.classList.contains('open')) {
+  const name = p.dataset.fold;
+  if (to) open.add(name);
+  else open.delete(name);
+  keep();
+  softly(() => {
+    p.classList.toggle('open', to);
+    p.querySelector(':scope > [role="button"]')?.setAttribute('aria-expanded', String(to));
+  });
+}
+
+// Opens a panel (from a button elsewhere that goes to it) and brings it into view.
+export function openPanel(id) {
+  const p = document.getElementById(id);
+  if (!p) return null;
+  if (p.classList.contains('set-fold') && !p.classList.contains('open')) {
+    open.add(p.dataset.fold);
+    keep();
+    p.classList.add('open');
+    p.querySelector(':scope > [role="button"]')?.setAttribute('aria-expanded', 'true');
+  }
+  return p;
+}
+
+// The group being read lights up in the index.
+let spyObs = null;
+function spy(layout) {
+  spyObs?.disconnect();
+  if (typeof IntersectionObserver === 'undefined') return;
+  const links = new Map([...layout.querySelectorAll('[data-act="set-jump"]')].map((a) => [`set-${a.dataset.v}`, a]));
+  spyObs = new IntersectionObserver(
+    (seen) => {
+      for (const s of seen) if (s.isIntersecting) for (const [id, a] of links) a.classList.toggle('on', id === s.target.id);
+    },
+    { rootMargin: '-30% 0px -60% 0px' },
+  );
+  for (const g of layout.querySelectorAll('.set-group')) spyObs.observe(g);
+}
+
+// Only the panels with every word typed, opened; nothing typed shows them all as they were.
+function find(text) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const all = [...document.querySelectorAll('.set-list > *')];
+  const hits = new Set(all.filter((p) => !words.length || words.every((w) => p.textContent.toLowerCase().includes(w))));
+  // Three or fewer found: open, so the setting itself shows. (Not remembered: clearing the box
+  // folds them back as they were.)
+  const few = !!words.length && hits.size <= 3;
+  for (const p of all) {
+    p.hidden = !hits.has(p);
+    if (!p.classList.contains('set-fold')) continue;
+    p.classList.toggle('found', !!words.length && hits.has(p));
+    const on = open.has(p.dataset.fold) || (few && hits.has(p));
+    p.classList.toggle('open', on);
+    p.querySelector(':scope > [role="button"]')?.setAttribute('aria-expanded', String(on));
+  }
+  let any = false;
+  for (const g of document.querySelectorAll('.set-group')) {
+    const shown = [...g.querySelectorAll('.set-list > *')].some((p) => hits.has(p));
+    g.hidden = !shown;
+    any ||= shown;
+  }
+  const none = document.querySelector('.set-none');
+  if (none) none.hidden = any;
+}
+
+export function handleSettings(e) {
+  const head = e.target.closest?.('.set-fold > [role="button"]');
+  if (head && e.type === 'click') {
+    // A button inside the title (a tag, a switch) does its own thing.
+    if (e.target.closest('button, a, input, label') && e.target.closest('button, a, input, label') !== head) return false;
+    toggle(head.parentElement);
+    return true;
+  }
+  if (head && e.type === 'keydown' && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    toggle(head.parentElement);
+    return true;
+  }
+  const jump = e.target.closest?.('[data-act="set-jump"]');
+  if (jump && e.type === 'click') {
+    e.preventDefault();
+    const g = document.getElementById(`set-${jump.dataset.v}`);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    g?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    g?.querySelector('h2')?.focus?.({ preventScroll: true });
+    return true;
+  }
+  if (e.type === 'input' && e.target.id === 'setFind') {
+    find(e.target.value);
+    return true;
+  }
+  return false;
+}

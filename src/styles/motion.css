@@ -1,0 +1,73 @@
+/* How the Arise look moves (motion.js). Calm, and only to show what changed:
+   - a press answers at once (140 ms), a sheet or toast settles with a soft spring, a panel's
+     content settles in (settings.css), a screen's headline rises like the land does;
+   - the land sinks into the mist as Today scrolls, where the browser can tie it to the scroll;
+   - nothing moves with reduced motion or Less motion, and only transform and opacity animate. */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  /* A soft spring: up past its place by 2% and back, no wobble. */
+  --spring: linear(0, 0.007, 0.029 2.2%, 0.115 4.6%, 0.256 7.3%, 0.522 11.9%, 0.711 15.9%, 0.85 20.1%, 0.946 24.8%, 0.987 28.4%, 1.011 32.6%, 1.021 37.7%, 1.018 44.6%, 1.007 55%, 1.001 68%, 1);
+}
+
+/* ---------- a press */
+[data-theme='arise'] :is(.btn, .first-do button, #tabs button, .seg button, .toggle-row) {
+  transition-property: transform, background-color, color, border-color, opacity;
+  transition-duration: 0.14s;
+  transition-timing-function: var(--ease-out);
+}
+[data-theme='arise'] :is(.btn, .first-do button, .seg button):active:not(:disabled) { transform: scale(0.97); }
+[data-theme='arise'] .toggle-row:active { transform: scale(0.99); }
+
+/* ---------- the menu: a line slides to the screen you're on */
+[data-theme='arise'] #tabs { position: relative; }
+[data-theme='arise'] #tabs .tab-mark {
+  position: absolute; left: 0; bottom: 4px; height: 2px; width: 1px; border-radius: 2px; background: var(--text);
+  transform-origin: 0 50%; pointer-events: none; opacity: 0;
+  transition: transform 0.5s var(--spring), opacity 0.2s;
+}
+[data-theme='arise'] #tabs .tab-mark.on { opacity: 1; }
+[data-theme='arise'] body[data-view='today']:not(.moved) #tabs .tab-mark { background: var(--text); }
+@media (max-width: 959px) { [data-theme='arise'] #tabs .tab-mark { top: 4px; bottom: auto; } }
+
+/* ---------- a new screen: its headline rises out of the ground, once */
+@keyframes arise-rise { from { transform: translateY(0.42em); opacity: 0; } }
+@keyframes arise-fade { from { opacity: 0; } }
+[data-theme='arise'] #app.arrive :is(.page-head h1, .first h1, .say h1, .cal-say h1) { animation: arise-rise 0.7s var(--spring) both; }
+[data-theme='arise'] #app.arrive > :not(.first, .page-head) { animation: arise-fade 0.38s var(--ease-out) both 0.06s; }
+
+/* ---------- sheets and the toast settle with the spring */
+@keyframes sheet-settle { from { transform: translateY(22px) scale(0.985); opacity: 0; } }
+@keyframes sheet-leave { to { transform: translateY(18px) scale(0.99); opacity: 0; } }
+@keyframes backdrop-in { from { opacity: 0; } }
+@keyframes backdrop-out { to { opacity: 0; } }
+[data-theme='arise'] #sheet:not([hidden]) .sheet-panel { animation: sheet-settle 0.52s var(--spring) both; }
+[data-theme='arise'] #sheet:not([hidden]) .sheet-backdrop { animation: backdrop-in 0.28s var(--ease-out) both; }
+[data-theme='arise'] #sheet .sheet-panel.dragging { animation: none; transition: none; }
+[data-theme='arise'] #sheet .sheet-panel.letgo { transition: transform 0.42s var(--spring); }
+/* The sheet that was there, leaving (a copy: the real one is already shut). */
+.sheet-ghost { position: fixed; inset: 0; z-index: 49; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+@media (min-width: 760px) { .sheet-ghost { align-items: center; padding: 24px; } }
+.sheet-ghost .sheet-panel { animation: sheet-leave 0.2s var(--ease-in) both !important; }
+.sheet-ghost .sheet-backdrop { animation: backdrop-out 0.22s var(--ease-out) both; }
+
+[data-theme='arise'] #toast { transform: translate(-50%, 14px) scale(0.96); transition: opacity 0.2s var(--ease-out), transform 0.5s var(--spring); }
+[data-theme='arise'] #toast.show { transform: translate(-50%, 0) scale(1); }
+
+/* ---------- Today: the land sinks into the mist as you scroll down (Chrome, Edge; Safari when it can) */
+@keyframes land-sink { to { transform: translateY(16vh); opacity: 0.3; } }
+@supports (animation-timeline: scroll()) {
+  [data-theme='arise'] body[data-view='today'] .land-slot { animation: land-sink linear both; animation-timeline: scroll(root block); animation-range: 0 85vh; }
+}
+
+/* ---------- a to-do ticked off: the line draws through it */
+[data-theme='arise'] .done :is(.todo-title, .q-name, .cal-what) { text-decoration-color: currentColor; }
+
+/* ---------- still */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='arise'] *, [data-theme='arise'] *::before, [data-theme='arise'] *::after, .sheet-ghost * { animation: none !important; transition-duration: 0s !important; }
+  .sheet-ghost { display: none; }
+}
+[data-motion='less'] :is(*, *::before, *::after) { animation: none !important; transition-duration: 0s !important; }
+[data-motion='less'] .sheet-ghost { display: none; }
