@@ -595,7 +595,7 @@ function shareHTML() {
           : SYNC.status.loading
             ? '<p>Your account is still loading. Try again in a moment.</p>'
             : `<p><b>Sharing needs an account</b>, since the page is kept in the cloud. Make one, or sign in, under Settings, Account.</p>
-      <button class="btn primary block" data-act="nav" data-v="settings">Go to Account</button>`
+      <button class="btn primary block" data-act="nav" data-v="settings" data-to="accountPanel">Go to Account</button>`
       }
       ${error}</div>`;
   }

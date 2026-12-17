@@ -58,6 +58,14 @@ describe('Settings in groups', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(isOpen('aiSettings')).toBe(true);
     expect(document.getElementById('aiSettings')!.classList.contains('set-fold')).toBe(true);
+
+    // One that redraws only its inside (the Mac panel does): its title opens it again.
+    const mac = document.getElementById('lookPanel')!;
+    mac.innerHTML = '<div class="panel-title"><span>Look</span></div><p>Drawn again.</p>';
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mac.querySelector('.panel-title')!.getAttribute('role')).toBe('button');
+    expect(mac.querySelector('.panel-title')!.getAttribute('aria-expanded')).toBe('true');
+    expect(isOpen('lookPanel')).toBe(true);
   });
 
   it('finds a setting by its words, opens a few found, and Escape shows them all again', () => {

@@ -639,6 +639,7 @@ function readStanding(was) {
   const url = EV.cleanUrl(v('evUrl'));
   if (v('evUrl').trim() && !url) {
     toast("That link doesn't look right. It starts with https://.");
+    $('#evUrl')?.closest('details')?.setAttribute('open', '');
     $('#evUrl')?.focus();
     return null;
   }
@@ -647,6 +648,7 @@ function readStanding(was) {
     const day = v('evByDay');
     if (!EV.isDay(day)) {
       toast('Pick the day to do it by.');
+      $('#evByDay')?.closest('details')?.setAttribute('open', '');
       $('#evByDay')?.focus();
       return null;
     }

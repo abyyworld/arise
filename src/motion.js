@@ -116,47 +116,69 @@ export function leaveSheet(sheet) {
 }
 
 // On a phone: pull the sheet down from its top to close it (past a quarter of its height, or a quick
-// flick). Scrolling inside it works as before.
+// flick). Scrolling inside it works as before. Touch events, not pointer ones: once the pull has
+// started it holds the finger (touchmove's default prevented), so the page can't take it over and
+// cancel it half way; a gesture the browser does cancel springs back instead of closing.
 export function pullToClose(sheet, close) {
   const panel = sheet.querySelector('.sheet-panel');
   if (!panel || panel.dataset.pull) return;
   panel.dataset.pull = '1';
   let start = null;
-  panel.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || !canMove() || innerWidth >= 760 || panel.scrollTop > 0) return;
-    if (e.target.closest('input, textarea, select, [contenteditable], .no-pull')) return;
-    start = { y: e.clientY, t: e.timeStamp, dy: 0, moved: false, id: e.pointerId };
-  });
-  panel.addEventListener('pointermove', (e) => {
-    if (!start || e.pointerId !== start.id) return;
-    const dy = e.clientY - start.y;
-    if (!start.moved && (dy < 6 || panel.scrollTop > 0)) {
-      if (dy < -4) start = null; // scrolling up inside it
-      return;
-    }
-    start.moved = true;
-    start.dy = Math.max(0, dy);
-    panel.classList.add('dragging');
-    panel.style.transform = `translateY(${start.dy}px)`;
-  });
-  const end = (e) => {
-    if (!start || e.pointerId !== start.id) return;
-    const s = start;
-    start = null;
+  const back = () => {
     panel.classList.remove('dragging');
-    if (!s.moved) return;
-    const speed = s.dy / Math.max(1, e.timeStamp - s.t); // px a ms
-    if (s.dy > panel.offsetHeight * 0.25 || speed > 0.4) {
-      close();
-      panel.style.transform = '';
-      return;
-    }
     panel.classList.add('letgo');
     panel.style.transform = '';
     setTimeout(() => panel.classList.remove('letgo'), 450);
   };
-  panel.addEventListener('pointerup', end);
-  panel.addEventListener('pointercancel', end);
+  panel.addEventListener(
+    'touchstart',
+    (e) => {
+      start = null;
+      if (e.touches.length !== 1 || !canMove() || innerWidth >= 760 || panel.scrollTop > 0) return;
+      if (e.target.closest('input, textarea, select, [contenteditable], .no-pull')) return;
+      const y = e.touches[0].clientY;
+      start = { y, last: y, at: e.timeStamp, lastAt: e.timeStamp, dy: 0, moved: false };
+    },
+    { passive: true },
+  );
+  panel.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!start) return;
+      const y = e.touches[0].clientY;
+      const dy = y - start.y;
+      if (!start.moved) {
+        if (dy < -4 || panel.scrollTop > 0) start = null; // scrolling inside it
+        if (!start || dy < 6) return;
+        start.moved = true;
+      }
+      e.preventDefault(); // the pull holds the finger
+      start.v = (y - start.last) / Math.max(1, e.timeStamp - start.lastAt); // px a ms, just now
+      start.last = y;
+      start.lastAt = e.timeStamp;
+      start.dy = Math.max(0, dy);
+      panel.classList.add('dragging');
+      panel.style.transform = `translateY(${start.dy}px)`;
+    },
+    { passive: false },
+  );
+  panel.addEventListener('touchend', () => {
+    const s = start;
+    start = null;
+    if (!s?.moved) return;
+    panel.classList.remove('dragging');
+    if (s.dy > panel.offsetHeight * 0.25 || (s.dy > 40 && (s.v || 0) > 0.5)) {
+      close();
+      panel.style.transform = '';
+      return;
+    }
+    back();
+  });
+  panel.addEventListener('touchcancel', () => {
+    const s = start;
+    start = null;
+    if (s?.moved) back();
+  });
 }
 
 // The line under the menu follows the window's size.

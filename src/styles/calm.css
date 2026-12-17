@@ -20,7 +20,7 @@
 [data-theme='arise'] #app .also-line .link:hover { text-decoration-color: currentColor; }
 
 /* An event's extra parts, folded to their names until opened (calendar-ui.js `more`). */
-:root { interpolate-size: allow-keywords; }
+[data-theme='arise'] #sheet details.ev-more { interpolate-size: allow-keywords; }
 [data-theme='arise'] #sheet details.ev-more { border-top: 1px solid var(--line); }
 [data-theme='arise'] #sheet details.ev-more:last-of-type { border-bottom: 1px solid var(--line); }
 [data-theme='arise'] #sheet details.ev-more > summary {

@@ -9,7 +9,7 @@ const GROUPS = [
   ['remind', 'Reminders and your plan', ['remindersPanel', 'aheadPanel', 'pausePanel', 'notifyPanel', 'calendarPanel'], /^(Reminders|Notifications|Your plan)/],
   ['coach', 'Coach and goals', ['aiSettings', 'studyPanel'], /^(AI coach|Your goals|Study)/],
   ['life', 'What Arise reads', ['accountsPanel', 'lifePanel', 'browserPanel', 'androidLifePanel', 'androidLocationPanel', 'androidMorePanel', 'macPanel'], /^(Your life|Your accounts|Your phone|Your history|Setup and connections)/],
-  ['safe', 'Account, privacy and backups', ['accountPanel', 'lockPanel', 'ownDbPanel', 'updatesPanel'], /^(Account|App lock|Backup|Your own database|Privacy|App updates|Credits|Danger zone)/],
+  ['safe', 'Account, privacy and backups', ['accountPanel', 'lockPanel', 'ownDbPanel', 'updatesPanel'], /^(Account|App lock|Backup|Automatic copy|Your own database|Privacy|App updates|Credits|Danger zone)/],
 ];
 const OPEN_KEY = 'arise-settings-open';
 
@@ -77,10 +77,17 @@ export function tidySettings(app) {
   app.querySelector(':scope > .cols').replaceWith(layout);
   // A panel drawn again by its own module comes back as it was, open or folded.
   watcher?.disconnect();
+  // Also one that redraws only its inside (the Mac panel does): its new title becomes the button again.
   watcher = new MutationObserver((changes) => {
-    for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1 && n.parentElement?.classList.contains('set-list')) fold(n);
+    const again = new Set();
+    for (const c of changes) {
+      for (const n of c.addedNodes) if (n.nodeType === 1 && n.parentElement?.classList.contains('set-list')) again.add(n);
+      const p = c.target.nodeType === 1 ? c.target.closest('.set-list > section.panel') : null;
+      if (p && !p.querySelector(':scope > [role="button"]')) again.add(p);
+    }
+    for (const p of again) fold(p);
   });
-  for (const list of layout.querySelectorAll('.set-list')) watcher.observe(list, { childList: true });
+  for (const list of layout.querySelectorAll('.set-list')) watcher.observe(list, { childList: true, subtree: true });
   spy(layout);
 }
 
