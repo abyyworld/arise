@@ -157,7 +157,14 @@ function itemsBetween(from, to) {
 }
 const onDayOf = (items, k) => items.filter((i) => i.day <= k && i.lastDay >= k);
 
-async function loadLinked() {
+let linkedRead = Promise.resolve();
+function loadLinked() {
+  linkedRead = readLinked();
+  return linkedRead;
+}
+// For tests: the latest read of the other calendars, done.
+export const _linkedRead = () => linkedRead;
+async function readLinked() {
   if (!hasLifeStore()) return;
   const [from, to] = range();
   const key = `${from}|${to}`;
