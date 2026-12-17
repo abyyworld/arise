@@ -57,7 +57,7 @@ function targetLabel(slot) {
 }
 
 const connectHint = (what) =>
-  `<p class="muted small">${esc(what)} <button class="link" data-act="nav" data-v="settings">Turn on the AI coach in Settings →</button></p>`;
+  `<p class="muted small">${esc(what)} <button class="link" data-act="nav" data-v="settings" data-to="aiSettings">Turn on the AI coach in Settings →</button></p>`;
 
 // =====================================================================
 // Intro: the person first, and what Arise can see of their days (nothing to fill in), then a goal

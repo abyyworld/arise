@@ -2081,6 +2081,8 @@ document.addEventListener('click', async (e) => {
     case 'nav':
       closeSheet();
       go(d.v);
+      // A part of Settings to open at (settings-tidy.js).
+      if (d.to && SETTIDY.openPanel(d.to)) $(`#${d.to}`)?.scrollIntoView({ block: 'start' });
       break;
     case 'go-account': // Settings, at the account
       closeSheet();

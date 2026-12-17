@@ -6,6 +6,7 @@
 // So its buttons work the same (app.js hands their taps to each module), and its own redraws,
 // which find it by id, land here too and keep that name.
 
+import { openPanel } from '../settings-tidy.js';
 import { esc, icon } from '../ui.js';
 import * as CONNECT from '../connect';
 import * as SENSE from './sense-ui';
@@ -220,7 +221,7 @@ export async function handleAction(act, el, { go } = {}) {
       if (onWiz) rerender();
       else go?.(v, { scroll: false });
     } else if (!(v === VIEW && onWiz)) go?.(v, { scroll: false });
-    const target = globalThis.document?.getElementById(to);
+    const target = to ? openPanel(to) || globalThis.document?.getElementById(to) : null;
     if (target) {
       target.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
       target.classList.add('flash');
