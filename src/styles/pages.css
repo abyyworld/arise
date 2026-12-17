@@ -394,7 +394,7 @@
 
 /* Me: the day you're pointing at on a number's land (ridge-read.js). */
 [data-theme='arise'] .week-stats > div { position: relative; }
-[data-theme='arise'] .week-stats > div > .ridge { cursor: crosshair; }
+[data-theme='arise'] .week-stats > div > .ridge { cursor: crosshair; touch-action: pan-y; }
 [data-theme='arise'] .week-stats > div.reading::after {
   content: ''; position: absolute; top: 0; height: 48px; width: 1px; left: var(--at); background: var(--text); pointer-events: none;
 }

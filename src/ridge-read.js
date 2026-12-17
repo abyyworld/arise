@@ -35,4 +35,12 @@ if (typeof document !== 'undefined') {
     if (svg) read(svg, e.clientX);
   });
   document.addEventListener('pointerleave', () => on && leave(on), true);
+  // A finger lifted (on a phone a sideways drag reads it; up and down still scrolls the page).
+  for (const type of ['pointerup', 'pointercancel'])
+    document.addEventListener(type, (e) => {
+      if (e.pointerType === 'touch' && on) {
+        leave(on);
+        on = null;
+      }
+    });
 }
