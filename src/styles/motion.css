@@ -29,7 +29,6 @@
 }
 [data-theme='arise'] #tabs .tab-mark.on { opacity: 1; }
 [data-theme='arise'] body[data-view='today']:not(.moved) #tabs .tab-mark { background: var(--text); }
-@media (max-width: 959px) { [data-theme='arise'] #tabs .tab-mark { top: 4px; bottom: auto; } }
 
 /* ---------- a new screen: its headline rises out of the ground, once */
 @keyframes arise-rise { from { transform: translateY(0.42em); opacity: 0; } }
