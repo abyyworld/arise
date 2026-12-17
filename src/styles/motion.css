@@ -32,7 +32,7 @@
 
 /* ---------- a new screen: its headline rises out of the ground, once */
 @keyframes arise-rise { from { transform: translateY(0.42em); opacity: 0; } }
-@keyframes arise-fade { from { opacity: 0; } }
+@keyframes arise-fade { from { opacity: 0; transform: translateX(var(--from-x, 0px)); } }
 [data-theme='arise'] #app.arrive .rise-word { display: inline-block; animation: arise-rise 0.72s var(--spring) both; animation-delay: calc(var(--i) * 55ms); }
 [data-theme='arise'] #app.arrive > :not(.first, .page-head, .cal-top, .me-top) { animation: arise-fade 0.42s var(--ease-out) both 0.12s; }
 
@@ -91,3 +91,19 @@
 @keyframes tick-strike { to { background-size: 100% 1.5px; } }
 @media (prefers-reduced-motion: reduce) { [data-theme='arise'] .qrow.just .qcheck::before, [data-theme='arise'] .qrow.just .qcheck::after, [data-theme='arise'] .qrow.just .qtitle { animation: none; } }
 [data-motion='less'] .qrow.just .qcheck::before, [data-motion='less'] .qrow.just .qcheck::after, [data-motion='less'] .qrow.just .qtitle { animation: none; }
+
+/* Me: each number's small land rises out of its baseline with the headline, left to right. */
+@keyframes ridge-rise { from { transform: scaleY(0.12); } }
+[data-theme='arise'] #app.arrive .week-stats .ridge path { transform-box: view-box; transform-origin: 50% 100%; animation: ridge-rise 0.8s var(--spring) both; animation-delay: calc(0.18s + var(--n, 0) * 45ms); }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(1) .ridge { --n: 0; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(2) .ridge { --n: 1; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(3) .ridge { --n: 2; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(4) .ridge { --n: 3; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(5) .ridge { --n: 4; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(6) .ridge { --n: 5; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(7) .ridge { --n: 6; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(8) .ridge { --n: 7; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(9) .ridge { --n: 8; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(10) .ridge { --n: 9; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(11) .ridge { --n: 10; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(12) .ridge { --n: 11; }

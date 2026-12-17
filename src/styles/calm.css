@@ -62,3 +62,14 @@
 
 /* An offer already in the "If you like" line stays there when its card redraws (today-tidy.js). */
 [data-theme='arise'] .cols:has(> .col > .also-line) .invite[data-invite] { display: none; }
+
+/* The Calendar's sources run on past a phone's edge: a soft edge says there's more, and room at
+   the end lets the last one come fully into view. */
+@media (max-width: 760px) {
+  [data-theme='arise'] .cal-filters {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    padding-right: 44px; scrollbar-width: none;
+  }
+  [data-theme='arise'] .cal-filters::-webkit-scrollbar { display: none; }
+}

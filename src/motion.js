@@ -46,6 +46,9 @@ export function markTab() {
 let last = '';
 export function arrived(view, app) {
   const changed = view !== last;
+  // Which way along the menu you went: the new screen comes in from that side.
+  const order = [...document.querySelectorAll('#tabs [data-v]')].map((b) => b.dataset.v);
+  const way = order.includes(last) ? Math.sign(order.indexOf(view) - order.indexOf(last)) : 0;
   last = view;
   markTab();
   if (!changed || !canMove() || !app) return;
@@ -60,6 +63,7 @@ export function arrived(view, app) {
       .map((w) => (!w.trim() ? w : `<span class="rise-word" style="--i:${n++}">${html(w)}</span>`))
       .join('');
   }
+  app.style.setProperty('--from-x', `${order.includes(view) ? way * 18 : 0}px`);
   app.classList.remove('arrive');
   void app.offsetWidth;
   app.classList.add('arrive');

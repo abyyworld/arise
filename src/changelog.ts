@@ -4,6 +4,16 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.46.0',
+    notes: [
+      'A calmer, smoother Arise. Settings is now in short groups you open one at a time, with a box to find any setting.',
+      'Today asks less of you: buttons show when you point at a row, and offers like Make a tracker wait in one line at the end.',
+      'Things move with you. Sheets open from where you tapped, and on a phone you can pull one down to close it. The line under the menu slides to where you are.',
+      'Tick a to-do and it fills in, gets crossed out and slides to its new place. A new event shows only what you need, with the rest folded until you want it.',
+      'Less motion in Settings, Look, or your device\'s reduce motion setting, keeps everything still.',
+    ],
+  },
+  {
     version: '1.45.0',
     notes: [
       'Edit or cancel any event on your Calendar, also ones from Google, Outlook or a calendar added by its link. Your change is kept in Arise on all your devices, and the other calendar stays as it is.',
