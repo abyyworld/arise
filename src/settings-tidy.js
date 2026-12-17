@@ -123,7 +123,17 @@ function spy(layout) {
   const links = new Map([...layout.querySelectorAll('[data-act="set-jump"]')].map((a) => [`set-${a.dataset.v}`, a]));
   spyObs = new IntersectionObserver(
     (seen) => {
-      for (const s of seen) if (s.isIntersecting) for (const [id, a] of links) a.classList.toggle('on', id === s.target.id);
+      for (const s of seen) {
+        if (!s.isIntersecting) continue;
+        for (const [id, a] of links) a.classList.toggle('on', id === s.target.id);
+        // One marker for the index, moved to the group being read (settings.css slides it).
+        const a = links.get(s.target.id);
+        const ol = a?.closest('ol');
+        if (ol) {
+          ol.style.setProperty('--on-top', `${a.offsetTop}px`);
+          ol.style.setProperty('--on-h', `${a.offsetHeight}px`);
+        }
+      }
     },
     { rootMargin: '-30% 0px -60% 0px' },
   );

@@ -53,3 +53,11 @@
 @media (prefers-reduced-motion: reduce) {
   [data-theme='arise'] #app .set-fold > *, [data-theme='arise'] #app .set-fold > [role='button']::after { transition: none !important; }
 }
+
+/* The index's one marker slides to the group being read (settings-tidy.js sets where). */
+[data-theme='arise'] #app .set-index ol { position: relative; }
+[data-theme='arise'] #app .set-index ol::before {
+  content: ''; position: absolute; z-index: 1; left: 0; top: 0; width: 2px; height: var(--on-h, 0px); background: var(--text);
+  transform: translateY(var(--on-top, 0px)); transition: transform 0.38s var(--ease-out, ease), height 0.38s var(--ease-out, ease);
+}
+[data-theme='arise'] #app .set-index a.on { border-left-color: transparent; }
