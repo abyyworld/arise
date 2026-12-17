@@ -10,6 +10,7 @@ export const CHANGES: { version: string; notes: string[] }[] = [
       'Today asks less of you: buttons show when you point at a row, and offers like Make a tracker wait in one line at the end.',
       'Things move with you. Sheets open from where you tapped, and on a phone you can pull one down to close it. The line under the menu slides to where you are.',
       'Tick a to-do and it fills in, gets crossed out and slides to its new place. A new event shows only what you need, with the rest folded until you want it.',
+      'On Me, point at a number\'s small chart, or drag along it on a phone, to see any day of the last two weeks.',
       'Less motion in Settings, Look, or your device\'s reduce motion setting, keeps everything still.',
     ],
   },
