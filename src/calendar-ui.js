@@ -11,6 +11,7 @@
 // Reminders for your events: native.js (phone apps) and todo-alerts.js (the web app while open),
 // both on the device only.
 
+import { glide } from './motion.js';
 import * as S from './store';
 import * as L from './life/log';
 import * as EV from './lib/events';
@@ -439,7 +440,7 @@ function firstHTML() {
   const list = allFirst ? open : open.slice(0, 4);
   if (!list.length) return '';
   return `<h2 class="cal-first-t">Do first</h2><ol class="cal-first">${list
-    .map((d) => `<li class="${d.late ? 'late' : ''}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title.replace(/^DEADLINE\b[:\s]*(?=\S)/, ''))}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
+    .map((d) => `<li class="${d.late ? 'late' : ''}" data-k="${esc(d.key)}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title.replace(/^DEADLINE\b[:\s]*(?=\S)/, ''))}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
     .join('')}</ol>${open.length > 4 ? `<button class="cal-first-all" data-act="cal-first-all" aria-expanded="${allFirst}">${allFirst ? 'Show fewer' : `All ${open.length} deadlines`}</button>` : ''}`;
 }
 
@@ -633,6 +634,17 @@ function standingHTML(d) {
         <p class="muted small">${by && !by.done ? `${esc(wordsFor({ ...by, status: d.status || undefined }, S.todayKey()))}. ` : ''}Arise reminds you 7, 3 and 1 days before and on the day, until it's done.</p>
       </div>`;
 }
+// Undo for Done on one of your own events' deadlines (a linked one's Done is kept on every device,
+// so it isn't taken back here).
+function undoDone(key) {
+  const open = DUE.openDeadlines().find((x) => x.key === key);
+  if (open?.src !== 'own') return undefined;
+  return () => {
+    S.setEventDone(open.id, false);
+    repaint();
+  };
+}
+
 // What the form says about them: { url, status, by }, or null with what's wrong said.
 function readStanding(was) {
   const v = (id) => $(`#${id}`)?.value ?? '';
@@ -1101,19 +1113,26 @@ export function handleAction(act, el) {
       $('#calFirst').innerHTML = firstHTML();
       $('#calFirst .cal-first-all')?.focus({ preventScroll: true });
       return true;
-    case 'cal-deadline':
-      if (DUE.doneDeadline(d.k)) {
-        repaint();
-        toast('Done.');
-      }
+    case 'cal-deadline': {
+      // The rest of the list glides up into its place.
+      const undo = undoDone(d.k);
+      let done = false;
+      glide('#calFirst', 'data-k', () => {
+        done = DUE.doneDeadline(d.k);
+        if (done) repaint();
+      });
+      if (done) toast('Done.', undo);
       return true;
-    case 'ev-due-done':
+    }
+    case 'ev-due-done': {
+      const undo = undoDone(d.key);
       if (DUE.doneDeadline(d.key)) {
         closeSheet();
         repaint();
-        toast('Done.');
+        toast('Done.', undo);
       }
       return true;
+    }
     case 'cal-import':
       $('#calImport')?.click();
       return true;
