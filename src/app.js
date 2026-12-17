@@ -344,14 +344,18 @@ function atmoMenu() {
 }
 
 function heroHTML(k) {
-  const left = S.questsFor(k).filter((x) => !x.done).length;
+  const quests = S.questsFor(k);
+  const left = quests.filter((x) => !x.done).length;
   const todos = S.todosFor(k).open.length;
   return `<section class="rest-head" id="hero">
     <h2 class="hero-date">${esc(fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
     <div class="hero-glance">
       <button data-act="nav" data-v="${CAL.VIEW}"><b id="heroCal">·</b> <span>on your calendar today</span></button>
       <button data-act="to-todo-card"><b>${todos}</b> <span>${todos === 1 ? 'to-do' : 'to-dos'}</span></button>
-      <button data-act="nav" data-v="goals"><b>${left}</b> <span>${left === 1 ? 'quest' : 'quests'} left</span></button>
+      ${
+        // None today (no goal yet): nothing to count. All done: say so instead of a 0.
+        !quests.length ? '' : left ? `<button data-act="nav" data-v="goals"><b>${left}</b> <span>${left === 1 ? 'quest' : 'quests'} left</span></button>` : `<button data-act="nav" data-v="goals"><span>All quests done</span></button>`
+      }
     </div>
     <div class="hero-tools"><button class="atmo-btn" data-act="atmo-menu" aria-expanded="${atmoOpen}" aria-controls="atmoMenu">Atmosphere</button>${atmoOpen ? atmoMenu() : ''}</div>
   </section>`;

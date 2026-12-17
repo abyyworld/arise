@@ -193,7 +193,7 @@ describe('the top of Today', () => {
     await boot({ a: { id: 'a', title: 'Pay rent', created: at, at }, b: { id: 'b', title: 'Call mum', created: at, at } });
     expect(text('.hero-date')).toBe(new Date(2026, 10, 13).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
     expect(text('.hero-glance')).toContain('2 to-dos');
-    expect(text('.hero-glance')).toContain('0 quests left');
+    expect(text('.hero-glance')).not.toContain('quest'); // no goal, so no quests to count
     await vi.waitFor(() => expect(text('#heroCal')).toBe('0'));
     expect(text('h1')).toBe('Today'); // still there, only hidden from view
     $('.hero-glance [data-v="calendar"]')!.click();
