@@ -69,6 +69,21 @@ export function arrived(view, app) {
 
 // ---------- sheets
 
+// Where the last tap or click was, so a sheet can open out of it.
+let tap = null;
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => (tap = { x: e.clientX, y: e.clientY, at: e.timeStamp }), true);
+
+// A sheet just opened grows out of the place that opened it (on a laptop; a phone's comes up).
+export function growFrom(sheet) {
+  const panel = sheet.querySelector('.sheet-panel');
+  if (!panel || !canMove()) return;
+  const r = panel.getBoundingClientRect();
+  const fresh = tap && performance.now() - tap.at < 1500;
+  const x = fresh ? Math.min(Math.max(tap.x - r.left, 0), r.width) : r.width / 2;
+  const y = fresh ? Math.min(Math.max(tap.y - r.top, 0), r.height) : r.height / 2;
+  panel.style.transformOrigin = `${Math.round(x)}px ${Math.round(y)}px`;
+}
+
 // The sheet as it was, leaving: called just before the real one is shut.
 export function leaveSheet(sheet) {
   if (!canMove() || sheet.hidden) return;

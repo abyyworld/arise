@@ -1,7 +1,7 @@
 // Shared screen helpers: escaping, dates, icons, the pop-up sheet, toasts and safe Markdown.
 
 import * as S from './store';
-import { leaveSheet, pullToClose } from './motion.js';
+import { growFrom, leaveSheet, pullToClose } from './motion.js';
 export { icon } from './icons.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -29,7 +29,9 @@ export function openSheet(html) {
   pullToClose(sheet, closeSheet);
   if (sheet.hidden) opener = document.activeElement;
   $('.sheet-body', sheet).innerHTML = html;
+  const was = sheet.hidden;
   sheet.hidden = false;
+  if (was) growFrom(sheet);
   document.body.classList.add('sheet-open');
   setBackgroundInert(true);
   $('.sheet-panel', sheet).scrollTop = 0;

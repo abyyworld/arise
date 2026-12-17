@@ -41,7 +41,10 @@
 @keyframes sheet-leave { to { transform: translateY(18px) scale(0.99); opacity: 0; } }
 @keyframes backdrop-in { from { opacity: 0; } }
 @keyframes backdrop-out { to { opacity: 0; } }
-[data-theme='arise'] #sheet:not([hidden]) .sheet-panel { animation: sheet-settle 0.52s var(--spring) both; }
+[data-theme='arise'] #sheet:not([hidden]) .sheet-panel { animation: sheet-settle 0.5s cubic-bezier(0.32, 0.72, 0, 1) both; }
+/* On a laptop it grows out of where you clicked (motion.js sets where). */
+@keyframes sheet-grow { from { transform: scale(0.93); opacity: 0; } 40% { opacity: 1; } }
+@media (min-width: 760px) { [data-theme='arise'] #sheet:not([hidden]) .sheet-panel { animation: sheet-grow 0.42s var(--spring) both; } }
 [data-theme='arise'] #sheet:not([hidden]) .sheet-backdrop { animation: backdrop-in 0.28s var(--ease-out) both; }
 [data-theme='arise'] #sheet .sheet-panel.dragging { animation: none; transition: none; }
 [data-theme='arise'] #sheet .sheet-panel.letgo { transition: transform 0.42s var(--spring); }

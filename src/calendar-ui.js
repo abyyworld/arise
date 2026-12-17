@@ -657,6 +657,9 @@ function readStanding(was) {
   return { url: url || undefined, status: v('evStatus') || undefined, by };
 }
 
+// A part of the sheet folded to its name until it's opened (open when it already has something).
+const more = (name, on, html) => `<details class="ev-more"${on ? ' open' : ''}><summary>${name}</summary><div class="ev-more-in">${html}</div></details>`;
+
 function sheetHTML() {
   const { id, scope, draft: d } = sheet;
   const e = id ? S.state.events[id] : null;
@@ -681,24 +684,24 @@ function sheetHTML() {
       <div class="ev-row"><label class="field"><span class="k">Ends</span><input id="evEndDay" type="date" value="${esc(endDay)}"></label><label class="field ev-time"><span class="k">At</span><input id="evEndTime" type="time" value="${esc(endTime)}"></label></div>
       ${otherZone ? `<p class="muted small">Times are in ${esc(d.tz)}, where it was made.</p>` : ''}
       <label class="field"><span class="k">Where <span class="muted">· if you like</span></span><input id="evPlace" type="text" maxlength="${EV.PLACE_MAX}" value="${esc(d.location)}" autocomplete="off"></label>
-      <label class="field"><span class="k">Notes <span class="muted">· if you like</span></span><textarea id="evNotes" rows="3" maxlength="${EV.NOTES_MAX}">${esc(d.notes)}</textarea></label>
+      ${more('Notes', !!d.notes, `<label class="field"><span class="k">Notes <span class="muted">· if you like</span></span><textarea id="evNotes" rows="3" maxlength="${EV.NOTES_MAX}">${esc(d.notes)}</textarea></label>`)}
       ${
         scope === 'one'
           ? `<p class="muted small">This changes only this time. ${esc(EV.repeatLabel(e.repeat))}.</p>`
-          : `${standingHTML(d)}
-      <fieldset class="ev-colors"><legend class="k">Colour</legend>${EV.COLORS.map((c) => `<label class="ev-color c-${c}"><input type="radio" name="evColor" value="${c}" ${d.color === c ? 'checked' : ''}><span class="sr-only">${COLOR_NAMES[c]}</span></label>`).join('')}</fieldset>
-      <label class="field"><span class="k">Repeat</span><select id="evRepeat">${[['', 'Never'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          : `${more('Link, where it stands and a deadline', !!(d.url || d.status || d.by), standingHTML(d))}
+      ${more(`Repeat${r.freq ? `: ${esc(EV.repeatLabel({ freq: r.freq, every: r.every, days: r.days }).toLowerCase())}` : ''}`, !!r.freq, `<label class="field"><span class="k">Repeat</span><select id="evRepeat">${[['', 'Never'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="ev-repeat">
         <label class="field inline"><span class="k">Every</span><input id="evEvery" type="number" min="1" max="99" value="${r.every || 1}" inputmode="numeric"></label>
         <fieldset class="ev-days"><legend class="k">On</legend>${WEEKDAYS.map((wd) => `<label class="ev-day"><input type="checkbox" name="evDay" value="${wd}" ${days.includes(wd) ? 'checked' : ''}><span>${esc(wdName(wd))}</span></label>`).join('')}</fieldset>
         <label class="field"><span class="k">Ends</span><select id="evEnds">${[['never', 'Never'], ['on', 'On a day'], ['after', 'After so many times']].map(([v, l]) => `<option value="${v}" ${ends === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field ev-until"><span class="k">Last day</span><input id="evUntil" type="date" value="${esc(r.until || '')}"></label>
         <label class="field ev-count"><span class="k">Times</span><input id="evCount" type="number" min="1" max="999" value="${r.count || 10}" inputmode="numeric"></label>
-      </div>
-      <label class="field"><span class="k">Who's coming <span class="muted">· if you like</span></span><input id="evGuests" type="text" maxlength="2000" value="${esc(d.guests || '')}" autocomplete="off" placeholder="sam@example.com, Jo"></label>
-      <p class="muted small">With email addresses, Send invite makes an invite they can accept in their own calendar. You send it yourself, from your email or messages.</p>
-      <fieldset class="ev-remind"><legend class="k">Remind me</legend>${choices.map((m) => `<label class="check"><input type="checkbox" name="evRemind" value="${m}" ${d.remind.includes(m) ? 'checked' : ''}> ${esc(EV.remindLabel(m))}</label>`).join('')}</fieldset>
-      <p class="muted small">${esc(remindHelp())} A whole-day event's reminders count from 9:00 that day.</p>`
+      </div>`)}
+      ${more('Who\'s coming', !!d.guests, `<label class="field"><span class="k">Who's coming <span class="muted">· if you like</span></span><input id="evGuests" type="text" maxlength="2000" value="${esc(d.guests || '')}" autocomplete="off" placeholder="sam@example.com, Jo"></label>
+      <p class="muted small">With email addresses, Send invite makes an invite they can accept in their own calendar. You send it yourself, from your email or messages.</p>`)}
+      ${more(`Remind me${d.remind.length ? `: ${esc(d.remind.map(EV.remindLabel).join(', '))}` : ''}`, !!d.remind.length, `<fieldset class="ev-remind"><legend class="k">Remind me</legend>${choices.map((m) => `<label class="check"><input type="checkbox" name="evRemind" value="${m}" ${d.remind.includes(m) ? 'checked' : ''}> ${esc(EV.remindLabel(m))}</label>`).join('')}</fieldset>
+      <p class="muted small">${esc(remindHelp())} A whole-day event's reminders count from 9:00 that day.</p>`)}
+      <fieldset class="ev-colors"><legend class="k">Colour</legend>${EV.COLORS.map((c) => `<label class="ev-color c-${c}"><input type="radio" name="evColor" value="${c}" ${d.color === c ? 'checked' : ''}><span class="sr-only">${COLOR_NAMES[c]}</span></label>`).join('')}</fieldset>`
       }
       ${id ? PLANUI.planSection(e) : ''}
       <p class="muted small">${esc(PRIVATE)}${e?.from ? ` Added by ${esc(e.from)}.` : ''}</p>
@@ -1015,6 +1018,7 @@ export function handleAction(act, el) {
       cal.view = d.v;
       savePrefs();
       repaint();
+      if (!isSystem() && !still()) $('#calBody')?.animate?.([{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
       void loadLinked();
       return true;
     case 'cal-move': {
