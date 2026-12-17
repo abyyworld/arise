@@ -93,3 +93,8 @@
    Its own look again, above the marks. */
 [data-theme='arise'] #app .first .capture { padding: 0; border-top: 1.5px solid var(--text); }
 [data-theme='arise'] #app .first .capture.open { z-index: 2; padding: 4px var(--edge) 18px; background: var(--bg); box-shadow: 0 -28px 36px -8px var(--bg); }
+
+/* Words that wrap do it evenly: no button with one word (or an arrow) alone on its second line,
+   no heading with a lonely last word, no paragraph ending on one short word. */
+[data-theme='arise'] #app :is(button, .btn, h2, h3, .panel-title, .label) { text-wrap: balance; }
+[data-theme='arise'] #app p { text-wrap: pretty; }
