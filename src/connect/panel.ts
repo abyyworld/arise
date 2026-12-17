@@ -99,11 +99,11 @@ export function accountsBlock({ label = true } = {}): string {
     ${ICSUI.block()}`;
 }
 
-// Settings, under "Your life". The Connect screen gives it its own title, which a redraw keeps.
+// Settings, as "Your accounts". The Connect screen gives it its own title, which a redraw keeps.
 export function settingsPanel(title = ''): string {
   return `<section class="panel" id="accountsPanel"${title ? ` data-title="${esc(title)}"` : ''}>
-    <div class="panel-title">${icon(title ? 'key' : 'today')}<span>${esc(title || 'Your life')}</span></div>
-    ${accountsBlock({ label: !title })}
+    <div class="panel-title">${icon('key')}<span>${esc(title || 'Your accounts')}</span></div>
+    ${accountsBlock({ label: false })}
   </section>`;
 }
 

@@ -8,7 +8,7 @@ const GROUPS = [
   ['look', 'You and the look', ['lookPanel', 'tabsPanel'], /^(You|Streak|Home screen|Rest timer|Pull-up bar|Easy week)$/],
   ['remind', 'Reminders and your plan', ['remindersPanel', 'aheadPanel', 'pausePanel', 'notifyPanel', 'calendarPanel'], /^(Reminders|Notifications|Your plan)/],
   ['coach', 'Coach and goals', ['aiSettings', 'studyPanel'], /^(AI coach|Your goals|Study)/],
-  ['life', 'What Arise reads', ['accountsPanel', 'lifePanel', 'browserPanel', 'androidLifePanel', 'androidLocationPanel', 'androidMorePanel', 'macPanel'], /^(Your life|Your history|Setup and connections)/],
+  ['life', 'What Arise reads', ['accountsPanel', 'lifePanel', 'browserPanel', 'androidLifePanel', 'androidLocationPanel', 'androidMorePanel', 'macPanel'], /^(Your life|Your accounts|Your phone|Your history|Setup and connections)/],
   ['safe', 'Account, privacy and backups', ['accountPanel', 'lockPanel', 'ownDbPanel', 'updatesPanel'], /^(Account|App lock|Backup|Your own database|Privacy|App updates|Credits|Danger zone)/],
 ];
 const OPEN_KEY = 'arise-settings-open';
