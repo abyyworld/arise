@@ -87,3 +87,9 @@
 [data-theme='arise'] :is(#meaningPanel, #voicePanel):is(:hover, :focus-within) > p.small { -webkit-line-clamp: 6; }
 [data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .row { grid-column: 2; grid-row: 1; margin: 0; }
 [data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .row .btn.primary { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* Write anything on Today, open: the page-wide panel rule (#app .panel) outranked its own look, so
+   it lost its ground and its sides and the hour marks of the land showed through what you typed.
+   Its own look again, above the marks. */
+[data-theme='arise'] #app .first .capture { padding: 0; border-top: 1.5px solid var(--text); }
+[data-theme='arise'] #app .first .capture.open { z-index: 2; padding: 4px var(--edge) 18px; background: var(--bg); box-shadow: 0 -28px 36px -8px var(--bg); }
