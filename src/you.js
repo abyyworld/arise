@@ -7,6 +7,7 @@
 // drawn at once from what's kept and filled in when it's read (fillYou).
 
 import './styles/you.css';
+import './ridge-read.js';
 import * as S from './store';
 import * as SYS from './system.js';
 import * as LC from './lib/life-check';
@@ -98,6 +99,7 @@ function meSay(ins, reading = !ins && logHere()) {
 // A number's last two weeks as a small piece of your land: the days before in grey, the last 7 dark,
 // and a line where your usual is.
 const RIDGE_W = 168, RIDGE_H = 48;
+const sayOf = (field, x) => (field.endsWith('Min') ? dur(x) : field === 'steps' ? `${num(round(x, 10))} steps` : one(x));
 function ridge(ins, field, usual) {
   if (isSystem() || !ins) return '';
   const days = ins.signals.slice(-15, -1); // whole days: today is still going
@@ -115,7 +117,9 @@ function ridge(ins, field, usual) {
   const path = (from, to) => `M${at(from)},${RIDGE_H} ` + pts.slice(from * 2, to * 2 + 1).map(([a, b]) => `L${a.toFixed(1)},${Math.min(RIDGE_H, b).toFixed(1)}`).join(' ') + ` L${at(to)},${RIDGE_H} Z`;
   const half = v.length - 7;
   const line = usual ? `<line x1="0" x2="${RIDGE_W}" y1="${y(usual).toFixed(1)}" y2="${y(usual).toFixed(1)}"/>` : '';
-  return `<svg class="ridge" data-f="${field}" viewBox="0 0 ${RIDGE_W} ${RIDGE_H}" preserveAspectRatio="none" aria-hidden="true"><path class="was" d="${path(0, half)}"/><path d="${path(half, v.length - 1)}"/>${line}</svg>`;
+  // Each day in words, for pointing at it (ridge-read.js): "Tue 15: 6 h 50 min".
+  const says = days.map((d, i) => `${fmt(d.day, { weekday: 'short' })} ${Number(d.day.slice(8))}: ${v[i] == null ? 'nothing seen' : sayOf(field, v[i])}`).join('|');
+  return `<svg class="ridge" data-f="${field}" data-says="${esc(says)}" viewBox="0 0 ${RIDGE_W} ${RIDGE_H}" preserveAspectRatio="none" aria-hidden="true"><path class="was" d="${path(0, half)}"/><path d="${path(half, v.length - 1)}"/>${line}</svg>`;
 }
 
 export function weekPanel() {
