@@ -671,6 +671,7 @@ function readStanding(was) {
   return { url: url || undefined, status: v('evStatus') || undefined, by };
 }
 
+const lowFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 // A part of the sheet folded to its name until it's opened (open when it already has something).
 const more = (name, on, html) => `<details class="ev-more"${on ? ' open' : ''}><summary>${name}</summary><div class="ev-more-in">${html}</div></details>`;
 
@@ -703,7 +704,7 @@ function sheetHTML() {
         scope === 'one'
           ? `<p class="muted small">This changes only this time. ${esc(EV.repeatLabel(e.repeat))}.</p>`
           : `${more('Link, where it stands and a deadline', !!(d.url || d.status || d.by), standingHTML(d))}
-      ${more(`Repeat${r.freq ? `: ${esc(EV.repeatLabel({ freq: r.freq, every: r.every, days: r.days }).toLowerCase())}` : ''}`, !!r.freq, `<label class="field"><span class="k">Repeat</span><select id="evRepeat">${[['', 'Never'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${more(`Repeat${r.freq ? `: ${esc(lowFirst(EV.repeatLabel({ freq: r.freq, every: r.every, days: r.days })))}` : ''}`, !!r.freq, `<label class="field"><span class="k">Repeat</span><select id="evRepeat">${[['', 'Never'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="ev-repeat">
         <label class="field inline"><span class="k">Every</span><input id="evEvery" type="number" min="1" max="99" value="${r.every || 1}" inputmode="numeric"></label>
         <fieldset class="ev-days"><legend class="k">On</legend>${WEEKDAYS.map((wd) => `<label class="ev-day"><input type="checkbox" name="evDay" value="${wd}" ${days.includes(wd) ? 'checked' : ''}><span>${esc(wdName(wd))}</span></label>`).join('')}</fieldset>
@@ -713,7 +714,7 @@ function sheetHTML() {
       </div>`)}
       ${more('Who\'s coming', !!d.guests, `<label class="field"><span class="k">Who's coming <span class="muted">· if you like</span></span><input id="evGuests" type="text" maxlength="2000" value="${esc(d.guests || '')}" autocomplete="off" placeholder="sam@example.com, Jo"></label>
       <p class="muted small">With email addresses, Send invite makes an invite they can accept in their own calendar. You send it yourself, from your email or messages.</p>`)}
-      ${more(`Remind me${d.remind.length ? `: ${esc(d.remind.map(EV.remindLabel).join(', '))}` : ''}`, !!d.remind.length, `<fieldset class="ev-remind"><legend class="k">Remind me</legend>${choices.map((m) => `<label class="check"><input type="checkbox" name="evRemind" value="${m}" ${d.remind.includes(m) ? 'checked' : ''}> ${esc(EV.remindLabel(m))}</label>`).join('')}</fieldset>
+      ${more(`Remind me${d.remind.length ? `: ${esc(lowFirst(d.remind.map(EV.remindLabel).join(', ')))}` : ''}`, !!d.remind.length, `<fieldset class="ev-remind"><legend class="k">Remind me</legend>${choices.map((m) => `<label class="check"><input type="checkbox" name="evRemind" value="${m}" ${d.remind.includes(m) ? 'checked' : ''}> ${esc(EV.remindLabel(m))}</label>`).join('')}</fieldset>
       <p class="muted small">${esc(remindHelp())} A whole-day event's reminders count from 9:00 that day.</p>`)}
       <fieldset class="ev-colors"><legend class="k">Colour</legend>${EV.COLORS.map((c) => `<label class="ev-color c-${c}"><input type="radio" name="evColor" value="${c}" ${d.color === c ? 'checked' : ''}><span class="sr-only">${COLOR_NAMES[c]}</span></label>`).join('')}</fieldset>`
       }
@@ -1196,12 +1197,28 @@ globalThis.document?.addEventListener('change', (e) => {
   if (t.id === 'evAllDay') form.dataset.allday = t.checked ? '1' : '0';
   if (t.id === 'evRepeat') form.dataset.repeat = t.value;
   if (t.id === 'evEnds') form.dataset.ends = t.value;
+  // A folded part's name says what's chosen in it, as you change it.
+  if (['evRepeat', 'evEvery'].includes(t.id) || t.name === 'evDay') {
+    const freq = $('#evRepeat')?.value || '';
+    const days = [...form.querySelectorAll('input[name="evDay"]:checked')].map((x) => Number(x.value));
+    const every = Number($('#evEvery')?.value) || 1;
+    foldName(t, `Repeat${freq ? `: ${lowFirst(EV.repeatLabel({ freq, every, days }))}` : ''}`);
+  }
+  if (t.name === 'evRemind') {
+    const picked = [...form.querySelectorAll('input[name="evRemind"]:checked')].map((x) => EV.remindLabel(Number(x.value)));
+    foldName(t, `Remind me${picked.length ? `: ${lowFirst(picked.join(', '))}` : ''}`);
+  }
   // The end moves with the start, keeping its length.
   if (t.id === 'evStartDay' && sheet) {
     const end = $('#evEndDay');
     if (end && end.value && end.value < t.value) end.value = t.value;
   }
 });
+
+function foldName(inside, name) {
+  const s = inside.closest('details.ev-more')?.querySelector(':scope > summary');
+  if (s) s.textContent = name;
+}
 
 // For tests: the calendar starts again on today, in the month.
 export function _reset() {
