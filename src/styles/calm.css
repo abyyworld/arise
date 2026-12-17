@@ -59,3 +59,6 @@
   [data-theme='arise'] body[data-view='progress'] #app .col > section:is(#lifePatterns, #lifeBack, #habitsPanel):not(:has(li, button, svg, canvas, table, input)) { grid-template-columns: 1fr; }
   [data-theme='arise'] body[data-view='progress'] #app .col > section:is(#lifePatterns, #lifeBack, #habitsPanel):not(:has(li, button, svg, canvas, table, input)) > p { grid-column: 1; }
 }
+
+/* An offer already in the "If you like" line stays there when its card redraws (today-tidy.js). */
+[data-theme='arise'] .cols:has(> .col > .also-line) .invite[data-invite] { display: none; }
