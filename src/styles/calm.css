@@ -42,3 +42,20 @@
 /* Its name is on the fold already: the field's own label is for screen readers only. */
 [data-theme='arise'] #sheet .ev-more-in > label.field:has(#evNotes, #evGuests, #evRepeat) > .k,
 [data-theme='arise'] #sheet .ev-more-in > .ev-remind > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Me: the places to go are a short list (a name, one line about it, where to go), and what Arise
+   can't say yet takes a line each instead of a block. Both follow the page as it fills in. */
+[data-theme='arise'] body[data-view='progress'] #app .col > section:is(.people-entry, .tk-entry, .world-entry, .money-entry, .site-entry) { padding-top: 14px; padding-bottom: 14px; }
+[data-theme='arise'] body[data-view='progress'] #app .col > section:is(.people-entry, .tk-entry, .world-entry, .money-entry, .site-entry) > p:not(.label) {
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 0 6px; color: var(--muted);
+}
+[data-theme='arise'] body[data-view='progress'] #app .col > section:is(.people-entry, .tk-entry, .world-entry, .money-entry, .site-entry):is(:hover, :focus-within) > p:not(.label) { -webkit-line-clamp: 4; }
+[data-theme='arise'] body[data-view='progress'] #app .col > section:is(#lifePatterns, #lifeBack, #habitsPanel):not(:has(li, button, svg, canvas, table, input)) {
+  display: grid; grid-template-columns: minmax(150px, 0.42fr) 1fr; gap: 0 20px; align-items: baseline; padding-top: 14px; padding-bottom: 14px;
+}
+[data-theme='arise'] body[data-view='progress'] #app .col > section:is(#lifePatterns, #lifeBack, #habitsPanel):not(:has(li, button, svg, canvas, table, input)) > :is(.panel-title, .panel-head) { font-size: 1rem; margin: 0; }
+[data-theme='arise'] body[data-view='progress'] #app .col > section:is(#lifePatterns, #lifeBack, #habitsPanel):not(:has(li, button, svg, canvas, table, input)) > p { grid-column: 2; margin: 0; font-size: 0.94rem; color: var(--muted); }
+@media (max-width: 600px) {
+  [data-theme='arise'] body[data-view='progress'] #app .col > section:is(#lifePatterns, #lifeBack, #habitsPanel):not(:has(li, button, svg, canvas, table, input)) { grid-template-columns: 1fr; }
+  [data-theme='arise'] body[data-view='progress'] #app .col > section:is(#lifePatterns, #lifeBack, #habitsPanel):not(:has(li, button, svg, canvas, table, input)) > p { grid-column: 1; }
+}
