@@ -2661,7 +2661,11 @@ window.addEventListener('hashchange', () => {
   }
   const journal = JOURNAL_HASH.exec(v);
   if (journal) LIFE.openJournal(journal[1] || S.todayKey());
-  else if (v !== view && VIEWS[v]) go(v);
+  else if (v !== view && VIEWS[v]) {
+    // Another screen (Back, or a link): a sheet open on this one closes, as the menu does.
+    closeSheet();
+    go(v);
+  }
 });
 
 // A day's journal: #journal=2026-10-16 (a tapped notification opens one), or #journal for today's.
