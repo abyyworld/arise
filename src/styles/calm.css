@@ -73,3 +73,17 @@
   }
   [data-theme='arise'] .cal-filters::-webkit-scrollbar { display: none; }
 }
+
+/* Days: the two downloads on offer (Search by meaning, Voice notes) are a line each, name and
+   button side by side, until one is pointed at or has focus. */
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 16px; padding-top: 14px; padding-bottom: 14px;
+}
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .label { margin: 0; }
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > p.small {
+  grid-column: 1 / -1; grid-row: 2; margin: 0; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+}
+[data-theme='arise'] :is(#meaningPanel, #voicePanel):is(:hover, :focus-within) > p.small { -webkit-line-clamp: 6; }
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .row { grid-column: 2; grid-row: 1; margin: 0; }
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .row .btn.primary { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
