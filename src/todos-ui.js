@@ -7,6 +7,7 @@
 // Reminders at a to-do's time: the phone apps schedule them (native.js), and the web app shows
 // them while it's open (todo-alerts.js).
 
+import { glide, justTicked } from './motion.js';
 import * as S from './store';
 import * as N from './native.js';
 import { allowed as webAlerts } from './todo-alerts.js';
@@ -153,8 +154,11 @@ export function handleAction(act, el) {
     case 'todo-tick': {
       const t = S.state.todos[id];
       if (!t) return true;
-      S.setTodoDone(id, !t.done);
-      repaint();
+      glide('#todoCard', 'data-todo', () => {
+        S.setTodoDone(id, !t.done);
+        repaint();
+      });
+      if (!t.done) justTicked([...document.querySelectorAll('#todoCard [data-todo]')].find((r) => r.dataset.todo === id));
       return true;
     }
     case 'todo-edit': {

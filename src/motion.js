@@ -164,3 +164,39 @@ if (typeof window !== 'undefined') {
   });
   document.fonts?.ready?.then(markTab, () => {});
 }
+
+// ---------- lists
+
+// Redraws a list and lets each row glide from where it was to where it is now (by its `key`
+// attribute), so a ticked to-do is seen going to its new place instead of jumping there.
+// The rest of the card glides too (known by its words), or rows slide over parts that jumped.
+function pieces(selector, key) {
+  const out = new Map();
+  for (const el of document.querySelectorAll(`${selector} [${key}], ${selector} > :not(ul, ol, [${key}])`)) {
+    const k = el.hasAttribute(key) ? `k:${el.getAttribute(key)}` : `${el.tagName}:${el.textContent.trim().slice(0, 60)}`;
+    if (!out.has(k)) out.set(k, el);
+  }
+  return out;
+}
+export function glide(selector, key, change) {
+  const before = new Map();
+  if (canMove()) for (const [k, el] of pieces(selector, key)) before.set(k, el.getBoundingClientRect().top);
+  change();
+  if (!before.size) return;
+  for (const [k, el] of pieces(selector, key)) {
+    const was = before.get(k);
+    if (was == null) {
+      el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+      continue;
+    }
+    const dy = was - el.getBoundingClientRect().top;
+    if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+  }
+}
+
+// The row just ticked gets its moment (motion.css: the circle fills with a ring, the line draws).
+export function justTicked(el) {
+  if (!el || !canMove()) return;
+  el.classList.add('just');
+  setTimeout(() => el.classList.remove('just'), 900);
+}
