@@ -59,7 +59,7 @@ export function tidySettings(app) {
   const layout = document.createElement('div');
   layout.className = 'set-layout';
   layout.innerHTML = `<nav class="set-index" aria-label="Settings">
-      <label class="set-find"><span class="sr-only">Find a setting</span><input type="search" id="setFind" placeholder="Find a setting" autocomplete="off" spellcheck="false"></label>
+      <label class="set-find"><span class="sr-only">Find a setting</span><input type="search" id="setFind" placeholder="Find a setting" aria-keyshortcuts="/" autocomplete="off" spellcheck="false"></label>
       <ol>${GROUPS.filter(([id]) => groups.get(id).length)
         .map(([id, name]) => `<li><a href="#settings" data-act="set-jump" data-v="${id}">${name}</a></li>`)
         .join('')}</ol>
@@ -86,7 +86,7 @@ export function tidySettings(app) {
 
 // Changes the page with a soft move where the browser can (the View Transitions API), else at once.
 function softly(change) {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'less';
+  const still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'less';
   if (still || !document.startViewTransition) return change();
   document.startViewTransition(change);
 }
@@ -183,9 +183,23 @@ export function handleSettings(e) {
   if (jump && e.type === 'click') {
     e.preventDefault();
     const g = document.getElementById(`set-${jump.dataset.v}`);
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     g?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
     g?.querySelector('h2')?.focus?.({ preventScroll: true });
+    return true;
+  }
+  // "/" goes to the box to find a setting (not while typing somewhere); Escape there clears it.
+  if (e.type === 'keydown' && e.key === '/' && !e.target.closest?.('input, textarea, select, [contenteditable]')) {
+    const box = document.getElementById('setFind');
+    if (box) {
+      e.preventDefault();
+      box.focus();
+      return true;
+    }
+  }
+  if (e.type === 'keydown' && e.key === 'Escape' && e.target.id === 'setFind' && e.target.value) {
+    e.target.value = '';
+    find('');
     return true;
   }
   if (e.type === 'input' && e.target.id === 'setFind') {
