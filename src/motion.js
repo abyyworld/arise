@@ -204,3 +204,38 @@ export function justTicked(el) {
   el.classList.add('just');
   setTimeout(() => el.classList.remove('just'), 900);
 }
+
+// ---------- choices side by side (.seg: Month, Week, Day; Who owes whom, Groceries...)
+
+// The line under the chosen one slides from the one chosen before, even when the click redraws
+// the whole row: where the old line was is noted before the click is handled.
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'click',
+    (e) => {
+      const b = e.target.closest?.('.seg > button');
+      if (!b || !canMove()) return;
+      const was = b.parentElement.querySelector(':scope > [aria-pressed="true"], :scope > .on');
+      if (!was || was === b) return;
+      const from = was.getBoundingClientRect();
+      const act = b.dataset.act;
+      const v = b.dataset.v;
+      requestAnimationFrame(() => {
+        const now = [...document.querySelectorAll(`.seg > button[data-act="${act}"]`)].find((x) => x.dataset.v === v && (x.getAttribute('aria-pressed') === 'true' || x.classList.contains('on')));
+        if (!now) return;
+        const to = now.getBoundingClientRect();
+        if (!to.width || Math.abs(to.top - from.top) > 4) return;
+        try {
+          now.animate(
+            [
+              { transformOrigin: 'left center', transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})` },
+              { transformOrigin: 'left center', transform: 'none' },
+            ],
+            { duration: 340, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', pseudoElement: '::after' },
+          );
+        } catch {}
+      });
+    },
+    true,
+  );
+}
