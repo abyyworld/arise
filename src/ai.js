@@ -1857,7 +1857,7 @@ export function buildContext({ full = false, compact = false, recalled = '', e =
 
   // Their own calendar events (lib/events.ts) in the next 7 days: titles and times only. (Events
   // from Google, Outlook and the phone are in the life log, which the AI sees by its own rules.)
-  const soon = S.eventsBetween(Date.now(), S.parseKey(S.addDays(k, 7)).getTime());
+  const soon = S.eventsBetween(Date.now(), S.parseKey(S.addDays(k, 7)).getTime()).filter((o) => o.status !== 'no'); // not the cancelled ones
   if (soon.length) {
     const hm = (ms) => {
       const d = new Date(ms);

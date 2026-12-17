@@ -60,7 +60,7 @@ const EASE = 'cubic-bezier(.6,.02,.2,1)'; // the one big movement: a soft start 
 export function timed(from, to) {
   const out = [];
   const add = (hour, title) => out.some((m) => m.hour === hour && m.title === title) || out.push({ hour, title });
-  for (const e of S.eventsBetween(from, to)) if (!e.allDay && e.start >= from && e.start < to) add(hourOf(e.start), e.title);
+  for (const e of S.eventsBetween(from, to)) if (e.status !== 'no' && !e.allDay && e.start >= from && e.start < to) add(hourOf(e.start), e.title);
   for (const b of logEvents(from, to)) add(hourOf(b.start), b.title);
   return out.sort((a, b) => a.hour - b.hour);
 }

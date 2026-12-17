@@ -4,6 +4,13 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.45.0',
+    notes: [
+      'Edit or cancel any event on your Calendar, also ones from Google, Outlook or a calendar added by its link. Your change is kept in Arise on all your devices, and the other calendar stays as it is.',
+      'A cancelled event is crossed out and stops reminding you. Undo, or "Back to the calendar\'s version", brings it back.',
+    ],
+  },
+  {
     version: '1.44.0',
     notes: [
       'Your calendar links and your GitHub key are kept in your Arise account now, end-to-end encrypted. Sign in on another device and your calendars are there, with nothing to paste again.',
