@@ -87,7 +87,7 @@ export function todayCard(today = S.todayKey()) {
   const list = S.trackersList();
   if (!list.length) {
     if (lsGet(HINT) === 'off') return '<div id="trackersCard" hidden></div>';
-    return `<section class="panel tk-card" id="trackersCard">
+    return `<section class="panel tk-card invite" id="trackersCard" data-invite="Make a tracker">
       <div class="panel-head"><p class="kicker">${icon('target')} Trackers</p><button class="icon-btn small" data-act="tracker-hint-off" aria-label="Hide">${icon('close')}</button></div>
       <p class="small">Track anything you like. Write what, and Arise builds a small page for it.</p>
       <div class="row"><button class="btn small" data-act="nav" data-v="${VIEW}">Make a tracker</button></div>

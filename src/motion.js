@@ -49,11 +49,22 @@ export function arrived(view, app) {
   last = view;
   markTab();
   if (!changed || !canMove() || !app) return;
+  // The screen's sentence (not Today's or Days', which have the land's own opening), word by word.
+  // The words stay plain text in the page, so they read the same.
+  const head = app.querySelector('.cal-say, .me-say, .coach-say') || (view === 'settings' ? app.querySelector('.page-head h1.display') : null);
+  if (head && !head.children.length) {
+    const html = (w) => w.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    let n = 0;
+    head.innerHTML = head.textContent
+      .split(/(\s+)/)
+      .map((w) => (!w.trim() ? w : `<span class="rise-word" style="--i:${n++}">${html(w)}</span>`))
+      .join('');
+  }
   app.classList.remove('arrive');
   void app.offsetWidth;
   app.classList.add('arrive');
   clearTimeout(arrived.t);
-  arrived.t = setTimeout(() => app.classList.remove('arrive'), 900);
+  arrived.t = setTimeout(() => app.classList.remove('arrive'), 1400);
 }
 
 // ---------- sheets

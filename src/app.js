@@ -65,6 +65,7 @@ import * as BREMIND from './life/browser-remind';
 import * as VAULT from './connect/vault-link';
 import * as SETTIDY from './settings-tidy.js';
 import * as MOTION from './motion.js';
+import * as TODAYTIDY from './today-tidy.js';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -266,6 +267,7 @@ function renderToday() {
     fillHero(k);
     void TOP.fill();
   }
+  if (hero) TODAYTIDY.tidyToday(app);
   LIFE.fillRecap();
   LIFE.fillDayLine();
   // What Arise saw, once it's worked out: the coach's message without an AI uses it too.

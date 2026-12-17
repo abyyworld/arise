@@ -107,7 +107,7 @@ function stepCard(k) {
 
 // Otherwise a goal is offered quietly: nobody needs one to start.
 function goalInvite() {
-  return `<section class="panel goal-invite"><div class="panel-title">${icon('target')}<span>A goal, if you want one</span></div>
+  return `<section class="panel goal-invite invite" data-invite="Set a goal"><div class="panel-title">${icon('target')}<span>A goal, if you want one</span></div>
     <p class="muted">You don't need one to start. When something matters enough to work on, a goal turns it into small daily steps that fit your life.</p>
     <button class="btn ghost small" data-act="g-new">Set a goal</button></section>`;
 }

@@ -16,6 +16,7 @@ import './styles/first.css';
 import './styles/pages.css';
 import './styles/settings.css';
 import './styles/motion.css';
+import './styles/calm.css';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
 const LATE = 22; // from here the day is done: what's left can wait
