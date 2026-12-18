@@ -1,5 +1,5 @@
 // Is the live site this code? Reads which commit the site says it was built from, builds that same
-// commit here, and compares every file byte for byte.
+// commit here, and compares every file.
 //
 //   node scripts/check-live.mjs                 the live site
 //   node scripts/check-live.mjs <address>       another copy of it
@@ -17,6 +17,9 @@ const get = async (file) => {
   const res = await fetch(site + file, { cache: 'no-store' });
   return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
 };
+// A source map (for debugging, never run) names two files by how deep this folder is: that's not a
+// difference in the code.
+const plain = (name, bytes) => (name.endsWith('.map') ? Buffer.from(bytes.toString().replace(/"(?:\.\.\/)+/g, '"')) : bytes);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const run = (cmd, args, cwd, env = {}) => execFileSync(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] });
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
@@ -41,14 +44,14 @@ try {
     for (let path; (path = left.pop()); ) {
       const name = relative(dist, path).split(sep).join('/');
       const there = await get(name);
-      if (!there || hash(there) !== hash(readFileSync(path))) wrong.push(`${name}${there ? '' : ' (not on the site)'}`);
+      if (!there || hash(plain(name, there)) !== hash(plain(name, readFileSync(path)))) wrong.push(`${name}${there ? '' : ' (not on the site)'}`);
     }
   };
   await Promise.all(Array.from({ length: 8 }, next));
   if (wrong.length) {
     console.log(`NOT the same: ${wrong.length} of ${files.length} files.\n  ${wrong.sort().join('\n  ')}`);
     process.exitCode = 1;
-  } else console.log(`The same: all ${files.length} files match this code, byte for byte.`);
+  } else console.log(`The same: all ${files.length} files match this code.`);
 } finally {
   run('git', ['worktree', 'remove', '--force', work], root);
   rmSync(join(work, '..'), { recursive: true, force: true });
