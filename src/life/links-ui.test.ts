@@ -7,6 +7,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LifeEvent } from './types';
+import { dropTimers } from '../test/old-timers';
 
 vi.mock('../lib/firebase', () => import('../test/fake-firebase'));
 
@@ -28,6 +29,7 @@ for (const target of [document, window]) {
 
 async function boot(view: string, { server = '' } = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
+  dropTimers();
   vi.resetModules();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();

@@ -8,6 +8,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LifeEvent } from './types';
+import { dropTimers } from '../test/old-timers';
 
 vi.mock('../lib/firebase', () => import('../test/fake-firebase'));
 const device = vi.hoisted(() => ({ state: 'unavailable', answer: '', asked: [] as unknown[] }));
@@ -43,6 +44,7 @@ for (const target of [document, window]) {
 
 async function boot(view: string, { events = YESTERDAY, keep = false } = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
+  dropTimers();
   vi.resetModules();
   if (!keep) {
     globalThis.indexedDB = new IDBFactory();

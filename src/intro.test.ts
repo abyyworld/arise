@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as LC from './lib/life-check';
+import { dropTimers } from './test/old-timers';
 
 vi.mock('./lib/firebase', () => import('./test/fake-firebase'));
 
@@ -22,6 +23,7 @@ for (const target of [document, window]) {
 // Starts the app on Today with this saved data (and anything else already on the device).
 async function boot(data: object | null, device: Record<string, string> = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
+  dropTimers();
   vi.resetModules();
   localStorage.clear();
   if (data) localStorage.setItem('pit-data-v1', JSON.stringify(data));

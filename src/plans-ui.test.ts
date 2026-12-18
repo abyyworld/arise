@@ -11,6 +11,7 @@ import { cloud, resetCloud, restFetch } from './test/fake-firebase';
 import * as L from './lib/plans';
 import type { CalEvent } from './lib/events';
 import { version } from '../package.json';
+import { dropTimers } from './test/old-timers';
 
 vi.mock('./lib/firebase', () => import('./test/fake-firebase'));
 vi.mock('./lib/crypto', async (orig) => {
@@ -35,6 +36,7 @@ const PW = 'correct horse battery';
 
 async function boot({ events = {}, settings = {}, hash = 'calendar' } = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
+  dropTimers();
   vi.resetModules();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();

@@ -6,6 +6,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LifeEvent } from './types';
+import { dropTimers } from '../test/old-timers';
 
 vi.mock('../lib/firebase', () => import('../test/fake-firebase'));
 
@@ -30,22 +31,9 @@ for (const target of [document, window]) {
   }) as typeof target.addEventListener;
 }
 
-// And so do its timers: a redraw it still had waiting would put its log into the next test's page.
-const waiting = new Set<ReturnType<typeof setTimeout>>();
-const later = globalThis.setTimeout;
-globalThis.setTimeout = ((fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
-  const id = later(() => {
-    waiting.delete(id);
-    fn(...args);
-  }, ms);
-  waiting.add(id);
-  return id;
-}) as typeof setTimeout;
-
 async function boot(view: string, { events = EVENTS, facts = [] as string[], summaries = [] as object[], data = {} } = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
-  for (const id of waiting) clearTimeout(id);
-  waiting.clear();
+  dropTimers();
   vi.resetModules();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
