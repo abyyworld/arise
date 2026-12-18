@@ -17,7 +17,7 @@ export function inputFor(k: string): B.BriefInput {
   const st = S.state;
   const from = S.parseKey(k).getTime();
   const to = S.parseKey(S.addDays(k, 1)).getTime();
-  const own = S.eventsBetween(from, to).map((o) => ({ start: o.start, title: o.title, allDay: !!o.allDay }));
+  const own = S.eventsBetween(from, to).filter((o) => o.status !== 'no').map((o) => ({ start: o.start, title: o.title, allDay: !!o.allDay }));
   const seen = new Set(own.map((e) => `${e.start}|${e.title}`));
   const theirs = logEvents(from, to)
     .filter((b) => !seen.has(`${b.start}|${b.title}`))

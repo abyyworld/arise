@@ -31,7 +31,9 @@ let reading: Promise<void> | null = null;
 const listeners: (() => void)[] = [];
 export const onDeadlinesChange = (fn: () => void) => listeners.push(fn);
 // The events of your other calendars, as they were last read.
-export const linkedEvents = (): readonly D.Linked[] => linked;
+// Without the ones changed or called off on the Calendar (an event of your own stands in for each).
+const live = () => S.notStoodIn(linked);
+export const linkedEvents = (): readonly D.Linked[] => live();
 
 // Reads them again when older than `maxAge`. Quietly does nothing in a build without the life log.
 export async function refresh({ maxAge = 15 * MIN }: { maxAge?: number } = {}): Promise<void> {
@@ -66,7 +68,7 @@ export interface OpenDeadline {
 }
 export { leftWords } from './lib/deadlines';
 
-export const fullList = (now = Date.now()): D.Deadline[] => D.deadlines(S.state.events, linked, S.keyOf(new Date(now)), { now, dismissed: S.state.dismissed });
+export const fullList = (now = Date.now()): D.Deadline[] => D.deadlines(S.state.events, live(), S.keyOf(new Date(now)), { now, dismissed: S.state.dismissed });
 
 // Every open deadline, soonest first (late ones at the top).
 export const openDeadlines = (now = Date.now()): OpenDeadline[] =>
@@ -120,8 +122,9 @@ export function calendarReminders(now: number, until: number): Planned[] {
   const open = fullList(now).filter((d) => d.src === 'own' || st.calRemind >= 0);
   const out: Planned[] = [];
   for (const r of D.deadlineReminders(open, now, until, { dismissed: S.state.dismissed, quiet })) out.push({ at: r.at, tag: r.tag, kind: 'deadline', ref: r.list.length === 1 ? r.list[0].key : '', ...(r.last ? { last: true } : {}), ...D.deadlineText(r, details) });
-  const standing = new Map(linked.map((l) => [l.id, l.status]));
-  const { single, many } = D.together(D.linkedReminders(linked, S.state.events, st.calRemind, now, until, quiet), (id) => standing.get(id));
+  const now_ = live();
+  const standing = new Map(now_.map((l) => [l.id, l.status]));
+  const { single, many } = D.together(D.linkedReminders(now_, S.state.events, st.calRemind, now, until, quiet), (id) => standing.get(id));
   for (const r of single) out.push({ at: r.at, tag: r.tag, kind: 'event', ref: r.id, ...reminderText(r, details) });
   for (const t of many) out.push({ at: t.at, tag: t.tag, kind: 'event', ref: '', ...D.togetherText(t, details) });
   return out.sort((a, b) => a.at - b.at || a.tag.localeCompare(b.tag));

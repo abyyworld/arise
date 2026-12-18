@@ -259,7 +259,7 @@ describe('your events', () => {
     expect(S.state.events.standup.gone).toBe(true);
   });
 
-  it("opens a to-do's own sheet, and another calendar's event read-only", async () => {
+  it("opens a to-do's own sheet, and another calendar's event with Edit and Cancel it (never deleting it there)", async () => {
     await boot({ events: EVENTS, todos: TODOS, linked: LINKED });
     view('week');
     click('[data-act="cal-move"][data-n="1"]');
@@ -271,7 +271,9 @@ describe('your events', () => {
     expect(text('.ev-linked')).toContain('Google Calendar: Work');
     expect(text('.ev-linked')).toContain('Team lunch');
     expect(text('.ev-linked')).toContain('Cafe');
-    expect(text('.ev-linked')).toContain('Change it there.');
+    expect(text('.ev-linked')).toContain('the calendar itself stays as it is');
+    expect($('.ev-linked [data-act="cal-linked-edit"]')).not.toBeNull();
+    expect($('.ev-linked [data-act="cal-linked-off"]')).not.toBeNull();
     expect($('.ev-linked input, .ev-linked [data-act="ev-del"], .ev-linked [data-act="life-ev-del"]')).toBeNull();
   });
 });
@@ -413,5 +415,48 @@ describe('where an event stands, and something to do by a day', () => {
     click('[data-act="ev-due-done"]');
     expect(Object.keys(S.state.dismissed)).toHaveLength(1);
     expect(DUE.openDeadlines()).toEqual([]);
+  });
+
+  it('edits one from another calendar here, and goes back to its version', async () => {
+    const talk = { id: 'calendar:ics:t', source: 'calendar', kind: 'event', at: new Date(2026, 10, 13, 15).getTime(), end: new Date(2026, 10, 13, 16).getTime(), title: 'Demo day', tier: 2, meta: { app: 'ics', calendar: 'Hacks' } };
+    const { S } = await boot({ linked: [talk] });
+    view('day');
+    await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:t"]')).not.toBeNull());
+    click('[data-act="cal-linked"][data-id="calendar:ics:t"]');
+    click('[data-act="cal-linked-edit"]');
+    expect(($('#evTitle') as HTMLInputElement).value).toBe('Demo day');
+    expect(($('#evStartTime') as HTMLInputElement).value).toBe('15:00');
+    set('#evTitle', 'Demo day (late)');
+    set('#evStartTime', '17:00');
+    set('#evEndTime', '18:00');
+    submit();
+    const mine = Object.values(S.state.events as Record<string, { id: string; of?: string; start: string; title: string }>);
+    expect(mine).toMatchObject([{ of: 'calendar:ics:t', start: '2026-11-13T17:00', title: 'Demo day (late)' }]);
+    await vi.waitFor(() => expect(whats('#app')).toContain('Demo day (late)'));
+    expect(whats('#app')).not.toContain('Demo day');
+    click(`[data-act="cal-ev"][data-id="${mine[0].id}"]`);
+    expect(text('.ev-sheet')).toContain('From another calendar');
+    click('[data-act="ev-unlink"]');
+    await vi.waitFor(() => expect(whats('#app')).toContain('Demo day'));
+    expect(whats('#app')).not.toContain('Demo day (late)');
+  });
+
+  it('cancels one from another calendar: crossed out, no reminders, and Undo', async () => {
+    const talk = { id: 'calendar:ics:c', source: 'calendar', kind: 'event', at: new Date(2026, 10, 13, 15).getTime(), end: new Date(2026, 10, 13, 16).getTime(), title: 'Mixer', tier: 2, meta: { app: 'ics', status: 'going' } };
+    const { S } = await boot({ linked: [talk] });
+    const DL = await import('./lib/deadlines');
+    view('day');
+    await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:c"]')).not.toBeNull());
+    click('[data-act="cal-linked"][data-id="calendar:ics:c"]');
+    click('[data-act="cal-linked-off"]');
+    const mine = Object.values(S.state.events as Record<string, { status?: string; of?: string }>);
+    expect(mine).toMatchObject([{ status: 'no', of: 'calendar:ics:c' }]);
+    expect($('[data-act="cal-linked"][data-id="calendar:ics:c"]')).toBeNull();
+    expect($('.cal-item.cancelled')?.getAttribute('aria-label')).toContain('not going');
+    expect(DL.ownReminders(S.state.events, at, at + 7 * 86_400_000)).toEqual([]);
+    expect(text('#toast')).toContain('Cancelled "Mixer"');
+    expect(text('#app')).not.toContain('Mixer at 15:00');
+    click('#toast [data-act="toast-undo"], #toast button');
+    await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:c"]')).not.toBeNull());
   });
 });

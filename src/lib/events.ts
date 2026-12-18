@@ -75,6 +75,7 @@ export interface CalEvent {
   status?: Status;
   by?: By;
   plan?: EventPlan; // planned with someone through a private link (lib/plan-link.ts, lib/plans.ts)
+  of?: string; // the event from another calendar this stands in for, changed or called off here (since SCHEMA 23)
   created: number;
   at: number; // when it last changed
   gone?: true;
@@ -266,6 +267,17 @@ export function cleanEvent(raw: unknown): CalEvent | null {
   if (by) out.by = by;
   const plan = cleanEventPlan(r.plan);
   if (plan) out.plan = plan;
+  if (typeof r.of === 'string' && LINKED_ID.test(r.of)) out.of = r.of;
+  return out;
+}
+
+// An event read from another calendar (the life log's id for it).
+export const LINKED_ID = /^(?:calendar|mac):[A-Za-z0-9:._~-]{1,300}$/;
+
+// The other calendars' events that one of your own stands in for: changed here, or called off.
+export function standIns(events: CalEvents): Set<string> {
+  const out = new Set<string>();
+  for (const e of Object.values(events)) if (!e.gone && e.of) out.add(e.of);
   return out;
 }
 

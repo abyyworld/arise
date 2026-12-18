@@ -74,7 +74,9 @@ const TIMEOUT = 45_000;
 // the reminder settings (settings.calRemind, settings.quietAll), which an older app would drop.
 // 22: calendar links and the GitHub key kept in the account (vault, lib/vault.ts), which 1.43 would
 // drop.
-export const SCHEMA = 22;
+// 23: an event of your own standing in for one from another calendar (`of`), which 1.44 would drop
+// and so show both.
+export const SCHEMA = 23;
 
 interface Meta {
   uid?: string;

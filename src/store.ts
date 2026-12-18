@@ -1717,7 +1717,7 @@ export function updateEvent(id: string, next: Omit<Partial<EV.CalEvent>, 'id' | 
   const e = state.events[id];
   if (!e || e.gone) return null;
   // A plan with someone (lib/plans.ts) stays, unless `next` says otherwise.
-  return putEvent({ plan: e.plan, ...next, id, created: e.created, from: e.from, at: Date.now() });
+  return putEvent({ plan: e.plan, ...next, id, created: e.created, from: e.from, of: e.of, at: Date.now() });
 }
 
 // The plan an event has with someone (lib/plan-link.ts), set or taken off. Nothing else changes.
@@ -1726,6 +1726,13 @@ export function setEventPlan(id: string, plan: EV.CalEvent['plan']): EV.CalEvent
   if (!e || e.gone) return null;
   return putEvent({ ...e, plan, at: Date.now() });
 }
+
+// The other calendars' events, without the ones changed or called off here (they're your own now).
+export function notStoodIn<T extends { id: string }>(list: T[]): T[] {
+  const s = EV.standIns(state.events);
+  return s.size ? list.filter((e) => !s.has(e.id)) : list;
+}
+export const standInFor = (linkedId: string) => Object.values(state.events).find((e) => !e.gone && e.of === linkedId) || null;
 
 export function removeEvent(id: string) {
   const e = state.events[id];

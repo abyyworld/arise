@@ -25,9 +25,11 @@ const SEEN = 'arise-plan-seen'; // the plan as it was when the Player last looke
 // ---------- from the life log (read now and then, kept in memory)
 
 let people: A.Person[] = [];
-let logBusy: A.Busy[] = [];
+let logBusy: (A.Busy & { id: string })[] = [];
+const liveBusy = () => S.notStoodIn(logBusy);
 // The life log's calendar events between two moments (the morning brief, src/brief.ts).
-export const logEvents = (from: number, to: number) => logBusy.filter((b) => b.start >= from && b.start < to);
+// (Not the ones changed or called off on the Calendar: one of your own stands in for each.)
+export const logEvents = (from: number, to: number) => liveBusy().filter((b) => b.start >= from && b.start < to);
 let readAt = 0;
 let reading: Promise<void> | null = null;
 const listeners: (() => void)[] = [];
@@ -69,7 +71,7 @@ export async function refresh({ maxAge = 15 * MIN }: { maxAge?: number } = {}): 
       const cal = await L.eventsBetween(mid - DAY_MS, mid + 8 * DAY_MS, { kinds: ['event'], limit: 2000 });
       logBusy = cal
         .filter((e) => e.source !== 'arise' && typeof e.end === 'number' && e.end > e.at && e.end - e.at < 16 * 3600_000)
-        .map((e) => ({ start: e.at, end: e.end!, title: e.title.slice(0, 80) }));
+        .map((e) => ({ id: e.id, start: e.at, end: e.end!, title: e.title.slice(0, 80) }));
       readAt = Date.now();
     } catch {}
     listeners.forEach((fn) => fn());
@@ -151,7 +153,7 @@ export function gather(now = Date.now(), { cap = 3 }: { cap?: number } = {}): A.
   // Fixed times: your own events and the life log's calendars, today to a week ahead.
   const mid = S.parseKey(today).getTime();
   for (const o of S.eventsBetween(mid, mid + 8 * DAY_MS)) if (!o.allDay && o.end > o.start && o.status !== 'no') busy.push({ start: o.start, end: o.end, title: o.title });
-  for (const b of cap >= 2 ? logBusy : []) if (!busy.some((x) => x.start === b.start && x.title === b.title)) busy.push(b);
+  for (const b of cap >= 2 ? liveBusy() : []) if (!busy.some((x) => x.start === b.start && x.title === b.title)) busy.push(b);
   const nights = cap < 3 ? [] : (INS.peek()?.signals || []).filter((d) => typeof d.sleepMin === 'number').map((d) => ({ day: d.day, min: d.sleepMin! }));
   return {
     today,
@@ -183,8 +185,8 @@ export function priorities(now = Date.now()): PR.Grid {
   const mid = S.parseKey(today).getTime();
   // Events already over (this morning's meeting) are done, not still to come.
   const over = (start: number, end: number, allDay = false) => (allDay ? false : (end > start ? end : start) <= now);
-  for (const o of S.eventsBetween(mid, mid + (PR.HORIZON + 1) * DAY_MS)) if (!over(o.start, o.end, o.allDay)) items.push({ id: `e:${o.id}:${o.key}`, kind: 'event', title: o.title, day: S.keyOf(new Date(o.start)) });
-  for (const b of logBusy) if (b.start >= mid && !over(b.start, b.end)) items.push({ id: `l:${b.title}:${b.start}`, kind: 'event', title: b.title, day: S.keyOf(new Date(b.start)) });
+  for (const o of S.eventsBetween(mid, mid + (PR.HORIZON + 1) * DAY_MS)) if (!over(o.start, o.end, o.allDay) && o.status !== 'no') items.push({ id: `e:${o.id}:${o.key}`, kind: 'event', title: o.title, day: S.keyOf(new Date(o.start)) });
+  for (const b of liveBusy()) if (b.start >= mid && !over(b.start, b.end)) items.push({ id: `l:${b.title}:${b.start}`, kind: 'event', title: b.title, day: S.keyOf(new Date(b.start)) });
   for (const g of S.activeGoals()) for (const m of g.milestones) if (!m.done && m.due) items.push({ id: `m:${m.id}`, kind: 'milestone', title: m.title, day: m.due, note: `For ${g.title}` });
   for (const d of Object.values(st.debts)) if (!d.gone && !d.settled && d.dir === 'owe') items.push({ id: `d:${d.id}`, kind: 'debt', title: `Pay ${d.who} back ${money(leftOf(d), d.cur)}`, ...(d.due ? { day: d.due } : {}), ...(d.what ? { note: d.what } : {}) });
   return PR.grid(items, today);
@@ -276,7 +278,7 @@ export function contextFor(cap: number): { text: string; tier: number } {
     const plan = A.planDay(input);
     const warns = A.warnings(input);
     if (!plan.blocks.length && !warns.length) return { text: '', tier: 1 };
-    const fromLog = cap >= 2 && logBusy.some((b) => plan.blocks.some((x) => x.kind === 'fixed' && x.start === b.start && x.title === b.title));
+    const fromLog = cap >= 2 && liveBusy().some((b) => plan.blocks.some((x) => x.kind === 'fixed' && x.start === b.start && x.title === b.title));
     const sensitive = cap >= 3 && (warns.some((w) => w.kind !== 'deadline') || A.shortNight(input.nights, input.today) != null || input.wake != null);
     return { text: A.planText(plan, warns), tier: sensitive ? 3 : fromLog ? 2 : 1 };
   } catch {

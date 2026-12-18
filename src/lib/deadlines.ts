@@ -323,8 +323,10 @@ export function togetherText(t: Together, details: boolean): { title: string; bo
 // ---------- your own events' reminders, outside the quiet hours
 
 export function ownReminders(events: CalEvents, now: number, until: number, quiet: Quiet | null = null): Reminder[] {
-  if (!quiet) return reminders(events, now, until);
-  return reminders(events, now - DAY_MS, until + DAY_MS)
+  // Not going: no reminders for it.
+  const going = Object.values(events).some((e) => e.status === 'no') ? Object.fromEntries(Object.entries(events).filter(([, e]) => e.status !== 'no')) : events;
+  if (!quiet) return reminders(going, now, until);
+  return reminders(going, now - DAY_MS, until + DAY_MS)
     .map((r) => ({ ...r, at: outsideQuiet(r.at, r.allDay ? r.start + DAY_MS - MIN : r.start, quiet, { starts: !r.allDay, made: events[r.id]?.at || 0 }) }))
     .filter((r) => r.at > now && r.at <= until)
     .sort((a, b) => a.at - b.at || a.tag.localeCompare(b.tag));

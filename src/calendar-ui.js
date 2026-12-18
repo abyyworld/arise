@@ -29,7 +29,7 @@ import * as DUE from './deadlines';
 import * as WR from './web-reminders';
 import * as BREMIND from './life/browser-remind';
 import { here as browserLinked } from './life/browser-link';
-import { linkedOf, wordsFor } from './lib/deadlines';
+import { dueOf, linkedOf, wordsFor } from './lib/deadlines';
 import './styles/calendar.css';
 
 export const VIEW = 'calendar';
@@ -134,7 +134,7 @@ function itemsBetween(from, to) {
   const b = startOf(to);
   const out = [];
   if (!cal.hide.has('own')) {
-    for (const o of S.eventsBetween(a, b)) out.push({ src: 'own', id: o.id, key: o.key, start: o.start, end: o.end, allDay: o.allDay, day: o.day, lastDay: o.lastDay, title: o.title, color: o.color, repeats: o.repeats, location: o.location });
+    for (const o of S.eventsBetween(a, b)) out.push({ src: 'own', id: o.id, key: o.key, start: o.start, end: o.end, allDay: o.allDay, day: o.day, lastDay: o.lastDay, title: o.title, color: o.color, repeats: o.repeats, location: o.location, no: o.status === 'no' });
   }
   if (!cal.hide.has('todo')) {
     for (const t of Object.values(S.state.todos)) {
@@ -144,7 +144,7 @@ function itemsBetween(from, to) {
     }
   }
   if (linked.range === `${from}|${to}`) {
-    for (const e of linked.list) {
+    for (const e of S.notStoodIn(linked.list)) {
       const src = linkedSource(e);
       if (cal.hide.has(src)) continue;
       const allDay = e.meta?.allDay === true;
@@ -182,7 +182,7 @@ function soonItems() {
   const keep = linked;
   linked = { range: `${from}|${to}`, list: soon.day === from ? soon.list : [] };
   try {
-    return itemsBetween(from, to).filter((i) => !i.done);
+    return itemsBetween(from, to).filter((i) => !i.done && !i.no); // not a cancelled one
   } finally {
     linked = keep;
   }
@@ -212,8 +212,8 @@ function itemButton(i, { cls = 'cal-item', showWhen = true } = {}) {
   const act = i.src === 'own' ? `data-act="cal-ev" data-id="${esc(i.id)}" data-key="${esc(i.key)}"` : i.src === 'todo' ? `data-act="todo-edit" data-id="${esc(i.id)}"` : `data-act="cal-linked" data-id="${esc(i.id)}"`;
   const own = i.src === 'own' ? S.state.events[i.id] : null;
   const off = PLANUI.tagOf(own); // a plan with someone, called off
-  const label = `${i.title}, ${whenText(i)}${i.src === 'todo' ? ', to-do' : ''}${i.done ? ', done' : ''}${off ? `, ${off.toLowerCase()}` : PLANUI.isShared(own) ? ', shared' : ''}`;
-  return `<button class="${cls} c-${esc(i.color)}${i.done ? ' done' : ''}${off ? ' cancelled' : ''}" ${act} aria-label="${esc(label)}">${showWhen ? `<span class="cal-when">${esc(i.allDay ? 'All day' : clock(i.start))}</span> ` : ''}<span class="cal-what">${esc(i.title)}</span></button>`;
+  const label = `${i.title}, ${whenText(i)}${i.src === 'todo' ? ', to-do' : ''}${i.done ? ', done' : ''}${off ? `, ${off.toLowerCase()}` : i.no ? ', not going' : PLANUI.isShared(own) ? ', shared' : ''}`;
+  return `<button class="${cls} c-${esc(i.color)}${i.done ? ' done' : ''}${off || i.no ? ' cancelled' : ''}" ${act} aria-label="${esc(label)}">${showWhen ? `<span class="cal-when">${esc(i.allDay ? 'All day' : clock(i.start))}</span> ` : ''}<span class="cal-what">${esc(i.title)}</span></button>`;
 }
 
 function toolbar() {
@@ -557,7 +557,7 @@ export async function calendarCount(k) {
   if (!hasLifeStore()) return own;
   const from = parse(k).getTime();
   const to = parse(S.addDays(k, 1)).getTime();
-  return own + (await L.eventsBetween(from, to, { sources: ['calendar', 'mac'], kinds: ['event'], limit: 500 })).length;
+  return own + S.notStoodIn(await L.eventsBetween(from, to, { sources: ['calendar', 'mac'], kinds: ['event'], limit: 500 })).length;
 }
 
 // ---------- the event sheet
@@ -671,7 +671,8 @@ function sheetHTML() {
   const choices = [...new Set([...EV.REMIND_CHOICES, ...d.remind])].sort((a, b) => a - b);
   const otherZone = d.tz && d.tz !== EV.deviceZone() && !d.allDay;
   return `<div class="ev-sheet" data-id="${esc(id || '')}">
-    <p class="kicker">Your calendar</p><h2 class="display sheet-title">${id ? 'Change event' : 'New event'}</h2>
+    <p class="kicker">Your calendar</p><h2 class="display sheet-title">${id || sheet.of ? 'Change event' : 'New event'}</h2>
+    ${sheet.of || e?.of ? '<p class="muted small">From another calendar. Your changes are kept here, and that calendar stays as it is.</p>' : ''}
     ${repeating ? `<div class="seg" role="group" aria-label="Change">${[['one', 'This time only'], ['all', 'Every time']].map(([v, l]) => `<button type="button" class="${scope === v ? 'on' : ''}" data-act="ev-scope" data-v="${v}" aria-pressed="${scope === v}">${l}</button>`).join('')}</div>` : ''}
     <form data-form="ev-save" class="ev-form" data-allday="${d.allDay ? 1 : 0}" data-repeat="${esc(r.freq)}" data-ends="${ends}">
       <label class="field"><span class="k">Title</span><input id="evTitle" type="text" maxlength="${EV.TITLE_MAX}" value="${esc(d.title)}" autocomplete="off" placeholder="What is it?"></label>
@@ -704,7 +705,7 @@ function sheetHTML() {
       <div class="row wrap">
         <button class="btn primary small" type="submit">Save</button>
         ${scope === 'one' ? '' : `<button class="btn small" type="button" data-act="ev-save-invite">Save and send invite</button>`}
-        ${id ? `<button class="btn ghost small danger" type="button" data-act="ev-del">${scope === 'one' ? 'Delete this time' : 'Delete'}</button>` : ''}
+        ${id && e?.of ? `<button class="btn ghost small" type="button" data-act="ev-unlink">Back to the calendar's version</button>` : id ? `<button class="btn ghost small danger" type="button" data-act="ev-del">${scope === 'one' ? 'Delete this time' : 'Delete'}</button>` : ''}
         <button class="btn ghost small" type="button" data-act="ev-cancel">Cancel</button>
       </div>
     </form>
@@ -787,7 +788,7 @@ function save() {
       S.updateEvent(id, { ...fields, skip: repeat ? e?.skip : undefined, changes: repeat ? e?.changes : undefined });
       savedId = id;
     } else {
-      const made = S.addEvent(fields);
+      const made = S.addEvent(sheet.of ? { ...fields, of: sheet.of } : fields);
       if (!made) {
         toast("That couldn't be saved.");
         return;
@@ -825,9 +826,11 @@ function remove() {
   if (scope === 'one') PLANUI.afterChange(id);
 }
 
-// An event from another calendar: what it is, and where to change it.
+const findLinked = (id) => linked.list.find((x) => x.id === id) || soon.list.find((x) => x.id === id);
+
+// An event from another calendar: what it is, and how to change it here.
 function showLinked(id) {
-  const e = linked.list.find((x) => x.id === id);
+  const e = findLinked(id);
   if (!e) return;
   const src = linkedSource(e);
   const allDay = e.meta?.allDay === true;
@@ -846,8 +849,61 @@ function showLinked(id) {
     ${status ? `<p class="small">Where it stands: ${esc(status)}</p>` : ''}
     ${due ? `<div class="ev-due"><p>${due.done ? 'Done' : esc(due.words)}${!due.done && due.left > 1 ? ` <span class="muted">· ${esc(DUE.leftWords(due.left))}</span>` : ''}</p>${due.canDo ? `<button class="btn small primary" data-act="ev-due-done" data-key="${esc(due.key)}">Done</button>` : ''}</div>` : ''}
     ${e.url ? `<p class="small"><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open the link ${icon('ext')}</a></p>` : ''}
-    <p class="muted small">This comes from ${esc(src === 'phone' ? 'that calendar' : SOURCE_NAME[src])}, so it can only be read here. Change it there.</p>
+    <div class="row wrap">
+      <button class="btn primary small" data-act="cal-linked-edit" data-id="${esc(e.id)}">Edit</button>
+      ${linkedOf(e).status === 'no' ? '' : `<button class="btn ghost small" data-act="cal-linked-off" data-id="${esc(e.id)}">Cancel it</button>`}
+    </div>
+    <p class="muted small">It comes from ${esc(src === 'phone' ? 'that calendar' : src === 'link' ? 'a calendar added by its link' : SOURCE_NAME[src])}. A change here is kept in Arise, on all your devices, and the calendar itself stays as it is.</p>
   </div>`);
+}
+
+// An event from another calendar as one of your own: the same title, times, place, link, where it
+// stands and its deadline. Saved with `of`, so the calendar's one stops showing (lib/events.ts).
+function linkedDraft(e) {
+  const l = linkedOf(e);
+  const allDay = l.allDay;
+  const end = l.end > l.start ? l.end : allDay ? l.start + DAY : l.start + 60 * MIN;
+  const wall = (t) => {
+    const d = new Date(t);
+    return `${keyOf(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const due = dueOf(l);
+  const done = !!DUE.linkedDeadline(e)?.done;
+  return {
+    title: e.title,
+    allDay,
+    start: allDay ? keyOf(new Date(l.start)) : wall(l.start),
+    end: allDay ? keyOf(new Date(end - 1)) : wall(end),
+    location: l.location || '',
+    notes: '',
+    color: 'blue',
+    repeat: null,
+    remind: [],
+    tz: EV.deviceZone(),
+    guests: '',
+    url: l.url || '',
+    status: l.status || '',
+    by: due ? { what: due.what, day: due.day, ...(due.time ? { time: due.time } : {}), ...(done ? { done: Date.now() } : {}) } : null,
+  };
+}
+function editLinked(id) {
+  const e = findLinked(id);
+  if (!e) return;
+  openEditor({ scope: 'all', of: id, draft: linkedDraft(e) });
+}
+// Called off: one of your own, Not going, in its place. Undo takes it back.
+function cancelLinked(id) {
+  const e = findLinked(id);
+  if (!e) return;
+  const d = linkedDraft(e);
+  const made = S.addEvent({ title: d.title, start: d.start, end: d.end !== d.start ? d.end : undefined, allDay: d.allDay || undefined, tz: d.allDay ? undefined : d.tz || undefined, location: d.location || undefined, url: d.url || undefined, status: 'no', remind: [], color: 'blue', of: id });
+  if (!made) return;
+  closeSheet();
+  repaint();
+  toast(`Cancelled "${e.title}". No more reminders for it.`, () => {
+    S.removeEvent(made.id);
+    repaint();
+  });
 }
 
 // ---------- invites
@@ -1017,6 +1073,22 @@ export function handleAction(act, el) {
     case 'cal-linked':
       showLinked(d.id);
       return true;
+    case 'cal-linked-edit':
+      editLinked(d.id);
+      return true;
+    case 'cal-linked-off':
+      cancelLinked(d.id);
+      return true;
+    case 'ev-unlink': {
+      const e = sheet?.id && S.state.events[sheet.id];
+      if (!e) return true;
+      S.removeEvent(e.id);
+      sheet = null;
+      closeSheet();
+      repaint();
+      toast('Back to how the calendar has it.');
+      return true;
+    }
     // A deadline from another calendar: done here, on every device. (Nothing changes there.)
     case 'cal-first-all':
       allFirst = !allFirst;
