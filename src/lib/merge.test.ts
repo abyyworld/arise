@@ -157,9 +157,24 @@ describe('merging two devices', () => {
     const remote = copy({ goals: [goal('fitness', 10)], stamps: { goals: { fitness: NOW - 10 } } });
     const first = merge(local, 0, remote, 1, NOW, { cloudWins: true }).goals;
     expect(first.filter((g) => g.workouts).map((g) => g.id)).toEqual(['fitness']);
-    expect(first.find((g) => g.id === 'intro')!.updated).toBe(NOW);
+    expect(first.find((g) => g.id === 'intro')!.updated).toBe(21); // just after the version it replaces
     const later = merge(local, 2, remote, 1, NOW).goals;
     expect(later.filter((g) => g.workouts).map((g) => g.id)).toEqual(['intro']);
+  });
+
+  it('keeps an edit of the goal that lost the workout plan, made before the merge that took it off', () => {
+    const goal = (id: string, updated: number, title = id) => ({ id, title, category: 'fitness', created: '2026-10-01', updated, status: 'active', workouts: true });
+    const stamps = { goals: { intro: 20, fitness: 10 } };
+    // One device merges (and takes the plan off the intro's goal) after another edited that goal.
+    const merged = merge(copy({ goals: [goal('intro', 20)], stamps }), 0, copy({ goals: [goal('fitness', 50)], stamps }), 1, NOW, { cloudWins: true });
+    const edited = copy({ goals: [goal('intro', 40, 'Read 30 books')], stamps });
+    for (const m of [merge(edited, 40, merged, 1, NOW + 5), merge(merged, 1, edited, 40, NOW + 5)]) {
+      expect(m.goals.find((g) => g.id === 'intro')!.title).toBe('Read 30 books');
+      expect(m.goals.filter((g) => g.workouts).map((g) => g.id)).toEqual(['fitness']);
+    }
+    // A copy from before the merge, not edited since, doesn't undo it.
+    const old = merge(copy({ goals: [goal('intro', 20)], stamps }), 20, merged, 1, NOW + 5);
+    expect(old.goals.find((g) => g.id === 'intro')!.workouts).toBeUndefined();
   });
 
   it('keeps when the workout plan was on, however old', () => {
