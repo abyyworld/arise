@@ -62,6 +62,7 @@ import { calendarReminders, initDeadlines, onDeadlinesChange } from './deadlines
 import { initNeeds, onNeedsChange } from './needs';
 import * as CAL from './calendar-ui.js';
 import * as BREMIND from './life/browser-remind';
+import * as VAULT from './connect/vault-link';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -2073,6 +2074,12 @@ document.addEventListener('click', async (e) => {
       closeSheet();
       go(d.v);
       break;
+    case 'go-account': // Settings, at the account
+      closeSheet();
+      go('settings');
+      $('#accountPanel')?.scrollIntoView({ block: 'center' });
+      $('#accountPanel input, #accountPanel button')?.focus({ preventScroll: true });
+      break;
     case 'start': {
       closeSheet();
       if (a) {
@@ -2859,6 +2866,8 @@ S.onSave(() => {
 initJournalNotes();
 // Linked accounts (Settings, Your life) sync on opening and every few minutes while open.
 CONNECT.initConnect();
+VAULT.initVault(); // calendar links and the GitHub key, kept in the account
+SYNC.onSynced(() => VAULT.reconcile()); // the account's copy came in
 // Their sign-ins belong to the person whose data this is: signing out with the data removed, or
 // another account's data replacing it, forgets them like "Erase all data" does.
 S.onReset(() => CONNECT.forgetAll());

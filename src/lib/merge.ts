@@ -22,6 +22,7 @@ import { mergeMoneyCats } from './money';
 import { mergeEvents } from './events';
 import { mergeDecisions, mergeDismissed } from './decisions';
 import { mergeOwnStorage } from './own-storage';
+import { mergeVault } from './vault';
 import { mergeChat, mergeChatNames } from './chats';
 
 export type CloudCopy = Omit<State, 'active' | 'updatedAt'>;
@@ -253,6 +254,7 @@ export function merge(local: CloudCopy, localAt: number, remote: CloudCopy, remo
     decisions: mergeDecisions(local.decisions, remote.decisions, now),
     dismissed: mergeDismissed(local.dismissed, remote.dismissed, now),
     storage: mergeOwnStorage(local.storage, remote.storage),
+    vault: mergeVault(local.vault, remote.vault),
     placeNames: mergePlaceNames(local.placeNames, remote.placeNames, now),
     people: mergePeople(local.people, remote.people, now),
     moneyCats: mergeMoneyCats(local.moneyCats, remote.moneyCats, now),

@@ -14,9 +14,10 @@
 //     private one is read with the key from Accounts, GitHub (Contents: Read-only), which never goes
 //     anywhere but GitHub.
 //
-// The link is a secret (anyone with it can read the calendar). It stays on this device like the
-// linked accounts' sign-ins (state.ts): in localStorage, never synced, never in a backup, gone
-// with "Erase all data", and never written to a log or shown in full.
+// The link is a secret (anyone with it can read the calendar). On this device it's in localStorage;
+// with an account it's also kept in the account, end-to-end encrypted (lib/vault.ts, through the
+// `kept` hook, connect/vault-link.ts), so every device signed in has it. Never in a backup, gone
+// from the device with "Erase all data", and never written to a log or shown in full.
 
 import { CALENDAR } from '../calendar-config';
 import * as ICS from './ics';
@@ -137,6 +138,17 @@ export function addFeed({ name, url, helper = false }: { name: string; url: stri
   const clean = name.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 80);
   const f = cleanFeed({ id: newId(), name: clean || hostOf(link), named: !!clean, url: link, helper, added: now })!;
   store([...list, f]);
+  hooks.kept(f.id, f);
+  return f;
+}
+
+// One kept in the account comes to this device, with the same id.
+export function restoreFeed(id: string, k: { name: string; named: boolean; url: string; helper: boolean; added: number }): Feed | null {
+  const list = feeds();
+  if (list.length >= MAX_FEEDS || list.some((f) => f.id === id || f.url === feedUrl(k.url))) return null;
+  const f = cleanFeed({ id, ...k });
+  if (!f) return null;
+  store([...list, f]);
   return f;
 }
 
@@ -149,6 +161,7 @@ export function renameFeed(id: string, name: string): boolean {
   f.seen = ''; // its events carry the name: read it again
   f.next = 0;
   put(f);
+  hooks.kept(f.id, f);
   return true;
 }
 
@@ -160,12 +173,14 @@ export function setHelper(id: string, on: boolean) {
   f.fails = 0;
   f.error = '';
   put(f);
+  hooks.kept(f.id, f);
 }
 
 // Takes the calendar off the list, and its events out of the life log.
-export async function removeFeed(id: string): Promise<void> {
+export async function removeFeed(id: string, { here = false } = {}): Promise<void> {
   stopped.add(id);
   store(feeds().filter((f) => f.id !== id));
+  if (!here) hooks.kept(id, null); // (here: it was removed on another device)
   await running.get(id)?.catch(() => {});
   const ids = await IDS.list(key(id));
   if (ids.length) {
@@ -226,7 +241,7 @@ export function gitFile(url: string): { repo: string; ref: string; path: string 
 }
 
 async function fromGit(g: { repo: string; ref: string; path: string }): Promise<string> {
-  const token = STATE.load('github').auth.token || '';
+  const token = STATE.load('github').auth.token || hooks.token();
   const enc = (s: string) => s.split('/').map(encodeURIComponent).join('/');
   const res = await request({
     url: `https://api.github.com/repos/${enc(g.repo)}/contents/${enc(g.path)}?ref=${encodeURIComponent(g.ref)}`,
@@ -287,7 +302,8 @@ export const due = (f: Feed, now = Date.now()) => now >= f.next && now - f.last 
 
 const running = new Map<string, Promise<void>>();
 const stopped = new Set<string>(); // removed (or erased) while a read may still be going
-let hooks = { render: () => {}, toast: (_msg: string) => {} };
+// `kept`: the calendar was added, renamed or changed (its feed), or removed (null).
+let hooks = { render: () => {}, toast: (_msg: string) => {}, kept: (_id: string, _f: Feed | null) => {}, token: () => '' };
 export const busy = (id: string) => running.has(id);
 
 async function run(id: string, now: number, manual: boolean) {

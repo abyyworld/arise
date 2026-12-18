@@ -72,7 +72,9 @@ const TIMEOUT = 45_000;
 // 20: your own trackers (lib/trackers.ts), which 1.41 would drop.
 // 21: an event's link, where it stands and what to do by when (lib/events.ts url, status, by), and
 // the reminder settings (settings.calRemind, settings.quietAll), which an older app would drop.
-export const SCHEMA = 21;
+// 22: calendar links and the GitHub key kept in the account (vault, lib/vault.ts), which 1.43 would
+// drop.
+export const SCHEMA = 22;
 
 interface Meta {
   uid?: string;

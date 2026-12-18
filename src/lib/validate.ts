@@ -25,6 +25,7 @@ import { cleanEvents, type CalEvents } from './events';
 import { cleanDecisions, cleanDismissed, type Decisions, type Dismissed } from './decisions';
 import { cleanTopics, type Topic } from './nudge-topics';
 import { cleanOwnStorage, type OwnStorage } from './own-storage';
+import { cleanVault, type Vault } from './vault';
 import { cleanPlaceNames, type PlaceNames } from './place-names';
 import { cleanPeople, type People } from './people';
 import { cleanMoneyCats, type MoneyCats } from './money';
@@ -502,6 +503,7 @@ export interface State {
   decisions: Decisions; // choices asked about, and how they went (lib/decisions.ts)
   dismissed: Dismissed; // early warnings put away (lib/ahead.ts)
   storage: OwnStorage | null; // the Player's own storage for photos and files (lib/own-storage.ts)
+  vault: Vault; // calendar links and the GitHub key, kept in the account (lib/vault.ts)
   placeNames: PlaceNames; // their names for places, by a rounded spot (lib/place-names.ts)
   people: People; // who to keep in touch with, their dates, who to hide (lib/people.ts)
   moneyCats: MoneyCats; // their own categories for merchants on the Money screen (lib/money.ts)
@@ -550,6 +552,7 @@ export function cleanState(raw: unknown, defaults: Settings): State {
     decisions: cleanDecisions(d.decisions),
     dismissed: cleanDismissed(d.dismissed),
     storage: cleanOwnStorage(d.storage),
+    vault: cleanVault(d.vault),
     placeNames: cleanPlaceNames(d.placeNames),
     people: cleanPeople(d.people),
     moneyCats: cleanMoneyCats(d.moneyCats),
