@@ -140,7 +140,7 @@ describe('times, changes and the calendar', () => {
     await vi.waitFor(() => expect($('[data-d="2026-11-20"] .dot.ev')).not.toBeNull());
     expect($('[data-d="2026-11-20"]')!.getAttribute('aria-label')).toContain('1 to do, 2 in your calendar');
     // Today: nothing on the day itself, but what's still to do with no day.
-    expect(text('#calDay')).toContain('No to-dos on this day.');
+    expect(text('#calDay')).not.toContain('No to-dos on this day.'); // an empty kind isn't listed as empty
     expect(titles('#calDay .later .qtitle')).toEqual(['Pay rent']);
     $('[data-d="2026-11-20"]')!.click();
     expect(titles('#calDay > .qlist:not(.later) .qtitle')).toEqual(['Call mum']);
@@ -149,7 +149,7 @@ describe('times, changes and the calendar', () => {
     expect(text('#calDay .cal-events')).not.toContain('New goal'); // Arise's own aren't calendar events
     // A later day with nothing: what the calendar can and can't show yet.
     $('[data-d="2026-11-25"]')!.click();
-    expect(text('#calDay')).toContain('Nothing coming up from your calendar.');
+    expect(text('#calDay')).toContain('Nothing on this day.');
     $('[data-d="2026-11-20"]')!.click();
     addTodo('Buy flowers', '', '18:00');
     expect(Object.values(S.state.todos).find((t) => t.title === 'Buy flowers')).toMatchObject({ day: '2026-11-20', time: '18:00' });
@@ -189,30 +189,45 @@ describe('the top of Today', () => {
     await vi.waitFor(() => expect(titles('#firstLeft b')).toEqual(['Call mum']));
   });
 
-  it('says the date and the day at a glance under it, and keeps the page title for screen readers', async () => {
+  it('says the date under it, keeps the page title for screen readers, and counts nothing', async () => {
     await boot({ a: { id: 'a', title: 'Pay rent', created: at, at }, b: { id: 'b', title: 'Call mum', created: at, at } });
-    expect(text('.hero-date')).toBe(new Date(2026, 10, 13).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
-    expect(text('.hero-glance')).toContain('2 to-dos');
-    expect(text('.hero-glance')).not.toContain('quest'); // no goal, so no quests to count
-    await vi.waitFor(() => expect(text('#heroCal')).toBe('0'));
+    expect(text('.day-date')).toBe(new Date(2026, 10, 13).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
     expect(text('h1')).toBe('Today'); // still there, only hidden from view
-    $('.hero-glance [data-v="calendar"]')!.click();
-    await vi.waitFor(() => expect(text('h1')).toBe('Calendar'));
+    // The to-dos are on the page themselves, not a number to tap.
+    expect(document.querySelectorAll('.cols #todoCard [data-todo]')).toHaveLength(2);
+    expect($('.hero-glance')).toBeNull();
   });
 
-  it('picks an atmosphere from a small menu, which closes with a tap elsewhere', async () => {
+  it('picks an atmosphere in Settings, under Look', async () => {
     await boot();
-    expect($('#atmoMenu')).toBeNull();
-    $('.atmo-btn')!.click();
-    await vi.waitFor(() => expect($('#atmoMenu')).not.toBeNull());
-    expect($('.atmo-btn')!.getAttribute('aria-expanded')).toBe('true');
-    expect([...document.querySelectorAll('#atmoMenu [data-act="bg"]')].map((b) => b.textContent!.trim())).toEqual(['Plain', 'Sunrise', 'Night sky', 'Aurora', 'Dawn', 'Sea', 'Forest', 'Dusk']);
-    $('#atmoMenu [data-v="stars"]')!.click();
+    expect($('[data-act="bg"]')).toBeNull(); // not on Today
+    $('#tabs [data-v="settings"]')!.click();
+    await vi.waitFor(() => expect($('#lookPanel')).not.toBeNull());
+    expect([...document.querySelectorAll('#lookPanel [data-act="bg"]')].map((b) => b.textContent!.trim())).toEqual(['Plain', 'Sunrise', 'Night sky', 'Aurora', 'Dawn', 'Sea', 'Forest', 'Dusk']);
+    $('#lookPanel [data-v="stars"]')!.click();
     await vi.waitFor(() => expect(document.documentElement.dataset.bg).toBe('stars'));
     expect(localStorage.getItem('arise-bg')).toBe('stars');
-    expect($('#atmoMenu')).not.toBeNull(); // stays open to try another
-    $('#todoCard')!.click();
-    await vi.waitFor(() => expect($('#atmoMenu')).toBeNull());
+    expect($('#lookPanel [data-v="stars"]')!.getAttribute('aria-pressed')).toBe('true'); // still there to try another
     document.documentElement.removeAttribute('data-bg');
+  });
+
+  it('asks someone new what is on their mind, and only them', async () => {
+    await boot();
+    expect(text('#firstTitle')).toBe("What's on your mind?");
+    expect(text('.first-go')).toBe('Write');
+  });
+
+  it('brings a first to-do onto the page by itself, out from under More', async () => {
+    const { S } = await boot();
+    expect($('.more-box #todoCard')).not.toBeNull();
+    expect($('.cols #todoCard')).toBeNull();
+    const day = S.todayKey();
+    const box = $('#captureIn') as HTMLTextAreaElement;
+    box.value = 'Pay rent today';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    $('[data-act="capture-kind"][data-v="todo"]')!.click();
+    box.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect($('.cols #todoCard [data-todo]')).not.toBeNull());
+    expect(S.todosFor(day).open).toHaveLength(1);
   });
 });

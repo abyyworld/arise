@@ -91,10 +91,25 @@ describe('Settings in groups', () => {
     expect(isOpen('aheadPanel')).toBe(false); // found, not opened by hand: folded again
   });
 
-  it('opens the panel a link elsewhere points to', () => {
+  it('starts a phone as the names, and opens one group at a time', () => {
+    page();
+    const on = () => [...document.querySelectorAll('.set-group.on')].map((g) => g.id);
+    expect(on()).toEqual([]);
+    const name = (id: string) => document.querySelector(`#set-${id} .set-group-title > button`)!;
+    fire('click', name('coach'));
+    expect(on()).toEqual(['set-coach']);
+    expect(name('coach').getAttribute('aria-expanded')).toBe('true');
+    fire('click', document.querySelector('.set-index [data-v="safe"]')!);
+    expect(on()).toEqual(['set-safe']);
+    fire('click', name('safe'));
+    expect(on()).toEqual([]);
+  });
+
+  it('opens the panel a link elsewhere points to, and its group', () => {
     page();
     expect(openPanel('accountPanel')).toBe(document.getElementById('accountPanel'));
     expect(isOpen('accountPanel')).toBe(true);
+    expect(document.getElementById('set-safe')!.classList.contains('on')).toBe(true);
     expect(openPanel('noSuchPanel')).toBeNull();
   });
 });

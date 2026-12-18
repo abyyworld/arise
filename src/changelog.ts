@@ -6,8 +6,9 @@ export const CHANGES: { version: string; notes: string[] }[] = [
   {
     version: '1.46.0',
     notes: [
-      'A calmer, smoother Arise. Settings is now in short groups you open one at a time, with a box to find any setting.',
-      'Today asks less of you: buttons show when you point at a row, and offers like Make a tracker wait in one line at the end.',
+      'A much simpler Arise. Today shows only what you have: your day, how you feel, what\'s to do, and one message at a time. Everything else waits behind one word, More.',
+      'New here? Today asks one thing: what\'s on your mind. Say it or write it, and Arise puts it in the right place.',
+      'Settings starts as five names, with a box to find any setting. Calendar, Days and Me lost their empty boxes and repeated notes, and keep their extras under More.',
       'Things move with you. Sheets open from where you tapped, and on a phone you can pull one down to close it. The line under the menu slides to where you are.',
       'Tick a to-do and it fills in, gets crossed out and slides to its new place. A new event shows only what you need, with the rest folded until you want it.',
       'On Me, point at a number\'s small chart, or drag along it on a phone, to see any day of the last two weeks.',

@@ -1055,29 +1055,13 @@
 /* ---------- Today: the hero at the top */
 
 [data-theme='arise'] .hero { position: relative; text-align: center; padding: 28px 12px 18px; display: grid; justify-items: center; gap: 8px; }
-[data-theme='arise'] .hero-date { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sun); margin: 0; }
-[data-theme='arise'] .hero-hi { font: 700 clamp(2rem, 5.2vw, 3.4rem) / 1.05 var(--font-display); letter-spacing: -0.035em; margin: 2px 0 0; color: var(--text); text-wrap: balance; }
-[data-theme='arise'] .hero-name { background: linear-gradient(100deg, var(--sun-icon), #ff8a6b 55%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-[data-theme='arise'] .hero-sub { color: var(--text-2); font-size: 1.02rem; margin: 0; max-width: 34rem; text-wrap: balance; }
-[data-theme='arise'] .hero-glance { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; margin-top: 14px; }
-[data-theme='arise'] .hero-glance > * { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 18px; background: none; border: 0; color: var(--text-2); font: inherit; font-size: 0.92rem; cursor: pointer; border-radius: 12px; }
-[data-theme='arise'] .hero-glance > * + * { border-left: 1px solid var(--line-strong); border-radius: 0; }
-[data-theme='arise'] .hero-glance b { font: 700 1.35rem/1 var(--font-num); color: var(--text); }
-[data-theme='arise'] .hero-glance > *:hover b { color: var(--accent); }
-[data-theme='arise'] .hero-tools { position: absolute; top: 10px; right: 6px; }
 [data-theme='arise'] .page-head.hero-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [data-theme='arise'] .has-hero .glance-hi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 560px) {
   [data-theme='arise'] .hero { padding-top: 58px; }
-  [data-theme='arise'] .hero-tools { top: 8px; right: 0; }
-  [data-theme='arise'] .hero-glance > * { padding: 6px 10px; }
 }
 
 /* The atmosphere picker (a small menu from the hero) */
-[data-theme='arise'] .atmo-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--card) 70%, transparent); color: var(--text-2); font: inherit; font-size: 0.85rem; cursor: pointer; }
-[data-theme='arise'] .atmo-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(280px, 86vw); text-align: left; padding: 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--line-strong); box-shadow: var(--shadow-2); }
-[data-theme='arise'] .atmo-menu .label { margin: 0 0 8px; }
-[data-theme='arise'] .atmo-menu .bgs { margin: 0 0 10px; }
 .bg-plain .bg-swatch { background: var(--bg); }
 .bg-sunrise .bg-swatch { background: radial-gradient(70% 60% at 50% 110%, rgba(255, 176, 72, 0.95), rgba(255, 120, 90, 0.5) 45%, rgba(60, 70, 120, 0.6)); }
 .bg-stars .bg-swatch { background: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 55% 70%, #ffe2a8, transparent), radial-gradient(1px 1px at 30% 80%, #fff, transparent), #0d1220; }

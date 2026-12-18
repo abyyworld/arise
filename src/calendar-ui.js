@@ -12,6 +12,7 @@
 // both on the device only.
 
 import { glide } from './motion.js';
+import { moreBox } from './more.js';
 import * as S from './store';
 import * as L from './life/log';
 import * as EV from './lib/events';
@@ -86,6 +87,7 @@ const SOURCES = [
   ['link', 'By link'],
 ];
 const LINKED = ['google', 'outlook', 'phone', 'link'];
+const met = new Set(); // the other calendars something has come from
 
 function loadPrefs() {
   try {
@@ -236,6 +238,11 @@ function toolbar() {
   }
   const unit = { month: 'month', week: 'week', day: 'day', list: '30 days' }[cal.view];
   const sources = SOURCES.filter(([s]) => !LINKED.includes(s) || hasLifeStore());
+  // The Arise look: only calendars something has come from (or that are off), and nothing to pick
+  // from until there's another calendar.
+  for (const e of [...linked.list, ...soon.list]) met.add(linkedSource(e));
+  const there = isSystem() ? sources : sources.filter(([s]) => !LINKED.includes(s) || cal.hide.has(s) || met.has(s));
+  const pick = isSystem() || cal.hide.size || there.some(([s]) => LINKED.includes(s)) ? there : [];
   return `<div class="cal-bar">
       <h2 class="cal-title" aria-live="polite">${esc(title)}</h2>
       <div class="cal-nav">
@@ -248,7 +255,7 @@ function toolbar() {
         <button class="btn small primary" data-act="cal-new">${icon('up')} New event</button>
       </div>
     </div>
-    <div class="cal-filters" role="group" aria-label="Show">${sources.map(([s, l]) => `<button class="cal-chip" data-act="cal-filter" data-v="${s}" aria-pressed="${!cal.hide.has(s)}">${swatch(s === 'own' ? 'blue' : s)}${esc(l)}</button>`).join('')}</div>`;
+    <div class="cal-filters" role="group" aria-label="Show"${pick.length ? '' : ' hidden'}>${pick.map(([s, l]) => `<button class="cal-chip" data-act="cal-filter" data-v="${s}" aria-pressed="${!cal.hide.has(s)}">${swatch(s === 'own' ? 'blue' : s)}${esc(l)}</button>`).join('')}</div>`;
 }
 
 // ---------- month
@@ -328,6 +335,7 @@ function dayHTML(items) {
   const overdue = k === today && !cal.hide.has('todo') ? S.todosFor(k).open.filter((t) => !t.day || t.day < k) : [];
   const evs = here.filter((i) => LINKED.includes(i.src));
   const anyLinked = LINKED.some((s) => !cal.hide.has(s));
+  const quiet = !isSystem(); // the Arise look says an empty day once, not a line for each kind
   return `<section class="panel todos" id="calDay">
     <div class="panel-title">${icon('days')}<span>${esc(dayText(k, today))}</span><button class="link small cal-add" data-act="cal-new" data-d="${k}">${icon('up')} Event</button></div>
     ${
@@ -335,15 +343,18 @@ function dayHTML(items) {
         ? ''
         : own.length
           ? `<ul class="cal-list">${own.map((i) => `<li>${itemButton(i)}</li>`).join('')}</ul>`
-          : '<p class="muted small">No events of your own on this day.</p>'
+          : quiet
+            ? ''
+            : '<p class="muted small">No events of your own on this day.</p>'
     }
-    ${cal.hide.has('todo') ? '' : todos.length ? `<ul class="qlist">${todos.map((t) => todoRow(t, today, { showDay: false })).join('')}</ul>` : '<p class="muted small">No to-dos on this day.</p>'}
+    ${cal.hide.has('todo') ? '' : todos.length ? `<ul class="qlist">${todos.map((t) => todoRow(t, today, { showDay: false })).join('')}</ul>` : quiet ? '' : '<p class="muted small">No to-dos on this day.</p>'}
+    ${quiet && !own.length && !todos.length && !evs.length && !overdue.length ? '<p class="muted">Nothing on this day.</p>' : ''}
     ${overdue.length ? `<p class="label">Still to do from before, or with no day</p><ul class="qlist later">${overdue.map((t) => todoRow(t, today)).join('')}</ul>` : ''}
     ${cal.hide.has('todo') ? '' : addForm(k)}
     ${
       evs.length
         ? `<p class="label">In your calendar</p><ul class="cal-events">${evs.map((i) => `<li>${itemButton(i, { cls: 'cal-item linked' })}</li>`).join('')}</ul>`
-        : hasLifeStore() && anyLinked
+        : hasLifeStore() && anyLinked && !quiet
           ? `<p class="muted small">${k > today ? "Nothing coming up from your calendar. Google, Outlook and calendars added by their link show what's coming; the iPhone's calendar adds events once they've happened." : 'Nothing from your calendar. Connect it on Setup and connections.'}</p>`
           : ''
     }
@@ -458,6 +469,8 @@ function remindersHTML() {
   const ext = BREMIND.status.on;
   if (!webAlerts() && !ext) {
     if (!WR.supported()) return WR.needsHomeScreen() ? `<p>${esc(WR.HOME_SCREEN)}</p>` : '';
+    // Blocked: only worth saying once there's something to be reminded of.
+    if (WR.permission() === 'denied' && !isSystem() && !soonItems().length) return '';
     return WR.permission() === 'denied' ? `<p>${esc(WR.blockedHelp())}</p>` : '<button data-act="push-toggle">Turn on reminders</button>';
   }
   return `<button data-act="nav" data-v="settings">Reminders on</button><p>${
@@ -485,7 +498,7 @@ function bodyHTML() {
 }
 
 function footHTML() {
-  return `<section class="panel cal-foot">
+  const foot = `<section class="panel cal-foot">
     <div class="row wrap">
       <button class="btn small ghost" data-act="cal-import">${icon('up')} Import a calendar file</button>
       <button class="btn small ghost" data-act="cal-export">${icon('share')} Export your events</button>
@@ -495,6 +508,7 @@ function footHTML() {
     <p class="muted small">A calendar file (.ics) from Google, Outlook or Apple comes in as events of your own. Export gives your events as one file for any calendar app.</p>
     <p class="muted small">${esc(PRIVATE)}</p>
   </section>`;
+  return isSystem() ? foot : moreBox('calendar', foot);
 }
 
 let scrolled = '';
@@ -557,16 +571,6 @@ function slide(n) {
 }
 onTodoChange(repaint);
 DUE.onDeadlinesChange(repaint);
-
-// How many things are on your calendar on day k (your events, and the other calendars' when this
-// build has the life log). For the hero on Today.
-export async function calendarCount(k) {
-  const own = S.eventsOn(k).length;
-  if (!hasLifeStore()) return own;
-  const from = parse(k).getTime();
-  const to = parse(S.addDays(k, 1)).getTime();
-  return own + S.notStoodIn(await L.eventsBetween(from, to, { sources: ['calendar', 'mac'], kinds: ['event'], limit: 500 })).length;
-}
 
 // ---------- the event sheet
 
@@ -1235,5 +1239,6 @@ export function _reset() {
   cal.loaded = false;
   linked = { range: '', list: [] };
   soon = { day: '', list: [] };
+  met.clear();
   sheet = null;
 }

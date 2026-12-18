@@ -1,6 +1,6 @@
-// Settings in the Arise look: its many panels sorted into a few groups, each panel folded to its
-// title and first line until it's opened, an index of the groups on a laptop, and a box to find a
-// setting by its words. The panels themselves are left as they are (the modules that make them,
+// Settings in the Arise look: its many panels sorted into a few groups, one group open at a time,
+// each panel folded to its name until it's opened, an index of the groups on a laptop, and a box to
+// find a setting by its words. The panels themselves are left as they are (the modules that make them,
 // their ids and actions all still work); they're only moved into their group. The System look
 // keeps its two columns.
 
@@ -12,6 +12,7 @@ const GROUPS = [
   ['safe', 'Account, privacy and backups', ['accountPanel', 'lockPanel', 'ownDbPanel', 'updatesPanel'], /^(Account|App lock|Backup|Automatic copy|Your own database|Privacy|App updates|Credits|Danger zone)/],
 ];
 const OPEN_KEY = 'arise-settings-open';
+const GROUP_KEY = 'arise-settings-group';
 
 const titleOf = (p) => (p.querySelector(':scope > .panel-title, :scope > .panel-head, :scope .hub-entry-title, :scope > b') || p).textContent.replace(/\s+/g, ' ').trim();
 // A panel's own name, to remember it open across redraws: its id, else its title.
@@ -32,6 +33,40 @@ const keep = () => {
     sessionStorage.setItem(OPEN_KEY, JSON.stringify([...open]));
   } catch {}
 };
+
+// The one group that's open. On a laptop there's always one, beside the index; on a phone Settings
+// starts as the groups' names, and a name opens its group.
+let group = '';
+try {
+  group = sessionStorage.getItem(GROUP_KEY) || '';
+} catch {}
+const wide = () => !!globalThis.matchMedia?.('(min-width: 900px)').matches;
+function openGroup(id) {
+  group = id;
+  try {
+    sessionStorage.setItem(GROUP_KEY, id);
+  } catch {}
+  showGroup();
+}
+function showGroup() {
+  const all = [...document.querySelectorAll('.set-group')];
+  if (wide() && !all.some((g) => g.id === `set-${group}`)) group = all[0]?.id.slice(4) || '';
+  for (const g of all) {
+    const on = g.id === `set-${group}`;
+    g.classList.toggle('on', on);
+    g.querySelector('.set-group-title > button').setAttribute('aria-expanded', String(on));
+  }
+  // One marker for the index, moved to the open group (settings.css slides it).
+  for (const a of document.querySelectorAll('[data-act="set-jump"]')) {
+    const on = a.dataset.v === group;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+    if (!on) continue;
+    a.closest('ol').style.setProperty('--on-top', `${a.offsetTop}px`);
+    a.closest('ol').style.setProperty('--on-h', `${a.offsetHeight}px`);
+  }
+}
 
 // One panel ready to fold: its title is the button that opens it.
 function fold(p) {
@@ -65,7 +100,7 @@ export function tidySettings(app) {
         .join('')}</ol>
     </nav>
     <div class="set-groups">${GROUPS.filter(([id]) => groups.get(id).length)
-      .map(([id, name]) => `<section class="set-group" id="set-${id}" aria-labelledby="set-${id}-h"><h2 class="set-group-title" id="set-${id}-h">${name}</h2><div class="set-list"></div></section>`)
+      .map(([id, name]) => `<section class="set-group" id="set-${id}" aria-labelledby="set-${id}-h"><h2 class="set-group-title" id="set-${id}-h"><button data-act="set-group" data-v="${id}" aria-expanded="false">${name}</button></h2><div class="set-list"></div></section>`)
       .join('')}<p class="muted small set-none" hidden>No setting has those words.</p></div>`;
   for (const [id, list] of groups) {
     const box = layout.querySelector(`#set-${id} .set-list`);
@@ -88,7 +123,7 @@ export function tidySettings(app) {
     for (const p of again) fold(p);
   });
   for (const list of layout.querySelectorAll('.set-list')) watcher.observe(list, { childList: true, subtree: true });
-  spy(layout);
+  showGroup();
 }
 
 // Changes the page with a soft move where the browser can (the View Transitions API), else at once.
@@ -113,6 +148,8 @@ function toggle(p, to = !p.classList.contains('open')) {
 export function openPanel(id) {
   const p = document.getElementById(id);
   if (!p) return null;
+  const g = p.closest('.set-group');
+  if (g) openGroup(g.id.slice(4));
   if (p.classList.contains('set-fold') && !p.classList.contains('open')) {
     open.add(p.dataset.fold);
     keep();
@@ -120,31 +157,6 @@ export function openPanel(id) {
     p.querySelector(':scope > [role="button"]')?.setAttribute('aria-expanded', 'true');
   }
   return p;
-}
-
-// The group being read lights up in the index.
-let spyObs = null;
-function spy(layout) {
-  spyObs?.disconnect();
-  if (typeof IntersectionObserver === 'undefined') return;
-  const links = new Map([...layout.querySelectorAll('[data-act="set-jump"]')].map((a) => [`set-${a.dataset.v}`, a]));
-  spyObs = new IntersectionObserver(
-    (seen) => {
-      for (const s of seen) {
-        if (!s.isIntersecting) continue;
-        for (const [id, a] of links) a.classList.toggle('on', id === s.target.id);
-        // One marker for the index, moved to the group being read (settings.css slides it).
-        const a = links.get(s.target.id);
-        const ol = a?.closest('ol');
-        if (ol) {
-          ol.style.setProperty('--on-top', `${a.offsetTop}px`);
-          ol.style.setProperty('--on-h', `${a.offsetHeight}px`);
-        }
-      }
-    },
-    { rootMargin: '-30% 0px -60% 0px' },
-  );
-  for (const g of layout.querySelectorAll('.set-group')) spyObs.observe(g);
 }
 
 // Only the panels with every word typed, opened; nothing typed shows them all as they were.
@@ -169,6 +181,8 @@ function find(text) {
     g.hidden = !shown;
     any ||= shown;
   }
+  // While finding, every group with a match is open.
+  document.querySelector('.set-layout')?.classList.toggle('finding', !!words.length);
   const none = document.querySelector('.set-none');
   if (none) none.hidden = any;
 }
@@ -189,10 +203,13 @@ export function handleSettings(e) {
   const jump = e.target.closest?.('[data-act="set-jump"]');
   if (jump && e.type === 'click') {
     e.preventDefault();
-    const g = document.getElementById(`set-${jump.dataset.v}`);
-    const still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    g?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-    g?.querySelector('h2')?.focus?.({ preventScroll: true });
+    softly(() => openGroup(jump.dataset.v));
+    return true;
+  }
+  const name = e.target.closest?.('[data-act="set-group"]');
+  if (name && e.type === 'click') {
+    const shut = name.dataset.v === group && !wide();
+    softly(() => openGroup(shut ? '' : name.dataset.v));
     return true;
   }
   // "/" goes to the box to find a setting (not while typing somewhere); Escape there clears it.

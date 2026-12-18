@@ -17,6 +17,7 @@ import './styles/pages.css';
 import './styles/settings.css';
 import './styles/motion.css';
 import './styles/calm.css';
+import './styles/more.css';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
 const LATE = 22; // from here the day is done: what's left can wait
@@ -149,10 +150,13 @@ function say(now = Date.now()) {
   }
   if (first) return { title: headline(first.title), why: first.why, go: button(first), key: first.key, more: all.length - 1 };
   const next = marksOf(now)[0];
-  const empty = !hoursNow(now).some((v) => v > 0);
+  // Someone new, with nothing written or connected yet: what to do here, in one line.
+  const used = [S.state.todos, S.state.events, S.state.logs].some((x) => Object.keys(x || {}).length) || S.state.goals.length;
+  if (!next && !used && !hoursNow(now).some((v) => v > 0))
+    return { title: "What's on your mind?", why: 'Say it or write it: a to-do, a date, a thought. Arise puts it in the right place.', go: ['Write', 'data-act="first-write"'], more: 0 };
   return {
     title: next ? `Free until ${hhmm(next.hour)}.` : 'Nothing needs you.',
-    why: next ? next.title : empty ? 'Write anything below. Your days build up here as you go.' : 'The rest of the day is yours.',
+    why: next ? next.title : 'The rest of the day is yours.',
     go: ['Add something', 'data-act="first-write"'],
     more: 0,
   };
