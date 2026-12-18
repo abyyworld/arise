@@ -1458,6 +1458,30 @@ describe("joining the account made again with a device that holds the deleted ac
     });
   }
 
+  it("keeps the new device's edit of its workout goal that hadn't gone up yet when the plan was joined", async () => {
+    const { laptop, plan } = await consoleDeletion();
+    const { tablet, intro: goal } = await remadeAfterIntro({ weighIn: true });
+    await wait();
+    // Edited on the tablet, and still waiting to go up when the laptop joins: the join takes the
+    // workout plan off that goal, which is later than the edit but isn't a change anyone made to it.
+    await on(tablet, () => tablet.S.saveGoal({ ...tablet.S.goalById(goal.id)!, title: 'Read 30 books' }));
+    await wait();
+    await addOK(laptop);
+    for (const d of [tablet, laptop, tablet]) {
+      await on(d, async () => {
+        await d.SYNC.syncNow();
+        expect(d.SYNC.status.error).toBe('');
+      });
+    }
+    for (const d of [tablet, laptop]) {
+      await on(d, () => {
+        expect(d.S.goalById(goal.id)?.title).toBe('Read 30 books');
+        expect(planOf(d).settings).toEqual(plan.settings);
+        expect(d.S.state.goals.filter((g) => g.workouts).map((g) => g.id)).toEqual(['fitness']);
+      });
+    }
+  });
+
   it("keeps the plan's settings and profile when another new device's intro put its weigh-in in the account first", async () => {
     const { laptop, plan } = await consoleDeletion();
     await remadeAfterIntro();

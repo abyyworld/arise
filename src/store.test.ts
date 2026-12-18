@@ -198,6 +198,31 @@ describe('goals', () => {
   });
 });
 
+describe('what a change to a goal is stamped with, for sync', () => {
+  it('is always later than the stamp it replaces, so a delete wins over the copy it was made from', async () => {
+    const S = await fresh();
+    const g = S.saveGoal({ id: 'g1', title: 'Learn Spanish', category: 'learning', quests: [{ id: 'q1', title: 'Study', schedule: { kind: 'daily' } }] })!;
+    // Each tick puts the stamp a little later than the goal; so does a device whose clock is ahead.
+    for (let i = 0; i < 5; i++) S.tick('q1', { done: true });
+    const before = S.state.stamps.goals[g.id];
+    expect(before).toBeGreaterThan(Date.now());
+    S.saveGoal({ ...g, title: 'Speak Spanish' });
+    const saved = S.state.stamps.goals[g.id];
+    expect(saved).toBeGreaterThan(before);
+    S.deleteGoal(g.id);
+    expect(S.state.stamps.goals[g.id]).toBeLessThan(-saved);
+  });
+
+  it("doesn't make the goal the workout plan moved away from look edited just now", async () => {
+    const S = await fresh();
+    const a = S.saveGoal({ id: 'a', title: 'Get strong', category: 'fitness', workouts: true })!;
+    vi.setSystemTime(Date.now() + 60_000);
+    S.saveGoal({ id: 'b', title: 'Run', category: 'fitness', workouts: true });
+    expect(S.goalById('a')).toMatchObject({ title: 'Get strong', updated: a.updated + 1 });
+    expect(S.goalById('a')!.workouts).toBeUndefined();
+  });
+});
+
 describe('XP', () => {
   it('caps workouts at two a day from 2.0 on, and leaves older history as it was', async () => {
     const at = (id: string, date: string, finished: number) => ({ ...session(id, date), finished });

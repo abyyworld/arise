@@ -7,7 +7,7 @@ import type { Plan, Slot, Workout } from './lib/clean';
 import * as G from './lib/goals';
 import * as LC from './lib/life-check';
 import type { Goal, Quest } from './lib/goals';
-import { mergeChat, mergeDaily, neverPlanned, planOn, splicePlanDays } from './lib/merge';
+import { mergeChat, mergeDaily, neverPlanned, planOn, splicePlanDays, withoutPlan } from './lib/merge';
 import * as ST from './lib/study';
 import * as TD from './lib/todos';
 import * as EV2 from './lib/everyday';
@@ -165,9 +165,12 @@ export function adoptState(data: object, { keep = {} }: { keep?: Partial<State> 
 
 // ---------- change stamps (so sync can tell a delete from an add; see lib/merge.ts)
 
+// Always later than the stamp it replaces, which can be ahead of this device's clock (set by `used`,
+// or on a device whose clock is ahead): what's done here, knowing that one, comes after it.
 export function stamp(collection: string, key: string, present: boolean) {
   const m = (state.stamps[collection] ||= {});
-  m[key] = present ? Date.now() : -Date.now();
+  const at = Math.max(Date.now(), Math.abs(m[key] || 0) + 1);
+  m[key] = present ? at : -at;
 }
 
 // ---------- the coach's chats (lib/chats.ts)
@@ -1097,11 +1100,7 @@ export function saveGoal(raw: unknown): Goal | null {
   const at = state.goals.findIndex((g) => g.id === goal.id);
   const wasOn = workoutsOn();
   if (goal.workouts) {
-    state.goals = state.goals.map((g) => {
-      if (g.id === goal.id || !g.workouts) return g;
-      const { workouts: _w, ...rest } = g;
-      return { ...rest, updated: Date.now() };
-    });
+    state.goals = state.goals.map((g) => (g.id === goal.id || !g.workouts ? g : withoutPlan(g)));
   }
   if (at >= 0) state.goals[at] = goal;
   else state.goals.push(goal);

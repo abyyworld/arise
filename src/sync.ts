@@ -17,7 +17,7 @@
 import * as S from './store';
 import * as A from './account';
 import * as LIFE from './life/cloud';
-import { merge, type CloudCopy } from './lib/merge';
+import { merge, withoutPlan, type CloudCopy } from './lib/merge';
 import { seal, open, type Sealed } from './lib/crypto';
 import { SHARE_OFF } from './lib/share';
 import { holdsOwnData as lifeLogHoldsData } from './life/log';
@@ -212,8 +212,7 @@ function joinFreshStart(here: CloudCopy, hereAt: number, account: CloudCopy, now
   const newer = (g: S.Goal): S.Goal => {
     const x = account.goals.find((a) => a.id === g.id && a.updated > g.updated);
     if (!x || !x.workouts || !plan || plan === x.id) return x || g;
-    const { workouts: _w, ...rest } = x;
-    return { ...rest, updated: now };
+    return withoutPlan(x);
   };
   const joined = merge(account, 0, { ...here, goals: here.goals.map(newer) }, hereAt, now, { cloudWins: true });
   const at = (id: string) => {

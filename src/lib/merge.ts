@@ -116,10 +116,18 @@ function mergeEntry(x: BodyEntry | undefined, y: BodyEntry | undefined): BodyEnt
   };
 }
 
+// A goal the workout plan moved away from. Nobody edited it, so it's only just later than the version
+// it's made from: it replaces that one on every device, and an edit made to it meanwhile on another
+// device still wins. (Stamped with the time now, it would undo an edit that hadn't synced yet.)
+export function withoutPlan(g: Goal): Goal {
+  const { workouts: _w, ...rest } = g;
+  return { ...rest, updated: g.updated + 1 };
+}
+
 // Goals: the copy edited last wins for each goal (or the cloud's, with `cloudWins`); a goal
 // deleted on either device stays deleted. Only one goal uses the workout plan: if each device had
 // its own, the cloud's (with `cloudWins`) or the one edited last keeps it.
-function mergeGoals(local: Goal[], remote: Goal[], stamps: Stamps, cloudWins: boolean, now: number): Goal[] {
+function mergeGoals(local: Goal[], remote: Goal[], stamps: Stamps, cloudWins: boolean): Goal[] {
   const byId = new Map<string, Goal>();
   for (const g of [...local, ...remote]) {
     const have = byId.get(g.id);
@@ -140,11 +148,7 @@ function mergeGoals(local: Goal[], remote: Goal[], stamps: Stamps, cloudWins: bo
   const plans = goals.filter((g) => g.workouts);
   if (plans.length < 2) return goals;
   const keep = (cloudWins && plans.find((g) => remoteIds.has(g.id))) || plans.reduce((a, b) => (b.updated > a.updated ? b : a));
-  return goals.map((g) => {
-    if (!g.workouts || g === keep) return g;
-    const { workouts: _w, ...rest } = g;
-    return { ...rest, updated: now };
-  });
+  return goals.map((g) => (!g.workouts || g === keep ? g : withoutPlan(g)));
 }
 
 // Each tick on its own: the later one wins, so unticking on one device carries over too.
@@ -239,7 +243,7 @@ export function merge(local: CloudCopy, localAt: number, remote: CloudCopy, remo
     profile: profile || null,
     customPlan,
     ai: { ...newer.ai, chat, chatNames, daily },
-    goals: mergeGoals(local.goals, remote.goals, stamps, cloudWins, now),
+    goals: mergeGoals(local.goals, remote.goals, stamps, cloudWins),
     checks: mergeChecks(local.checks, remote.checks),
     values: mergeValues(local.values, remote.values),
     study: mergeStudy(local.study, remote.study),
