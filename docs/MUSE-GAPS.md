@@ -9,10 +9,13 @@ code, words, look or names is used.
 
 ## Where Arise is ahead
 
-- **Nobody else can read it.** Both keep your data readable in their maker's cloud. Muse trains on
-  it unless you turn that off, and Meta can still read it until its "confidential" mode ships. Muse
-  has already leaked about 6,800 shared chats through public addresses. Arise seals everything on
-  your device first.
+- **Nobody else can read it, and you can check.** Standard Muse keeps your data readable in Meta's
+  cloud and trains on it unless you turn that off. People can now choose a
+  [confidential mode](https://www.meta.com/en-gb/help/superintelligence/947796291517569/) that Meta
+  says it can't see into (read 14 December 2026: no voice mode, image making or phone calls in it
+  yet). So "nobody can read it" isn't only ours any more. Anyone being able to check is
+  ([CHECK.md](CHECK.md)). Muse has already leaked about 6,800 shared chats through public
+  addresses. Arise seals everything on your device first.
 - **The whole of your life.** Health, sleep, places, sites, apps, chats, money, voice notes,
   files and 30-odd importers. Duet has no health at all, and Muse reads only what its partners
   share.
