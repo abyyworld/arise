@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cloud, resetCloud, restFetch } from './test/fake-firebase';
 import * as L from './lib/plans';
 import type { CalEvent } from './lib/events';
+import { dropTimers } from './test/old-timers';
 
 const XSS = '"><img src=x onerror=alert(1)>';
 const at = Date.UTC(2026, 10, 20, 12);
@@ -35,6 +36,7 @@ for (const target of [document, window]) {
 
 async function open(hash: string) {
   for (const [target, type, fn] of added.splice(0)) target.removeEventListener(type, fn);
+  dropTimers();
   history.replaceState(null, '', `/arise/${hash}`);
   vi.resetModules();
   view = await import('./plan-view');

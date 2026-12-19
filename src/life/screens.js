@@ -39,6 +39,7 @@ import * as KNOW from './know-ui.js';
 import * as AREAUI from './area-ui.js';
 import { isNote } from './reads';
 import * as KY from './knows-you-ui.js'; // How well Arise knows you
+import { moreBox } from '../more.js';
 import * as DAYSUI from '../days-ui.js'; // the land at the top of Days
 import { isSystem } from '../words';
 import * as SENTUI from '../sent-ui.js'; // What was sent to an AI
@@ -288,7 +289,9 @@ function daysHTML(k) {
           <div id="lifeResults">${resultsHTML()}</div>
         </section>
         ${calendarCard()}
-        <p class="days-date"><label for="lifeDate">Go to a day</label><input id="lifeDate" type="date" value="${esc(k)}" max="${esc(today())}"></p>
+        ${moreBox(
+          'days',
+          `<p class="days-date"><label for="lifeDate">Go to a day</label><input id="lifeDate" type="date" value="${esc(k)}" max="${esc(today())}"></p>
         <ul class="panel days-links">
           ${link(`data-act="lookback-open" data-day="${esc(k)}"`, 'Look back', 'This day in other weeks and years')}
           ${link('data-act="nav" data-v="places"', 'Your places', 'Where you were, on a map')}
@@ -298,7 +301,8 @@ function daysHTML(k) {
         </ul>
         ${MUI.panel()}
         ${VOICE.panel()}
-        <p class="small muted days-where">${esc(whereLine())} Your words stay yours.</p>
+        <p class="small muted days-where">${esc(whereLine())} Your words stay yours.</p>`,
+        )}
       </div>
     </div>`;
 }

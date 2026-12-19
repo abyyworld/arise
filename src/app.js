@@ -63,6 +63,10 @@ import { initNeeds, onNeedsChange } from './needs';
 import * as CAL from './calendar-ui.js';
 import * as BREMIND from './life/browser-remind';
 import * as VAULT from './connect/vault-link';
+import * as SETTIDY from './settings-tidy.js';
+import * as MOTION from './motion.js';
+import * as TODAYTIDY from './today-tidy.js';
+import { reveal } from './more.js';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -217,6 +221,7 @@ function render() {
     else b.removeAttribute('aria-current');
   }
   VIEWS[view]();
+  MOTION.arrived(view, app); // the menu's line, and a new screen's headline rising (motion.js)
   updateTimers();
 }
 
@@ -226,7 +231,8 @@ function render() {
 // to write in (first-ui.js). Under it, the day on the left (what Arise saw, how they feel if they
 // want to say, yesterday, the coach's message, a question, and what they keep track of) and what's to
 // do on the right (what needs them, the plan, the workout and quests, to-dos), then You lately, a
-// small line of level and streak, and what matters to them or the quote of the day. On a phone, one
+// small line of level and streak, and what matters to them or the quote of the day. Only what has
+// something in it today stays on the page: the rest waits under More (today-tidy.js). On a phone, one
 // after the other. Nothing to fill in: Arise works the day out from their devices. The System look
 // keeps one column, its status window and the quote. The week of training is on Training.
 function renderToday() {
@@ -252,7 +258,7 @@ function renderToday() {
       </div>
       ${S.workoutsOn() && S.trainingStart() ? `<span class="tag-sys">Week ${S.programWeek(k)}</span>` : ''}
     </header>
-    ${hero ? FIRST.firstHTML() + heroHTML(k) : ''}
+    ${hero ? FIRST.firstHTML() : ''}
     <div class="cols${hero ? ' has-hero' : ''}">
       <div class="col">${main.join('')}</div>
       <div class="col">${side.join('')}</div>
@@ -260,9 +266,9 @@ function renderToday() {
   SYS.afterToday();
   if (hero) {
     FIRST.fillFirst();
-    fillHero(k);
     void TOP.fill();
   }
+  if (hero) TODAYTIDY.tidyToday(app);
   LIFE.fillRecap();
   LIFE.fillDayLine();
   // What Arise saw, once it's worked out: the coach's message without an AI uses it too.
@@ -323,56 +329,18 @@ function greeting() {
   return name ? `${hi}, ${name}` : hi;
 }
 
-// ---------- the heading over the rest of Today (the Arise look): the date and the day at a glance
-// (what's on the calendar, to-dos and quests left), with the atmosphere picker. Worked out on this
-// device.
-
-let atmoOpen = false;
-
-function atmoMenu() {
-  const bg = currentBackground();
-  return `<div class="atmo-menu" id="atmoMenu" role="dialog" aria-label="Atmosphere">
-    <p class="label">Your atmosphere</p>
-    <div class="bgs" role="group" aria-label="Atmosphere">${BACKGROUNDS.map(([v, name]) => `<button class="bg-opt bg-${v} ${bg === v ? 'on' : ''}" data-act="bg" data-v="${v}" aria-pressed="${bg === v}"><span class="bg-swatch" aria-hidden="true"></span><span>${name}</span></button>`).join('')}</div>
-    <button class="toggle-row" data-act="less-motion" aria-pressed="${lessMotion()}"><span><b>Less motion</b></span><span class="switch ${lessMotion() ? 'on' : ''}"></span></button>
-  </div>`;
-}
-
-function heroHTML(k) {
-  const left = S.questsFor(k).filter((x) => !x.done).length;
-  const todos = S.todosFor(k).open.length;
-  return `<section class="rest-head" id="hero">
-    <h2 class="hero-date">${esc(fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
-    <div class="hero-glance">
-      <button data-act="nav" data-v="${CAL.VIEW}"><b id="heroCal">·</b> <span>on your calendar today</span></button>
-      <button data-act="to-todo-card"><b>${todos}</b> <span>${todos === 1 ? 'to-do' : 'to-dos'}</span></button>
-      <button data-act="nav" data-v="goals"><b>${left}</b> <span>${left === 1 ? 'quest' : 'quests'} left</span></button>
-    </div>
-    <div class="hero-tools"><button class="atmo-btn" data-act="atmo-menu" aria-expanded="${atmoOpen}" aria-controls="atmoMenu">Atmosphere</button>${atmoOpen ? atmoMenu() : ''}</div>
-  </section>`;
-}
-
-// The calendar's count, once the life log has it.
-function fillHero(k) {
-  CAL.calendarCount(k)
-    .then((n) => {
-      const b = $('#heroCal');
-      if (!b) return;
-      b.textContent = n == null ? '·' : String(n);
-    })
-    .catch(() => {});
-}
-
 // How they feel, one tap and optional: five faces for today's mood (the check-in's m, with its
 // words read aloud), and a way to write a few words. Nothing else to rate.
 const FACES = ['😞', '🙁', '😐', '🙂', '😄'];
+// The Arise look draws them, in its own line: the same five, only the mouth changes.
+const drawnFace = (i) => `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M11.5 12.5v1.6M20.5 12.5v1.6M10.5 ${21 - (i - 2) * 1.1}Q16 ${21 + (i - 2) * 3.2} 21.5 ${21 - (i - 2) * 1.1}"/></svg>`;
 const noteLabel = (t) => ((t || '').trim() ? 'Your note' : 'Write something');
 function feelRow(k) {
   const log = S.state.logs[k] || {};
   const words = LC.CHECKIN.m.words;
   return `<div class="feel" id="feel">
     <span class="feel-q" id="feelQ">How do you feel?</span>
-    <span class="feel-faces" role="group" aria-labelledby="feelQ">${FACES.map((f, i) => `<button class="feel-btn${log.m === i + 1 ? ' on' : ''}" data-act="feel" data-n="${i + 1}" aria-pressed="${log.m === i + 1}" aria-label="${esc(words[i])}">${f}</button>`).join('')}</span>
+    <span class="feel-faces" role="group" aria-labelledby="feelQ">${FACES.map((f, i) => `<button class="feel-btn${log.m === i + 1 ? ' on' : ''}" data-act="feel" data-n="${i + 1}" aria-pressed="${log.m === i + 1}" aria-label="${esc(words[i])}">${isSystem() ? f : drawnFace(i)}</button>`).join('')}</span>
     <button class="link small feel-write" data-act="feel-write">${noteLabel(log.t)}</button>
   </div>`;
 }
@@ -415,6 +383,7 @@ function dayCard(k) {
       </div>`
     : '';
   return `<section class="panel glance day" id="dayCard">
+    <h2 class="day-date">${esc(fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
     <div class="glance-top">
       ${ring}
       <div class="glance-body">
@@ -1914,8 +1883,11 @@ function renderSettings() {
         </section>
       </div>
     </div>`;
+  if (!isSystem()) SETTIDY.tidySettings(app);
   if (N.isNative) N.permission().then((p) => $('#notifyBlocked')?.toggleAttribute('hidden', p !== 'denied'));
 }
+// Settings' groups: a panel's title opens it, the index jumps, the box finds (settings-tidy.js).
+for (const type of ['click', 'keydown', 'input']) document.addEventListener(type, (e) => view === 'settings' && SETTIDY.handleSettings(e));
 
 // What the app keeps, where, and who can read it. Plain words; kept in step with the README and
 // the full policy (public/privacy.html).
@@ -2073,10 +2045,13 @@ document.addEventListener('click', async (e) => {
     case 'nav':
       closeSheet();
       go(d.v);
+      // A part of Settings to open at (settings-tidy.js).
+      if (d.to && SETTIDY.openPanel(d.to)) $(`#${d.to}`)?.scrollIntoView({ block: 'start' });
       break;
     case 'go-account': // Settings, at the account
       closeSheet();
       go('settings');
+      SETTIDY.openPanel('accountPanel');
       $('#accountPanel')?.scrollIntoView({ block: 'center' });
       $('#accountPanel input, #accountPanel button')?.focus({ preventScroll: true });
       break;
@@ -2102,16 +2077,11 @@ document.addEventListener('click', async (e) => {
       openNote();
       break;
     case 'to-todo':
-      $('#todo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reveal($('#todo'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       break;
     case 'to-todo-card':
-      $('#todoCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reveal($('#todoCard'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       $('#todoIn')?.focus({ preventScroll: true });
-      break;
-    case 'atmo-menu':
-      atmoOpen = !atmoOpen;
-      render();
-      if (atmoOpen) $('#atmoMenu [aria-pressed="true"]')?.focus();
       break;
     case 'phase':
       S.setPhase(d.v);
@@ -2650,7 +2620,11 @@ window.addEventListener('hashchange', () => {
   }
   const journal = JOURNAL_HASH.exec(v);
   if (journal) LIFE.openJournal(journal[1] || S.todayKey());
-  else if (v !== view && VIEWS[v]) go(v);
+  else if (v !== view && VIEWS[v]) {
+    // Another screen (Back, or a link): a sheet open on this one closes, as the menu does.
+    closeSheet();
+    go(v);
+  }
 });
 
 // A day's journal: #journal=2026-10-16 (a tapped notification opens one), or #journal for today's.
@@ -2762,20 +2736,6 @@ ATMO.initAtmosphere();
 FILES.initFiles();
 GHB.initGitHubBackup();
 ODB.initOwnDb();
-// The atmosphere menu closes with a tap anywhere else, or Escape.
-document.addEventListener('click', (e) => {
-  if (!atmoOpen || e.target?.closest?.('.hero-tools')) return;
-  atmoOpen = false;
-  $('#atmoMenu')?.remove();
-  $('.atmo-btn')?.setAttribute('aria-expanded', 'false');
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !atmoOpen) return;
-  atmoOpen = false;
-  $('#atmoMenu')?.remove();
-  $('.atmo-btn')?.setAttribute('aria-expanded', 'false');
-  $('.atmo-btn')?.focus();
-});
 ALERTS.initTodoAlerts();
 // On a Mac linked to the Mac helper: bring in what's new while the app is open.
 MACP.initMacPanel();
@@ -2931,6 +2891,7 @@ initUpdates({
   showUpdates: () => {
     closeSheet();
     go('settings');
+    SETTIDY.openPanel('updatesPanel');
     document.getElementById('updatesPanel')?.scrollIntoView({ block: 'center' });
   },
 });

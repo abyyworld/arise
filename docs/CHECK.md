@@ -45,6 +45,8 @@ Nothing you write, until you turn something on. The
   encrypted to a checked enclave. The AI log in the app shows what was sent.
 - **With a service you link:** your device asks that service directly. On the web, a calendar link
   may go through our small calendar server, which passes it on.
+  With an account, calendar links and a GitHub key are kept in it too, sealed on your device like
+  the rest, so your other devices have them.
 
 To see it for yourself, open your browser's developer tools, then Network, and use Arise.
 

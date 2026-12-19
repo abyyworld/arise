@@ -14,6 +14,10 @@ import { isSystem } from './words';
 import { esc, openSheet } from './ui.js';
 import './styles/first.css';
 import './styles/pages.css';
+import './styles/settings.css';
+import './styles/motion.css';
+import './styles/calm.css';
+import './styles/more.css';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
 const LATE = 22; // from here the day is done: what's left can wait
@@ -137,6 +141,11 @@ function say(now = Date.now()) {
   const h = hourOf(now);
   const k = S.todayKey();
   const first = all[0];
+  const next = marksOf(now)[0];
+  // Someone new, with nothing written or connected yet: what to do here, in one line, at any hour.
+  const used = [S.state.todos, S.state.events, S.state.logs].some((x) => Object.keys(x || {}).length) || S.state.goals.length;
+  if (!first && !next && !used && !hoursNow(now).some((v) => v > 0))
+    return { title: "What's on your mind?", why: 'Say it or write it: a to-do, a date, a thought. Arise puts it in the right place.', go: ['Write', 'data-act="first-write"'], more: 0 };
   if ((h >= LATE || h < 4) && first?.kind !== 'resume') {
     const done = S.todosFor(k).done.length + S.questsFor(k).filter((x) => x.done).length;
     const n = all.length;
@@ -145,11 +154,9 @@ function say(now = Date.now()) {
     return { title: 'That was the day.', why: did + left, go: ['Say how it was', 'data-act="feel-write"'], more: n, moreText: 'See them' };
   }
   if (first) return { title: headline(first.title), why: first.why, go: button(first), key: first.key, more: all.length - 1 };
-  const next = marksOf(now)[0];
-  const empty = !hoursNow(now).some((v) => v > 0);
   return {
     title: next ? `Free until ${hhmm(next.hour)}.` : 'Nothing needs you.',
-    why: next ? next.title : empty ? 'Write anything below. Your days build up here as you go.' : 'The rest of the day is yours.',
+    why: next ? next.title : 'The rest of the day is yours.',
     go: ['Add something', 'data-act="first-write"'],
     more: 0,
   };

@@ -107,7 +107,7 @@ function stepCard(k) {
 
 // Otherwise a goal is offered quietly: nobody needs one to start.
 function goalInvite() {
-  return `<section class="panel goal-invite"><div class="panel-title">${icon('target')}<span>A goal, if you want one</span></div>
+  return `<section class="panel goal-invite invite" data-invite="Set a goal"><div class="panel-title">${icon('target')}<span>A goal, if you want one</span></div>
     <p class="muted">You don't need one to start. When something matters enough to work on, a goal turns it into small daily steps that fit your life.</p>
     <button class="btn ghost small" data-act="g-new">Set a goal</button></section>`;
 }
@@ -595,7 +595,7 @@ function shareHTML() {
           : SYNC.status.loading
             ? '<p>Your account is still loading. Try again in a moment.</p>'
             : `<p><b>Sharing needs an account</b>, since the page is kept in the cloud. Make one, or sign in, under Settings, Account.</p>
-      <button class="btn primary block" data-act="nav" data-v="settings">Go to Account</button>`
+      <button class="btn primary block" data-act="nav" data-v="settings" data-to="accountPanel">Go to Account</button>`
       }
       ${error}</div>`;
   }

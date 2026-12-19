@@ -114,8 +114,8 @@ describe('the web app, set up', () => {
     expect(document.querySelector('#accountsPanel .panel-title')!.textContent).toBe('Accounts');
     show();
     P.refresh();
-    expect(document.querySelector('#accountsPanel .panel-title')!.textContent).toBe('Your life');
-    expect(document.querySelector('#accountsPanel .label')!.textContent).toBe('Accounts');
+    expect(document.querySelector('#accountsPanel .panel-title')!.textContent).toBe('Your accounts');
+    expect(document.querySelector('#accountsPanel .label')).toBeNull(); // the title says it already
   });
 
   it('shows a linked account: who, what, the last sync and how much came from it', () => {

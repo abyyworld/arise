@@ -7,6 +7,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dropTimers } from './test/old-timers';
 
 vi.mock('./lib/firebase', () => import('./test/fake-firebase'));
 
@@ -24,6 +25,7 @@ const at = NOW.getTime();
 
 async function boot({ events = {}, todos = {}, linked = [] as object[], view = 'calendar' } = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
+  dropTimers();
   vi.resetModules();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
@@ -57,6 +59,8 @@ const tick = (sel: string, on = true) => {
 };
 const submit = () => $('.ev-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 const view = (v: string) => click(`[data-act="cal-view"][data-v="${v}"]`);
+// The Calendar's latest read of the other calendars, done (no fixed wait for a slow machine).
+const read = async () => (await import('./calendar-ui.js'))._linkedRead();
 const whats = (sel: string) => $$(`${sel} .cal-what`).map((x) => x.textContent);
 
 beforeEach(() => {
@@ -96,6 +100,7 @@ describe('the Calendar screen', () => {
     await boot({ events: EVENTS, todos: TODOS, linked: LINKED });
     expect(text('.cal-title')).toBe(new Date(2026, 10, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
     expect($$('.cal-grid .cal-cell:not(.blank)')).toHaveLength(30);
+    await read();
     await vi.waitFor(() => expect($('[data-d="2026-11-17"] .dot.ev')).not.toBeNull());
     expect($('[data-d="2026-11-17"]')!.getAttribute('aria-label')).toContain('1 event, 1 to do, 2 in your calendar');
     expect($('[data-d="2026-11-20"] .dot.own')).not.toBeNull(); // the trip, on its middle day
@@ -151,6 +156,7 @@ describe('the Calendar screen', () => {
   it('filters by where things come from', async () => {
     await boot({ events: EVENTS, todos: TODOS, linked: LINKED });
     click('[data-d="2026-11-17"]');
+    await read();
     await vi.waitFor(() => expect(whats('#calDay .cal-events')).toHaveLength(2));
     click('[data-act="cal-filter"][data-v="google"]');
     expect(whats('#calDay .cal-events')).toEqual(['Holiday']);
@@ -263,6 +269,7 @@ describe('your events', () => {
     await boot({ events: EVENTS, todos: TODOS, linked: LINKED });
     view('week');
     click('[data-act="cal-move"][data-n="1"]');
+    await read();
     await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:g1"]')).not.toBeNull());
     click('.cal-ad [data-act="todo-edit"][data-id="rent"]');
     await vi.waitFor(() => expect($('.todo-sheet')).not.toBeNull());
@@ -398,6 +405,11 @@ describe('where an event stands, and something to do by a day', () => {
     click('[data-act="cal-deadline"]');
     expect(text('#calFirst')).toBe('');
     expect(Object.values(S.state.events as Record<string, { by?: { done?: number } }>)[0].by?.done).toBeGreaterThan(0);
+
+    // Undo on the message brings it back.
+    click('#toast .toast-undo');
+    expect(text('#calFirst')).toContain('Robot fair');
+    expect(Object.values(S.state.events as Record<string, { by?: { done?: number } }>)[0].by?.done).toBeUndefined();
   });
   it('shows a linked one its deadline and link, with Done on every device', async () => {
     const due = { id: 'calendar:ics:d', source: 'calendar', kind: 'event', at: new Date(2026, 10, 16).getTime(), end: new Date(2026, 10, 17).getTime(), title: 'DEADLINE CityHack', tier: 2, url: 'https://example.com/spy', meta: { app: 'ics', calendar: 'Hacks', allDay: true, status: 'maybe' } };
@@ -406,6 +418,7 @@ describe('where an event stands, and something to do by a day', () => {
     await DUE.refresh({ maxAge: 0 });
     view('week');
     click('[data-act="cal-move"][data-n="1"]');
+    await read();
     await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:d"]')).not.toBeNull());
     click('[data-act="cal-linked"][data-id="calendar:ics:d"]');
     await vi.waitFor(() => expect($('.ev-linked')).not.toBeNull());
@@ -421,6 +434,7 @@ describe('where an event stands, and something to do by a day', () => {
     const talk = { id: 'calendar:ics:t', source: 'calendar', kind: 'event', at: new Date(2026, 10, 13, 15).getTime(), end: new Date(2026, 10, 13, 16).getTime(), title: 'Demo day', tier: 2, meta: { app: 'ics', calendar: 'Hacks' } };
     const { S } = await boot({ linked: [talk] });
     view('day');
+    await read();
     await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:t"]')).not.toBeNull());
     click('[data-act="cal-linked"][data-id="calendar:ics:t"]');
     click('[data-act="cal-linked-edit"]');
@@ -432,11 +446,13 @@ describe('where an event stands, and something to do by a day', () => {
     submit();
     const mine = Object.values(S.state.events as Record<string, { id: string; of?: string; start: string; title: string }>);
     expect(mine).toMatchObject([{ of: 'calendar:ics:t', start: '2026-11-13T17:00', title: 'Demo day (late)' }]);
+    await read();
     await vi.waitFor(() => expect(whats('#app')).toContain('Demo day (late)'));
     expect(whats('#app')).not.toContain('Demo day');
     click(`[data-act="cal-ev"][data-id="${mine[0].id}"]`);
     expect(text('.ev-sheet')).toContain('From another calendar');
     click('[data-act="ev-unlink"]');
+    await read();
     await vi.waitFor(() => expect(whats('#app')).toContain('Demo day'));
     expect(whats('#app')).not.toContain('Demo day (late)');
   });
@@ -446,6 +462,7 @@ describe('where an event stands, and something to do by a day', () => {
     const { S } = await boot({ linked: [talk] });
     const DL = await import('./lib/deadlines');
     view('day');
+    await read();
     await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:c"]')).not.toBeNull());
     click('[data-act="cal-linked"][data-id="calendar:ics:c"]');
     click('[data-act="cal-linked-off"]');
@@ -457,6 +474,7 @@ describe('where an event stands, and something to do by a day', () => {
     expect(text('#toast')).toContain('Cancelled "Mixer"');
     expect(text('#app')).not.toContain('Mixer at 15:00');
     click('#toast [data-act="toast-undo"], #toast button');
+    await read();
     await vi.waitFor(() => expect($('[data-act="cal-linked"][data-id="calendar:ics:c"]')).not.toBeNull());
   });
 });

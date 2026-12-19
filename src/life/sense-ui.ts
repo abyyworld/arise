@@ -84,11 +84,11 @@ function quickAutomations(): string {
   </details>`;
 }
 
-// In Settings it's "Your life". The Connect screen gives it its own `name`, which a redraw keeps.
+// In Settings it's "Your phone". The Connect screen gives it its own `name`, which a redraw keeps.
 export function settingsPanel(name = ''): string {
   if (!hasLifeStore()) return '';
   const open = `<section class="panel sense-panel" id="lifePanel"${name ? ` data-title="${esc(name)}"` : ''}>`;
-  const title = `${open}<div class="panel-title"><span>${esc(name || 'Your life')}</span></div>`;
+  const title = `${open}<div class="panel-title"><span>${esc(name || 'Your phone')}</span></div>`;
   if (!SENSE.inIPhoneApp()) {
     return `${title}
       <p>Arise can log your days from Apple Health, motion, your calendar, the places you go and your Shortcuts automations.</p>

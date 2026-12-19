@@ -311,7 +311,7 @@ function needsAccount() {
   if (SYNC.status.user) return '';
   if (SYNC.status.loading) return '<p>Your account is still loading. Try again in a moment.</p>';
   return `<p><b>Connecting an app needs an account</b>, since the link's page is kept in the cloud. Make one, or sign in, under Settings, Account.</p>
-    <button class="btn primary block" data-act="nav" data-v="settings">Go to Account</button>`;
+    <button class="btn primary block" data-act="nav" data-v="settings" data-to="accountPanel">Go to Account</button>`;
 }
 
 // What the app gets is what's left once it's trimmed to fit in a page (lib/me.ts sealMe). That's

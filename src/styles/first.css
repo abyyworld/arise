@@ -150,14 +150,6 @@
 /* ---------- the rest of Today: the same cards, as plain parts of one page */
 
 [data-theme='arise'] body[data-view='today'] #app > .cols { grid-template-columns: minmax(0, 1fr); }
-[data-theme='arise'] .rest-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; padding: 56px 0 12px; position: relative; }
-[data-theme='arise'] .rest-head .hero-date { flex: 1 1 100%; margin: 0; font: 560 clamp(1.9rem, 3vw, 2.7rem)/1.1 var(--font-ui); letter-spacing: -0.04em; text-transform: none; color: var(--text); }
-[data-theme='arise'] .rest-head .hero-glance { margin: 0; justify-content: flex-start; gap: 4px 24px; }
-[data-theme='arise'] .rest-head .hero-glance > * { padding: 10px 0; gap: 6px; border: 0; font-size: 1rem; }
-[data-theme='arise'] .rest-head .hero-glance b { font: 600 1rem/1 var(--font-ui); }
-[data-theme='arise'] .rest-head .hero-tools { position: relative; top: auto; right: auto; margin-left: auto; }
-[data-theme='arise'] .atmo-btn { padding: 10px 0; border: 0; background: none; font-size: 1rem; }
-[data-theme='arise'] .atmo-btn .i { display: none; }
 [data-theme='arise'] body[data-view='today'] .cols { gap: 0 72px; }
 [data-theme='arise'] body[data-view='today'] .col { gap: 0; align-content: start; }
 

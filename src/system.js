@@ -2,6 +2,7 @@
 // their days, then a goal if they want one) and the life check-in on its own (optional), the daily
 // System message, check-in reflections, the coach chat, plan personalisation and the AI settings.
 
+import { openPanel } from './settings-tidy.js';
 import { EXERCISES } from './program.js';
 import * as S from './store';
 import * as AHEAD from './ahead-ui.js';
@@ -57,7 +58,7 @@ function targetLabel(slot) {
 }
 
 const connectHint = (what) =>
-  `<p class="muted small">${esc(what)} <button class="link" data-act="nav" data-v="settings">Turn on the AI coach in Settings →</button></p>`;
+  `<p class="muted small">${esc(what)} <button class="link" data-act="nav" data-v="settings" data-to="aiSettings">Turn on the AI coach in Settings →</button></p>`;
 
 // =====================================================================
 // Intro: the person first, and what Arise can see of their days (nothing to fill in), then a goal
@@ -614,6 +615,7 @@ async function onboardClick(e) {
     // Signing in brings back the profile and goals, so the intro won't be needed.
     closeOnboarding();
     app.go('settings');
+    openPanel('accountPanel')?.scrollIntoView({ block: 'start' });
   } else if (act === 'skip-all') {
     S.saveProfile({ skipped: true });
     closeOnboarding();

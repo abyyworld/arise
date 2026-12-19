@@ -1,0 +1,75 @@
+/* Under the land on Today, quieter (today-tidy.js): a row's buttons show when it's pointed at or
+   focused on a laptop (always on a phone), the small print under a block comes up when you're on
+   it, and the new to-do line shows its day, time and Add once you start. */
+
+@media (hover: hover) and (pointer: fine) {
+  [data-theme='arise'] #app :is(.needs-list > *, .qrow) :is(.need-acts, [data-act='todo-del']) { opacity: 0; transition: opacity 0.18s var(--ease-out); }
+  [data-theme='arise'] #app :is(.needs-list > *, .qrow):is(:hover, :focus-within) :is(.need-acts, [data-act='todo-del']) { opacity: 1; }
+  [data-theme='arise'] body[data-view='today'] #app :is(#needsCard, #aheadCards) > * > p.muted.small:last-child,
+  [data-theme='arise'] body[data-view='today'] #app :is(#needsCard, #aheadCards) p.muted.small:last-child { opacity: 0.35; transition: opacity 0.25s var(--ease-out); }
+  [data-theme='arise'] body[data-view='today'] #app :is(#needsCard, #aheadCards):is(:hover, :focus-within) p.muted.small:last-child { opacity: 1; }
+}
+
+/* The new to-do: one line until you start writing. */
+[data-theme='arise'] #app .todo-add:not(:focus-within):has(#todoIn:placeholder-shown) > :is(#todoDay, #todoTime, button) { display: none; }
+[data-theme='arise'] #app .todo-add > :is(#todoDay, #todoTime, button) { transition: opacity 0.24s var(--ease-out), translate 0.3s var(--ease-out); @starting-style { opacity: 0; translate: -8px 0; } }
+
+/* An event's extra parts, folded to their names until opened (calendar-ui.js `more`). */
+[data-theme='arise'] #sheet details.ev-more { interpolate-size: allow-keywords; }
+[data-theme='arise'] #sheet details.ev-more { border-top: 1px solid var(--line); }
+[data-theme='arise'] #sheet details.ev-more:last-of-type { border-bottom: 1px solid var(--line); }
+[data-theme='arise'] #sheet details.ev-more > summary {
+  display: flex; align-items: center; gap: 10px; min-height: 50px; list-style: none; cursor: pointer;
+  font: 500 1rem/1.3 var(--font-ui); color: var(--text); border-radius: 2px;
+}
+[data-theme='arise'] #sheet details.ev-more > summary::-webkit-details-marker { display: none; }
+[data-theme='arise'] #sheet details.ev-more > summary::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin: 0 6px 0 auto; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-3px) rotate(45deg); transition: transform 0.32s var(--ease-out);
+}
+[data-theme='arise'] #sheet details.ev-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+[data-theme='arise'] #sheet details.ev-more > summary:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+[data-theme='arise'] #sheet details.ev-more::details-content { height: 0; overflow: clip; transition: height 0.34s var(--ease-out), content-visibility 0.34s allow-discrete; }
+[data-theme='arise'] #sheet details.ev-more[open]::details-content { height: auto; }
+[data-theme='arise'] #sheet .ev-more-in { padding: 2px 0 16px; }
+@media (prefers-reduced-motion: reduce) { [data-theme='arise'] #sheet details.ev-more::details-content { transition: none; } }
+[data-motion='less'] #sheet details.ev-more::details-content { transition: none; }
+/* Its name is on the fold already: the field's own label is for screen readers only. */
+[data-theme='arise'] #sheet .ev-more-in > label.field:has(#evNotes, #evGuests, #evRepeat) > .k,
+[data-theme='arise'] #sheet .ev-more-in > .ev-remind > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The Calendar's sources run on past a phone's edge: a soft edge says there's more, and room at
+   the end lets the last one come fully into view. */
+@media (max-width: 760px) {
+  [data-theme='arise'] .cal-filters {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    padding-right: 44px; scrollbar-width: none;
+  }
+  [data-theme='arise'] .cal-filters::-webkit-scrollbar { display: none; }
+}
+
+/* Days: the two downloads on offer (Search by meaning, Voice notes) are a line each, name and
+   button side by side, until one is pointed at or has focus. */
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 16px; padding-top: 14px; padding-bottom: 14px;
+}
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .label { margin: 0; }
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > p.small {
+  grid-column: 1 / -1; grid-row: 2; margin: 0; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+}
+[data-theme='arise'] :is(#meaningPanel, #voicePanel):is(:hover, :focus-within) > p.small { -webkit-line-clamp: 6; }
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .row { grid-column: 2; grid-row: 1; margin: 0; }
+[data-theme='arise'] :is(#meaningPanel:has([data-act='meaning-get']), #voicePanel:has([data-act='voice-get'])) > .row .btn.primary { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* Write anything on Today, open: the page-wide panel rule (#app .panel) outranked its own look, so
+   it lost its ground and its sides and the hour marks of the land showed through what you typed.
+   Its own look again, above the marks. */
+[data-theme='arise'] #app .first .capture { padding: 0; border-top: 1.5px solid var(--text); }
+[data-theme='arise'] #app .first .capture.open { z-index: 2; padding: 4px var(--edge) 18px; background: var(--bg); box-shadow: 0 -28px 36px -8px var(--bg); }
+
+/* Words that wrap do it evenly: no button with one word (or an arrow) alone on its second line,
+   no heading with a lonely last word, no paragraph ending on one short word. */
+[data-theme='arise'] #app :is(button, .btn, h2, h3, .panel-title, .label) { text-wrap: balance; }
+[data-theme='arise'] #app p { text-wrap: pretty; }

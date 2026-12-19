@@ -3,6 +3,7 @@
 // last 16 weeks of their quests at the top (with the plan, those are on Training).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dropTimers } from './test/old-timers';
 
 vi.mock('./lib/firebase', () => import('./test/fake-firebase'));
 
@@ -32,6 +33,7 @@ for (const target of [document, window]) {
 // Starts the app on `view` with this saved data, after `setup` (goals, ticks) on the store.
 async function boot(view: string, data: object, setup: (S: typeof import('./store')) => void = () => {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
+  dropTimers();
   vi.resetModules();
   localStorage.clear();
   localStorage.setItem("arise-tabs-shown", JSON.stringify(["goals", "coach"])); // the full tab bar (tabs.js)

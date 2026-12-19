@@ -1,0 +1,109 @@
+/* How the Arise look moves (motion.js). Calm, and only to show what changed:
+   - a press answers at once (140 ms), a sheet or toast settles with a soft spring, a panel's
+     content settles in (settings.css), a screen's headline rises like the land does;
+   - the land sinks into the mist as Today scrolls, where the browser can tie it to the scroll;
+   - nothing moves with reduced motion or Less motion, and only transform and opacity animate. */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  /* A soft spring: up past its place by 2% and back, no wobble. */
+  --spring: linear(0, 0.007, 0.029 2.2%, 0.115 4.6%, 0.256 7.3%, 0.522 11.9%, 0.711 15.9%, 0.85 20.1%, 0.946 24.8%, 0.987 28.4%, 1.011 32.6%, 1.021 37.7%, 1.018 44.6%, 1.007 55%, 1.001 68%, 1);
+}
+
+/* ---------- a press */
+[data-theme='arise'] :is(.btn, .first-do button, #tabs button, .seg button, .toggle-row) {
+  transition-property: transform, background-color, color, border-color, opacity;
+  transition-duration: 0.14s;
+  transition-timing-function: var(--ease-out);
+}
+[data-theme='arise'] :is(.btn, .first-do button, .seg button):active:not(:disabled) { transform: scale(0.97); }
+[data-theme='arise'] .toggle-row:active { transform: scale(0.99); }
+
+/* ---------- the menu: a line slides to the screen you're on */
+[data-theme='arise'] #tabs { position: relative; }
+[data-theme='arise'] #tabs .tab-mark {
+  position: absolute; left: 0; bottom: 4px; height: 2px; width: 1px; border-radius: 2px; background: var(--text);
+  transform-origin: 0 50%; pointer-events: none; opacity: 0;
+  transition: transform 0.5s var(--spring), opacity 0.2s;
+}
+[data-theme='arise'] #tabs .tab-mark.on { opacity: 1; }
+[data-theme='arise'] body[data-view='today']:not(.moved) #tabs .tab-mark { background: var(--text); }
+
+/* ---------- a new screen: its headline rises out of the ground, once */
+@keyframes arise-rise { from { transform: translateY(0.42em); opacity: 0; } }
+@keyframes arise-fade { from { opacity: 0; transform: translateX(var(--from-x, 0px)); } }
+[data-theme='arise'] #app.arrive .rise-word { display: inline-block; animation: arise-rise 0.72s var(--spring) both; animation-delay: calc(var(--i) * 55ms); }
+[data-theme='arise'] #app.arrive > :not(.first, .page-head, .cal-top, .me-top) { animation: arise-fade 0.42s var(--ease-out) both 0.12s; }
+
+/* ---------- sheets and the toast settle with the spring */
+@keyframes sheet-settle { from { transform: translateY(22px) scale(0.985); opacity: 0; } }
+@keyframes sheet-leave { to { transform: translateY(18px) scale(0.99); opacity: 0; } }
+@keyframes backdrop-in { from { opacity: 0; } }
+@keyframes backdrop-out { to { opacity: 0; } }
+[data-theme='arise'] #sheet:not([hidden]) .sheet-panel { animation: sheet-settle 0.5s cubic-bezier(0.32, 0.72, 0, 1) both; }
+/* On a laptop it grows out of where you clicked (motion.js sets where). */
+@keyframes sheet-grow { from { transform: scale(0.93); opacity: 0; } 40% { opacity: 1; } }
+@media (min-width: 760px) { [data-theme='arise'] #sheet:not([hidden]) .sheet-panel { animation: sheet-grow 0.42s var(--spring) both; } }
+[data-theme='arise'] #sheet:not([hidden]) .sheet-backdrop { animation: backdrop-in 0.28s var(--ease-out) both; }
+[data-theme='arise'] #sheet .sheet-panel.dragging { animation: none; transition: none; }
+[data-theme='arise'] #sheet .sheet-panel.letgo { transition: transform 0.42s var(--spring); }
+/* The sheet that was there, leaving (a copy: the real one is already shut). */
+.sheet-ghost { position: fixed; inset: 0; z-index: 49; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+@media (min-width: 760px) { .sheet-ghost { align-items: center; padding: 24px; } }
+.sheet-ghost .sheet-panel { animation: sheet-leave 0.2s var(--ease-in) both !important; }
+.sheet-ghost .sheet-backdrop { animation: backdrop-out 0.22s var(--ease-out) both; }
+
+[data-theme='arise'] #toast { transform: translate(-50%, 14px) scale(0.96); transition: opacity 0.2s var(--ease-out), transform 0.5s var(--spring); }
+[data-theme='arise'] #toast.show { transform: translate(-50%, 0) scale(1); }
+
+/* ---------- Today: the land sinks into the mist as you scroll down (Chrome, Edge; Safari when it can) */
+@keyframes land-sink { to { transform: translateY(16vh); opacity: 0.3; } }
+@supports (animation-timeline: scroll()) {
+  [data-theme='arise'] body:is([data-view='today'], [data-view='days']) .land-slot { animation: land-sink linear both; animation-timeline: scroll(root block); animation-range: 0 85vh; }
+}
+
+/* ---------- a to-do ticked off: the line draws through it */
+[data-theme='arise'] .done :is(.todo-title, .q-name, .cal-what) { text-decoration-color: currentColor; }
+
+/* ---------- still */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='arise'] *, [data-theme='arise'] *::before, [data-theme='arise'] *::after, .sheet-ghost * { animation: none !important; transition-duration: 0s !important; }
+  .sheet-ghost { display: none; }
+}
+[data-motion='less'] :is(*, *::before, *::after) { animation: none !important; transition-duration: 0s !important; }
+[data-motion='less'] .sheet-ghost { display: none; }
+
+/* A to-do ticked: only that one pops (a redraw doesn't replay every done circle), a ring goes
+   out from it and the line draws through the words (motion.js `justTicked`). */
+[data-theme='arise'] .qrow.done .qcheck::before { animation: none; }
+[data-theme='arise'] .qrow.just.done .qcheck::before { animation: check-pop 0.42s var(--spring); }
+[data-theme='arise'] .qrow.just.done .qcheck::after {
+  content: ''; position: absolute; inset: 9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--accent); pointer-events: none;
+  animation: tick-ring 0.6s var(--ease-out) forwards;
+}
+@keyframes tick-ring { from { transform: scale(0.9); opacity: 0.8; } to { transform: scale(1.9); opacity: 0; } }
+[data-theme='arise'] .qrow.just.done .qtitle {
+  justify-self: start; text-decoration-color: transparent;
+  background: linear-gradient(var(--line-strong), var(--line-strong)) left 0.66em / 0% 1.5px no-repeat;
+  animation: tick-strike 0.38s 0.08s var(--ease-out) forwards;
+}
+@keyframes tick-strike { to { background-size: 100% 1.5px; } }
+@media (prefers-reduced-motion: reduce) { [data-theme='arise'] .qrow.just .qcheck::before, [data-theme='arise'] .qrow.just .qcheck::after, [data-theme='arise'] .qrow.just .qtitle { animation: none; } }
+[data-motion='less'] .qrow.just .qcheck::before, [data-motion='less'] .qrow.just .qcheck::after, [data-motion='less'] .qrow.just .qtitle { animation: none; }
+
+/* Me: each number's small land rises out of its baseline with the headline, left to right. */
+@keyframes ridge-rise { from { transform: scaleY(0.12); } }
+[data-theme='arise'] #app.arrive .week-stats .ridge path { transform-box: view-box; transform-origin: 50% 100%; animation: ridge-rise 0.8s var(--spring) both; animation-delay: calc(0.18s + var(--n, 0) * 45ms); }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(1) .ridge { --n: 0; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(2) .ridge { --n: 1; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(3) .ridge { --n: 2; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(4) .ridge { --n: 3; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(5) .ridge { --n: 4; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(6) .ridge { --n: 5; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(7) .ridge { --n: 6; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(8) .ridge { --n: 7; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(9) .ridge { --n: 8; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(10) .ridge { --n: 9; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(11) .ridge { --n: 10; }
+[data-theme='arise'] #app.arrive .week-stats > :nth-child(12) .ridge { --n: 11; }

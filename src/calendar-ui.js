@@ -11,6 +11,8 @@
 // Reminders for your events: native.js (phone apps) and todo-alerts.js (the web app while open),
 // both on the device only.
 
+import { glide } from './motion.js';
+import { moreBox } from './more.js';
 import * as S from './store';
 import * as L from './life/log';
 import * as EV from './lib/events';
@@ -85,6 +87,7 @@ const SOURCES = [
   ['link', 'By link'],
 ];
 const LINKED = ['google', 'outlook', 'phone', 'link'];
+const met = new Set(); // the other calendars something has come from
 
 function loadPrefs() {
   try {
@@ -156,7 +159,14 @@ function itemsBetween(from, to) {
 }
 const onDayOf = (items, k) => items.filter((i) => i.day <= k && i.lastDay >= k);
 
-async function loadLinked() {
+let linkedRead = Promise.resolve();
+function loadLinked() {
+  linkedRead = readLinked();
+  return linkedRead;
+}
+// For tests: the latest read of the other calendars, done.
+export const _linkedRead = () => linkedRead;
+async function readLinked() {
   if (!hasLifeStore()) return;
   const [from, to] = range();
   const key = `${from}|${to}`;
@@ -228,6 +238,11 @@ function toolbar() {
   }
   const unit = { month: 'month', week: 'week', day: 'day', list: '30 days' }[cal.view];
   const sources = SOURCES.filter(([s]) => !LINKED.includes(s) || hasLifeStore());
+  // The Arise look: only calendars something has come from (or that are off), and nothing to pick
+  // from until there's another calendar.
+  for (const e of [...linked.list, ...soon.list]) met.add(linkedSource(e));
+  const there = isSystem() ? sources : sources.filter(([s]) => !LINKED.includes(s) || cal.hide.has(s) || met.has(s));
+  const pick = isSystem() || cal.hide.size || there.some(([s]) => LINKED.includes(s)) ? there : [];
   return `<div class="cal-bar">
       <h2 class="cal-title" aria-live="polite">${esc(title)}</h2>
       <div class="cal-nav">
@@ -240,7 +255,7 @@ function toolbar() {
         <button class="btn small primary" data-act="cal-new">${icon('up')} New event</button>
       </div>
     </div>
-    <div class="cal-filters" role="group" aria-label="Show">${sources.map(([s, l]) => `<button class="cal-chip" data-act="cal-filter" data-v="${s}" aria-pressed="${!cal.hide.has(s)}">${swatch(s === 'own' ? 'blue' : s)}${esc(l)}</button>`).join('')}</div>`;
+    <div class="cal-filters" role="group" aria-label="Show"${pick.length ? '' : ' hidden'}>${pick.map(([s, l]) => `<button class="cal-chip" data-act="cal-filter" data-v="${s}" aria-pressed="${!cal.hide.has(s)}">${swatch(s === 'own' ? 'blue' : s)}${esc(l)}</button>`).join('')}</div>`;
 }
 
 // ---------- month
@@ -320,6 +335,7 @@ function dayHTML(items) {
   const overdue = k === today && !cal.hide.has('todo') ? S.todosFor(k).open.filter((t) => !t.day || t.day < k) : [];
   const evs = here.filter((i) => LINKED.includes(i.src));
   const anyLinked = LINKED.some((s) => !cal.hide.has(s));
+  const quiet = !isSystem(); // the Arise look says an empty day once, not a line for each kind
   return `<section class="panel todos" id="calDay">
     <div class="panel-title">${icon('days')}<span>${esc(dayText(k, today))}</span><button class="link small cal-add" data-act="cal-new" data-d="${k}">${icon('up')} Event</button></div>
     ${
@@ -327,15 +343,18 @@ function dayHTML(items) {
         ? ''
         : own.length
           ? `<ul class="cal-list">${own.map((i) => `<li>${itemButton(i)}</li>`).join('')}</ul>`
-          : '<p class="muted small">No events of your own on this day.</p>'
+          : quiet
+            ? ''
+            : '<p class="muted small">No events of your own on this day.</p>'
     }
-    ${cal.hide.has('todo') ? '' : todos.length ? `<ul class="qlist">${todos.map((t) => todoRow(t, today, { showDay: false })).join('')}</ul>` : '<p class="muted small">No to-dos on this day.</p>'}
+    ${cal.hide.has('todo') ? '' : todos.length ? `<ul class="qlist">${todos.map((t) => todoRow(t, today, { showDay: false })).join('')}</ul>` : quiet ? '' : '<p class="muted small">No to-dos on this day.</p>'}
+    ${quiet && !own.length && !todos.length && !evs.length && !overdue.length ? '<p class="muted">Nothing on this day.</p>' : ''}
     ${overdue.length ? `<p class="label">Still to do from before, or with no day</p><ul class="qlist later">${overdue.map((t) => todoRow(t, today)).join('')}</ul>` : ''}
     ${cal.hide.has('todo') ? '' : addForm(k)}
     ${
       evs.length
         ? `<p class="label">In your calendar</p><ul class="cal-events">${evs.map((i) => `<li>${itemButton(i, { cls: 'cal-item linked' })}</li>`).join('')}</ul>`
-        : hasLifeStore() && anyLinked
+        : hasLifeStore() && anyLinked && !quiet
           ? `<p class="muted small">${k > today ? "Nothing coming up from your calendar. Google, Outlook and calendars added by their link show what's coming; the iPhone's calendar adds events once they've happened." : 'Nothing from your calendar. Connect it on Setup and connections.'}</p>`
           : ''
     }
@@ -439,7 +458,7 @@ function firstHTML() {
   const list = allFirst ? open : open.slice(0, 4);
   if (!list.length) return '';
   return `<h2 class="cal-first-t">Do first</h2><ol class="cal-first">${list
-    .map((d) => `<li class="${d.late ? 'late' : ''}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title.replace(/^DEADLINE\b[:\s]*(?=\S)/, ''))}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
+    .map((d) => `<li class="${d.late ? 'late' : ''}" data-k="${esc(d.key)}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title.replace(/^DEADLINE\b[:\s]*(?=\S)/, ''))}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
     .join('')}</ol>${open.length > 4 ? `<button class="cal-first-all" data-act="cal-first-all" aria-expanded="${allFirst}">${allFirst ? 'Show fewer' : `All ${open.length} deadlines`}</button>` : ''}`;
 }
 
@@ -450,6 +469,8 @@ function remindersHTML() {
   const ext = BREMIND.status.on;
   if (!webAlerts() && !ext) {
     if (!WR.supported()) return WR.needsHomeScreen() ? `<p>${esc(WR.HOME_SCREEN)}</p>` : '';
+    // Blocked: only worth saying once there's something to be reminded of.
+    if (WR.permission() === 'denied' && !isSystem() && !soonItems().length) return '';
     return WR.permission() === 'denied' ? `<p>${esc(WR.blockedHelp())}</p>` : '<button data-act="push-toggle">Turn on reminders</button>';
   }
   return `<button data-act="nav" data-v="settings">Reminders on</button><p>${
@@ -477,7 +498,7 @@ function bodyHTML() {
 }
 
 function footHTML() {
-  return `<section class="panel cal-foot">
+  const foot = `<section class="panel cal-foot">
     <div class="row wrap">
       <button class="btn small ghost" data-act="cal-import">${icon('up')} Import a calendar file</button>
       <button class="btn small ghost" data-act="cal-export">${icon('share')} Export your events</button>
@@ -487,6 +508,7 @@ function footHTML() {
     <p class="muted small">A calendar file (.ics) from Google, Outlook or Apple comes in as events of your own. Export gives your events as one file for any calendar app.</p>
     <p class="muted small">${esc(PRIVATE)}</p>
   </section>`;
+  return isSystem() ? foot : moreBox('calendar', foot);
 }
 
 let scrolled = '';
@@ -549,16 +571,6 @@ function slide(n) {
 }
 onTodoChange(repaint);
 DUE.onDeadlinesChange(repaint);
-
-// How many things are on your calendar on day k (your events, and the other calendars' when this
-// build has the life log). For the hero on Today.
-export async function calendarCount(k) {
-  const own = S.eventsOn(k).length;
-  if (!hasLifeStore()) return own;
-  const from = parse(k).getTime();
-  const to = parse(S.addDays(k, 1)).getTime();
-  return own + S.notStoodIn(await L.eventsBetween(from, to, { sources: ['calendar', 'mac'], kinds: ['event'], limit: 500 })).length;
-}
 
 // ---------- the event sheet
 
@@ -633,12 +645,24 @@ function standingHTML(d) {
         <p class="muted small">${by && !by.done ? `${esc(wordsFor({ ...by, status: d.status || undefined }, S.todayKey()))}. ` : ''}Arise reminds you 7, 3 and 1 days before and on the day, until it's done.</p>
       </div>`;
 }
+// Undo for Done on one of your own events' deadlines (a linked one's Done is kept on every device,
+// so it isn't taken back here).
+function undoDone(key) {
+  const open = DUE.openDeadlines().find((x) => x.key === key);
+  if (open?.src !== 'own') return undefined;
+  return () => {
+    S.setEventDone(open.id, false);
+    repaint();
+  };
+}
+
 // What the form says about them: { url, status, by }, or null with what's wrong said.
 function readStanding(was) {
   const v = (id) => $(`#${id}`)?.value ?? '';
   const url = EV.cleanUrl(v('evUrl'));
   if (v('evUrl').trim() && !url) {
     toast("That link doesn't look right. It starts with https://.");
+    $('#evUrl')?.closest('details')?.setAttribute('open', '');
     $('#evUrl')?.focus();
     return null;
   }
@@ -647,6 +671,7 @@ function readStanding(was) {
     const day = v('evByDay');
     if (!EV.isDay(day)) {
       toast('Pick the day to do it by.');
+      $('#evByDay')?.closest('details')?.setAttribute('open', '');
       $('#evByDay')?.focus();
       return null;
     }
@@ -656,6 +681,10 @@ function readStanding(was) {
   }
   return { url: url || undefined, status: v('evStatus') || undefined, by };
 }
+
+const lowFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+// A part of the sheet folded to its name until it's opened (open when it already has something).
+const more = (name, on, html) => `<details class="ev-more"${on ? ' open' : ''}><summary>${name}</summary><div class="ev-more-in">${html}</div></details>`;
 
 function sheetHTML() {
   const { id, scope, draft: d } = sheet;
@@ -681,24 +710,24 @@ function sheetHTML() {
       <div class="ev-row"><label class="field"><span class="k">Ends</span><input id="evEndDay" type="date" value="${esc(endDay)}"></label><label class="field ev-time"><span class="k">At</span><input id="evEndTime" type="time" value="${esc(endTime)}"></label></div>
       ${otherZone ? `<p class="muted small">Times are in ${esc(d.tz)}, where it was made.</p>` : ''}
       <label class="field"><span class="k">Where <span class="muted">· if you like</span></span><input id="evPlace" type="text" maxlength="${EV.PLACE_MAX}" value="${esc(d.location)}" autocomplete="off"></label>
-      <label class="field"><span class="k">Notes <span class="muted">· if you like</span></span><textarea id="evNotes" rows="3" maxlength="${EV.NOTES_MAX}">${esc(d.notes)}</textarea></label>
+      ${more('Notes', !!d.notes, `<label class="field"><span class="k">Notes <span class="muted">· if you like</span></span><textarea id="evNotes" rows="3" maxlength="${EV.NOTES_MAX}">${esc(d.notes)}</textarea></label>`)}
       ${
         scope === 'one'
           ? `<p class="muted small">This changes only this time. ${esc(EV.repeatLabel(e.repeat))}.</p>`
-          : `${standingHTML(d)}
-      <fieldset class="ev-colors"><legend class="k">Colour</legend>${EV.COLORS.map((c) => `<label class="ev-color c-${c}"><input type="radio" name="evColor" value="${c}" ${d.color === c ? 'checked' : ''}><span class="sr-only">${COLOR_NAMES[c]}</span></label>`).join('')}</fieldset>
-      <label class="field"><span class="k">Repeat</span><select id="evRepeat">${[['', 'Never'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          : `${more('Link, where it stands and a deadline', !!(d.url || d.status || d.by), standingHTML(d))}
+      ${more(`Repeat${r.freq ? `: ${esc(lowFirst(EV.repeatLabel({ freq: r.freq, every: r.every, days: r.days })))}` : ''}`, !!r.freq, `<label class="field"><span class="k">Repeat</span><select id="evRepeat">${[['', 'Never'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month'], ['yearly', 'Every year']].map(([v, l]) => `<option value="${v}" ${r.freq === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="ev-repeat">
         <label class="field inline"><span class="k">Every</span><input id="evEvery" type="number" min="1" max="99" value="${r.every || 1}" inputmode="numeric"></label>
         <fieldset class="ev-days"><legend class="k">On</legend>${WEEKDAYS.map((wd) => `<label class="ev-day"><input type="checkbox" name="evDay" value="${wd}" ${days.includes(wd) ? 'checked' : ''}><span>${esc(wdName(wd))}</span></label>`).join('')}</fieldset>
         <label class="field"><span class="k">Ends</span><select id="evEnds">${[['never', 'Never'], ['on', 'On a day'], ['after', 'After so many times']].map(([v, l]) => `<option value="${v}" ${ends === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field ev-until"><span class="k">Last day</span><input id="evUntil" type="date" value="${esc(r.until || '')}"></label>
         <label class="field ev-count"><span class="k">Times</span><input id="evCount" type="number" min="1" max="999" value="${r.count || 10}" inputmode="numeric"></label>
-      </div>
-      <label class="field"><span class="k">Who's coming <span class="muted">· if you like</span></span><input id="evGuests" type="text" maxlength="2000" value="${esc(d.guests || '')}" autocomplete="off" placeholder="sam@example.com, Jo"></label>
-      <p class="muted small">With email addresses, Send invite makes an invite they can accept in their own calendar. You send it yourself, from your email or messages.</p>
-      <fieldset class="ev-remind"><legend class="k">Remind me</legend>${choices.map((m) => `<label class="check"><input type="checkbox" name="evRemind" value="${m}" ${d.remind.includes(m) ? 'checked' : ''}> ${esc(EV.remindLabel(m))}</label>`).join('')}</fieldset>
-      <p class="muted small">${esc(remindHelp())} A whole-day event's reminders count from 9:00 that day.</p>`
+      </div>`)}
+      ${more('Who\'s coming', !!d.guests, `<label class="field"><span class="k">Who's coming <span class="muted">· if you like</span></span><input id="evGuests" type="text" maxlength="2000" value="${esc(d.guests || '')}" autocomplete="off" placeholder="sam@example.com, Jo"></label>
+      <p class="muted small">With email addresses, Send invite makes an invite they can accept in their own calendar. You send it yourself, from your email or messages.</p>`)}
+      ${more(`Remind me${d.remind.length ? `: ${esc(lowFirst(d.remind.map(EV.remindLabel).join(', ')))}` : ''}`, !!d.remind.length, `<fieldset class="ev-remind"><legend class="k">Remind me</legend>${choices.map((m) => `<label class="check"><input type="checkbox" name="evRemind" value="${m}" ${d.remind.includes(m) ? 'checked' : ''}> ${esc(EV.remindLabel(m))}</label>`).join('')}</fieldset>
+      <p class="muted small">${esc(remindHelp())} A whole-day event's reminders count from 9:00 that day.</p>`)}
+      <fieldset class="ev-colors"><legend class="k">Colour</legend>${EV.COLORS.map((c) => `<label class="ev-color c-${c}"><input type="radio" name="evColor" value="${c}" ${d.color === c ? 'checked' : ''}><span class="sr-only">${COLOR_NAMES[c]}</span></label>`).join('')}</fieldset>`
       }
       ${id ? PLANUI.planSection(e) : ''}
       <p class="muted small">${esc(PRIVATE)}${e?.from ? ` Added by ${esc(e.from)}.` : ''}</p>
@@ -1015,6 +1044,7 @@ export function handleAction(act, el) {
       cal.view = d.v;
       savePrefs();
       repaint();
+      if (!isSystem() && !still()) $('#calBody')?.animate?.([{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' });
       void loadLinked();
       return true;
     case 'cal-move': {
@@ -1095,19 +1125,26 @@ export function handleAction(act, el) {
       $('#calFirst').innerHTML = firstHTML();
       $('#calFirst .cal-first-all')?.focus({ preventScroll: true });
       return true;
-    case 'cal-deadline':
-      if (DUE.doneDeadline(d.k)) {
-        repaint();
-        toast('Done.');
-      }
+    case 'cal-deadline': {
+      // The rest of the list glides up into its place.
+      const undo = undoDone(d.k);
+      let done = false;
+      glide('#calFirst', 'data-k', () => {
+        done = DUE.doneDeadline(d.k);
+        if (done) repaint();
+      });
+      if (done) toast('Done.', undo);
       return true;
-    case 'ev-due-done':
+    }
+    case 'ev-due-done': {
+      const undo = undoDone(d.key);
       if (DUE.doneDeadline(d.key)) {
         closeSheet();
         repaint();
-        toast('Done.');
+        toast('Done.', undo);
       }
       return true;
+    }
     case 'cal-import':
       $('#calImport')?.click();
       return true;
@@ -1171,12 +1208,28 @@ globalThis.document?.addEventListener('change', (e) => {
   if (t.id === 'evAllDay') form.dataset.allday = t.checked ? '1' : '0';
   if (t.id === 'evRepeat') form.dataset.repeat = t.value;
   if (t.id === 'evEnds') form.dataset.ends = t.value;
+  // A folded part's name says what's chosen in it, as you change it.
+  if (['evRepeat', 'evEvery'].includes(t.id) || t.name === 'evDay') {
+    const freq = $('#evRepeat')?.value || '';
+    const days = [...form.querySelectorAll('input[name="evDay"]:checked')].map((x) => Number(x.value));
+    const every = Number($('#evEvery')?.value) || 1;
+    foldName(t, `Repeat${freq ? `: ${lowFirst(EV.repeatLabel({ freq, every, days }))}` : ''}`);
+  }
+  if (t.name === 'evRemind') {
+    const picked = [...form.querySelectorAll('input[name="evRemind"]:checked')].map((x) => EV.remindLabel(Number(x.value)));
+    foldName(t, `Remind me${picked.length ? `: ${lowFirst(picked.join(', '))}` : ''}`);
+  }
   // The end moves with the start, keeping its length.
   if (t.id === 'evStartDay' && sheet) {
     const end = $('#evEndDay');
     if (end && end.value && end.value < t.value) end.value = t.value;
   }
 });
+
+function foldName(inside, name) {
+  const s = inside.closest('details.ev-more')?.querySelector(':scope > summary');
+  if (s) s.textContent = name;
+}
 
 // For tests: the calendar starts again on today, in the month.
 export function _reset() {
@@ -1186,5 +1239,6 @@ export function _reset() {
   cal.loaded = false;
   linked = { range: '', list: [] };
   soon = { day: '', list: [] };
+  met.clear();
   sheet = null;
 }

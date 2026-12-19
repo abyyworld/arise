@@ -9,6 +9,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LifeEvent } from './life/types';
+import { dropTimers } from './test/old-timers';
 
 vi.mock('./lib/firebase', () => import('./test/fake-firebase'));
 
@@ -38,6 +39,7 @@ for (const target of [document, window]) {
 // as the last boot left them (a reopen, maybe days later).
 async function boot(view: string, data: object | null, { events = [] as LifeEvent[], keep = false } = {}) {
   for (const [target, type, fn, opts] of added.splice(0)) target.removeEventListener(type, fn, opts as EventListenerOptions);
+  dropTimers();
   vi.resetModules();
   if (!keep) {
     globalThis.indexedDB = new IDBFactory();
@@ -86,13 +88,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Today, top to bottom', () => {
-  it('leads with the day, then yesterday, the coach, and then the workout, with nothing to rate', async () => {
+  it('leads with the day, then the workout, with the rest by name under More and nothing to rate', async () => {
     await boot('today', planUser);
     for (const [a, b] of [
-      ['.glance', '#lifeRecap'],
+      ['.glance', '#todo .quest'],
+      ['#todo .quest', '#lifeRecap'],
       ['#lifeRecap', '.sysmsg'],
-      ['.sysmsg', '#todo .quest'],
     ]) expect(before(a, b), `${a} before ${b}`).toBe(true);
+    // On the page: the day and the workout. The coach's message waits under More, closed.
+    expect($('.cols .sysmsg')).toBeNull();
+    expect($('.more-box [data-part="coach"] .sysmsg')).not.toBeNull();
+    expect(($('.more-box') as HTMLDetailsElement).open).toBe(false);
     // No check-in card and no life check-in card: how they feel is one optional row in the day's card.
     expect($('#checkin')).toBeNull();
     expect($('.life-invite')).toBeNull();
