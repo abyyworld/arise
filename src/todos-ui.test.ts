@@ -217,6 +217,12 @@ describe('the top of Today', () => {
     await boot();
     expect(text('#firstTitle')).toBe("What's on your mind?");
     expect(text('.first-go')).toBe('Write');
+    // Late in the evening too, when others hear that the day is done.
+    vi.setSystemTime(new Date(2026, 10, 13, 23, 30));
+    await boot();
+    expect(text('#firstTitle')).toBe("What's on your mind?");
+    await boot({ a: { id: 'a', title: 'Call mum', day: '2026-11-20', created: at, at } });
+    expect(text('#firstTitle')).toBe('That was the day.');
   });
 
   it('brings a first to-do onto the page by itself, out from under More', async () => {
