@@ -124,6 +124,38 @@ describe('the box on Today', () => {
     expect(asKind(classify('Had lunch', now), 'meal', now)).toMatchObject({ kind: 'meal', food: 'lunch' });
   });
 
+  it('reads money lent to someone whose name starts like a month', () => {
+    const maya = { kind: 'debt', who: 'Maya', amount: 15, dir: 'owed', what: 'the cab' };
+    for (const words of ['lent maya 15 for the cab', 'lent maya £15 for the cab', 'I lent Maya 15 for the cab', "I've lent maya 15 for the cab"]) {
+      const c = classify(words, now);
+      expect(c, words).toMatchObject(maya);
+      expect(c.day, words).toBeUndefined();
+    }
+    expect(classify('i owe marcus 20', now)).toMatchObject({ kind: 'debt', who: 'Marcus', amount: 20, dir: 'owe' });
+    expect(classify('borrowed 10 from julia', now)).toMatchObject({ kind: 'debt', who: 'Julia', amount: 10, dir: 'owe' });
+    // A name that is a month: the money comes first.
+    expect(classify('lent jan 15 for the cab', now)).toMatchObject({ kind: 'debt', who: 'Jan', amount: 15, what: 'the cab' });
+    // Real dates still count, short or in full.
+    expect(classify('lent maya 15 for the cab by 3 december', now)).toMatchObject({ ...maya, day: '2026-12-03' });
+    expect(findWhen('dentist on dec 3', now).day).toBe('2026-12-03');
+    expect(findWhen('dentist 3 sept', now).day).toBe('2027-09-03');
+    expect(findWhen('text maya 15 photos', now).day).toBeUndefined();
+    // "lent" about something else isn't money.
+    expect(classify('lent maya my bike', now).kind).toBe('note');
+  });
+
+  it('leaves "due" and its comma out of what the money was for', () => {
+    const maya = { kind: 'debt', who: 'Maya', amount: 15, what: 'the cab', day: '2026-11-24' };
+    for (const words of ['maya owes me £15 for the cab, due today', 'maya owes me £15 for the cab due today', 'maya owes me £15 for the cab, today', 'maya owes me £15 due today for the cab'])
+      expect(classify(words, now), words).toMatchObject(maya);
+    expect(classify('maya owes me £15, due friday', now)).toMatchObject({ kind: 'debt', who: 'Maya', amount: 15, day: '2026-11-27' });
+    expect(classify('maya owes me £15, due friday', now).what).toBeUndefined();
+    // Picked by hand, it keeps the day too.
+    expect(asKind({ kind: 'note', text: 'maya owes me £15 for the cab, due today' }, 'debt', now)).toMatchObject(maya);
+    // With no day, the words stay as they were written.
+    expect(classify('maya owes me £15 for the amount due', now)).toMatchObject({ what: 'the amount due' });
+  });
+
   it('can be turned into another kind', () => {
     const c = classify('milk tomorrow', now);
     expect(c.kind).toBe('todo');
