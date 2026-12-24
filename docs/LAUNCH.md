@@ -62,7 +62,7 @@ Nothing to deploy: it runs on each person's own computer, and Arise talks to it 
 curl -fsSL https://raw.githubusercontent.com/abyyworld/arise/main/scripts/local-ai-mac.sh | bash
 ```
 
-It installs Ollama if needed, lets Arise's website in (`OLLAMA_ORIGINS`, kept at every login by a small LaunchAgent, `io.github.abyyworld.arise-ollama`, which shows as "sh" under Login Items), starts Ollama again and downloads a model that fits the Mac (see the README, Your computer's AI, for Windows, Linux and LM Studio). Then tap **Check again** in Arise and choose Allow if Chrome asks.
+It installs Ollama if needed, lets Arise's website in (`OLLAMA_ORIGINS`, kept at every login by a small LaunchAgent, `io.github.abyyworld.arise-ollama`, which shows as "sh" under Login Items), starts Ollama again and downloads a model that fits the Mac (see [the full guide](details.md#your-computers-ai), Your computer's AI, for Windows, Linux and LM Studio). Then tap **Check again** in Arise and choose Allow if Chrome asks.
 
 To undo the Arise part: `rm ~/Library/LaunchAgents/io.github.abyyworld.arise-ollama.plist && launchctl unsetenv OLLAMA_ORIGINS`, then quit Ollama and open it again.
 
@@ -194,7 +194,7 @@ Roughly in order of value:
 4. **A day off for quests.** Done: the first missed day each week no longer breaks the streak (Settings, Streak). Each quest's own flame streak still counts every due day; it could get the free day too.
 5. **AI on phones: not planned.** The private AI and people's own keys already cover phones, with much better answers than a model small enough to download. Worth another look only if the private AI's cost grows or people ask for offline answers.
 6. **The iPhone app.** It updates itself, but a free Apple ID still means re-signing it every 7 days. A paid Apple Developer account ($99 a year) makes a build last a year and opens up TestFlight.
-7. **Accountability.** Done in 1.3: share a goal's progress with a friend, end-to-end encrypted (see the README, Sharing a goal with a friend). **Publish the database rules again for it** (`npx firebase-tools deploy --only firestore:rules`): they now have `shares/`, and making a link, or deleting an account, fails without them.
+7. **Accountability.** Done in 1.3: share a goal's progress with a friend, end-to-end encrypted (see [the full guide](details.md#sharing-a-goal-with-a-friend), Sharing a goal with a friend). **Publish the database rules again for it** (`npx firebase-tools deploy --only firestore:rules`): they now have `shares/`, and making a link, or deleting an account, fails without them.
 8. **Smaller items:**
    - streaks that remember which plan was active on past days;
    - a notification when a rest timer ends while the phone is locked;
