@@ -2,9 +2,9 @@
 
 Arise is a private app that writes your days down, shows what helps you, and coaches you towards the goals you pick.
 
-![The Today screen: one next thing, and the hours still to come, over a night landscape](docs/today.jpg)
+[![The app on a phone. It says that Leo owes you 24 pounds. You tap to see it and mark it as paid back. Then you type "maya owes me £15 for the cab today" and it goes to the top of the list.](media/who_owes_you.webp)](media/who_owes_you.mp4)
 
-*The Today screen, with made-up data.*
+*The real app with made-up people. You type it like a text and it remembers. [Watch it with sound](media/who_owes_you.mp4).*
 
 ## Try it
 
