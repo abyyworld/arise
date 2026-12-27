@@ -1,5 +1,6 @@
 // Deadlines: the things to do BY a day, from your own events (the `by` of an event, lib/events.ts)
-// and from calendars linked to Arise whose title or notes say so (lib/event-signs.ts). One keeps
+// from what's on Your list with a date (lib/tracked.ts), and from calendars linked to Arise whose
+// title or notes say so (lib/event-signs.ts). One keeps
 // reminding until it's done, until where it stands answers it, or until it has passed. Pure: the
 // same input always gives the same list (src/deadlines.ts gathers it).
 //
@@ -11,6 +12,8 @@ import { dueInTitle, leadOf, unpackDue, type Found } from './event-signs';
 import { liveEvents, occurrences, reminders, type By, type ByWhat, type CalEvents, type Reminder, type Status } from './events';
 import { snoozeKey } from './needs';
 import { outsideQuiet, type Quiet } from './quiet';
+import type { Todos } from './todos';
+import { items, stageOf, verbOf } from './tracked';
 
 const MIN = 60_000;
 const DAY_MS = 86_400_000;
@@ -76,9 +79,9 @@ export function dueOf(e: Linked): (Found & { time?: string }) | null {
 // ---------- the list
 
 export interface Deadline {
-  key: string; // stable: 'own:<event>' or 'linked:<hash>'
-  id: string; // the event's, or the life log's
-  src: 'own' | 'linked';
+  key: string; // stable: 'own:<event>', 'item:<to-do>' or 'linked:<hash>'
+  id: string; // the event's, the thing on Your list's, or the life log's
+  src: 'own' | 'item' | 'linked';
   title: string;
   what: ByWhat;
   day: string; // YYYY-MM-DD
@@ -88,6 +91,8 @@ export interface Deadline {
   url?: string;
   late: boolean;
   status?: Status;
+  verb?: string; // on Your list: what its date asks for ('' : it's on that day)
+  next?: string; // and the next step
   at: number; // the last moment for it
 }
 
@@ -111,7 +116,7 @@ const last = (day: string, time?: string) => (time ? at(day, Number(time.slice(0
 
 // Every open one, soonest first. `today` is the day it's worked out for; `now` the moment (none:
 // the start of today, so nothing today is late yet).
-export function deadlines(events: CalEvents, linked: readonly Linked[], today: string, { now = at(today, 0), dismissed = {} }: { now?: number; dismissed?: Record<string, unknown> } = {}): Deadline[] {
+export function deadlines(events: CalEvents, linked: readonly Linked[], today: string, { now = at(today, 0), dismissed = {}, todos = {} }: { now?: number; dismissed?: Record<string, unknown>; todos?: Todos } = {}): Deadline[] {
   const out: Deadline[] = [];
   const make = (d: Omit<Deadline, 'left' | 'late' | 'words' | 'at'>): Deadline => {
     const left = daysFrom(today, d.day);
@@ -130,6 +135,15 @@ export function deadlines(events: CalEvents, linked: readonly Linked[], today: s
     mine.add(`${same(e.title)}|${e.by.day}`);
     if (e.by.done) continue;
     open(make({ key: `own:${e.id}`, id: e.id, src: 'own', title: e.title, what: e.by.what, day: e.by.day, ...(e.by.time ? { time: e.by.time } : {}), ...(e.url ? { url: e.url } : {}), ...(e.status ? { status: e.status } : {}) }), LATE_OWN);
+  }
+  for (const t of items(todos)) {
+    if (!t.day) continue;
+    mine.add(`${same(t.title)}|${t.day}`);
+    if (t.done) continue;
+    const verb = verbOf(t);
+    const d = make({ key: `item:${t.id}`, id: t.id, src: 'item', title: t.title, what: 'other', day: t.day, ...(t.time ? { time: t.time } : {}), ...(t.url ? { url: t.url } : {}), verb, ...(t.next ? { next: t.next } : {}) });
+    // One they went to is over, not late.
+    if (!(d.late && !verb && stageOf(t) === 'yes')) open(d, LATE_OWN);
   }
   const seen = new Set<string>();
   for (const l of linked) {
@@ -162,10 +176,16 @@ function dayWords(day: string, today: string): string {
 }
 
 // What to do and by when, as seen on the day `today`.
-export function wordsFor(d: Pick<By, 'what' | 'day' | 'time'> & { status?: Status }, today: string, late = daysFrom(today, d.day) < 0): string {
+export function wordsFor(d: Pick<By, 'what' | 'day' | 'time'> & { status?: Status; verb?: string }, today: string, late = daysFrom(today, d.day) < 0): string {
   const left = daysFrom(today, d.day);
   const time = d.time ? ` at ${d.time}` : '';
   if (late) return left >= 0 ? `Was due${time || ' today'}` : left === -1 ? 'Was due yesterday' : `Was due ${-left} days ago`;
+  // On Your list, in that area's words ("Sign up by Friday", "Check back today").
+  if (d.verb !== undefined) {
+    const day = dayWords(d.day, today);
+    if (left < 2) return d.verb ? `${d.verb} ${day}${d.time ? ` by ${d.time}` : ''}` : `${day.charAt(0).toUpperCase()}${day.slice(1)}${time}`;
+    return d.verb ? `${d.verb} ${d.verb === 'Due' ? '' : 'by '}${day}${time}` : `On ${day}${time}`;
+  }
   // Not going: cancelling is the only thing left to do about it.
   const orKeep = d.what === 'cancel' && d.status !== 'no' ? ', or keep it' : '';
   if (left === 0) {
@@ -235,7 +255,7 @@ export function deadlineText(r: DeadlineReminder, details: boolean): { title: st
   if (n > 1) return { title: `${n} deadlines coming up`, body: `${r.list.slice(0, 4).map((d) => `${d.title}: ${daysFrom(today, d.day) === 0 ? 'today' : dayWords(d.day, today)}`).join('. ')}${n > 4 ? `. And ${n - 4} more` : ''}.` };
   const d = r.list[0];
   const left = daysFrom(today, d.day);
-  return { title: d.title, body: `${wordsFor(d, today, false)}.${left > 1 ? ` ${leftWords(left)}.` : ''}` };
+  return { title: d.title, body: `${wordsFor(d, today, false)}.${d.next ? ` Next: ${d.next}.` : ''}${left > 1 ? ` ${leftWords(left)}.` : ''}` };
 }
 
 // ---------- reminders for what's in other calendars

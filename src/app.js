@@ -96,6 +96,7 @@ import { initMoney } from './life/money';
 import * as MEALS from './meals-ui.js';
 import { initMeals } from './life/meals';
 import * as TRACKUI from './trackers-ui.js';
+import * as LISTUI from './list-ui.js';
 import { initTrackers } from './life/trackers';
 import * as VOICE from './voice/voice-ui.js';
 
@@ -182,6 +183,7 @@ const VIEWS = {
   study: () => STUDY.renderStudy(app),
   quiz: () => STUDY.renderQuiz(app),
   [HUB.VIEW]: () => HUB.renderConnect(app),
+  [LISTUI.VIEW]: () => LISTUI.renderList(app),
   [CAL.VIEW]: () => CAL.renderCalendar(app),
   [PLACES.VIEW]: () => PLACES.renderPlaces(app),
   [LINKS.VIEW]: () => LINKS.renderLinks(app),
@@ -245,7 +247,7 @@ function renderToday() {
   const day = [dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard()];
   const things = [NEEDSUI.todayCard(), ...AHEAD.todayCards()];
   const asks = [PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard()];
-  const todos = [`<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k)];
+  const todos = [`<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), LISTUI.todayCard()];
   const keeps = [TRACKUI.todayCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
   const top = [FOCUSUI.bar(), PAUSEUI.todayCard()];
   // The Arise look: the day on the left, what to do on the right. The System look: everything in
@@ -2408,6 +2410,7 @@ document.addEventListener('click', async (e) => {
       if (EVERYDAY.handleAction(d.act, el)) break;
       if (DOITUI.handleAction(d.act, el)) break;
       if (MEALS.handleAction(d.act, el)) break;
+      if (LISTUI.handleAction(d.act, el)) break;
       if (TRACKUI.handleAction(d.act, el)) break;
       if (FOCUSUI.handleAction(d.act, el)) break;
       if (AHEAD.handleAction(d.act, el)) break;
@@ -2680,6 +2683,7 @@ function buildNav() {
   // Each tab's view, its name and its icon. Me (the progress view) comes right after the days.
   const tabs = [
     ['today', 'Today', 'today'],
+    [LISTUI.VIEW, 'List', 'list'],
     [CAL.VIEW, 'Calendar', 'calendar'],
     ['days', 'Days', 'days'],
     ['progress', w('youTab'), 'person'],
@@ -2799,13 +2803,20 @@ ALERTS.useNudges((now) => [...peopleNudges(now, 2), ...aheadNudges(now, 2), ...B
 // ("Done", "In an hour"): what a tap did is said here, or what it's about opens on the Calendar.
 initDeadlines({
   did: ({ said, open }) => {
-    if (open) {
+    if (open?.item) {
+      go(LISTUI.VIEW);
+      LISTUI.openItem(open.item);
+    } else if (open) {
       go(CAL.VIEW);
       if (open.day) CAL.handleAction('cal-open-day', { dataset: { d: open.day } });
       if (open.event) CAL.openEvent(open.event);
     }
     if (said) toast(said);
   },
+});
+LISTUI.onListChange(() => {
+  NEEDSUI.repaint();
+  FIRST.repaint();
 });
 onDeadlinesChange(() => {
   NEEDSUI.repaint();

@@ -80,7 +80,7 @@ function timeOn(k, hhmm, fallback) {
 export function todoReminders(now = new Date(), until = S.addDays(S.todayKey(), MORNING_DAYS)) {
   const details = !!S.state.settings.notifyDetails;
   return Object.values(S.state.todos)
-    .filter((t) => !t.gone && !t.done && t.day && t.time && t.day < until)
+    .filter((t) => !t.gone && !t.done && !t.area && t.day && t.time && t.day < until) // (Your list's remind before: src/deadlines.ts)
     .map((t) => ({ t, at: timeOn(t.day, t.time, '09:00') })) // the time they picked, in the quiet hours too
     .filter((x) => x.at > now)
     .sort((a, b) => a.at - b.at)

@@ -76,7 +76,9 @@ const TIMEOUT = 45_000;
 // drop.
 // 23: an event of your own standing in for one from another calendar (`of`), which 1.44 would drop
 // and so show both.
-export const SCHEMA = 23;
+// 24: Your list, to-dos with an area, where they stand, a next step, a link and notes
+// (lib/tracked.ts), which 1.47 would turn into plain to-dos.
+export const SCHEMA = 24;
 
 interface Meta {
   uid?: string;

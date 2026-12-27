@@ -30,6 +30,7 @@ import { normalizePlan, plain } from './lib/clean';
 import * as G from './lib/goals';
 import * as DC from './lib/decisions';
 import * as DL from './lib/deadlines';
+import * as TRK from './lib/tracked';
 import * as EVD from './lib/everyday';
 import * as TK from './lib/trackers';
 import * as NE from './lib/needs';
@@ -1849,6 +1850,11 @@ export function buildContext({ full = false, compact = false, recalled = '', e =
     for (const t of td.done.slice(0, compact ? 5 : 10)) out.push(`- [done today] ${t.title}`);
     for (const t of td.later.slice(0, compact ? 3 : 8)) out.push(`- [later] ${t.title}${when(t)}`);
   }
+
+  // Your list (lib/tracked.ts). Trials and notes hold what other people told them, so only an AI that
+  // may read everything gets those.
+  const tracked = TRK.itemsText(st.todos, memoryCap(e) >= 3 && most >= 3, compact);
+  if (tracked) out.push('', tracked);
 
   // Money owed between them and other people, and the grocery list (lib/everyday.ts): their own
   // words, so any AI may read them, like the to-dos.

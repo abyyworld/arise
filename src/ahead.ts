@@ -12,6 +12,8 @@ import * as PR from './lib/priorities';
 import { leftOf, money } from './lib/everyday';
 import { moneyNudge } from './lib/needs';
 import * as G from './lib/goals';
+import { wordsFor } from './lib/deadlines';
+import { PRIVATE_AREAS, isItem, stageOf, verbOf } from './lib/tracked';
 import * as INS from './life/insight';
 import * as L from './life/log';
 import { personOf, personName } from './life/signals';
@@ -122,6 +124,13 @@ export function gather(now = Date.now(), { cap = 3 }: { cap?: number } = {}): A.
   const busy: A.Busy[] = [];
   for (const t of Object.values(st.todos)) {
     if (t.gone || t.done) continue;
+    if (isItem(t)) {
+      // On Your list: worked on in its last days, not something at a fixed time.
+      if (cap < 3 && PRIVATE_AREAS.includes(t.area)) continue;
+      const left = t.day ? S.daysBetween(today, t.day) : 99;
+      if (left <= 3 && stageOf(t) !== 'yes') tasks.push({ id: `t:${t.id}`, title: t.next ? `${t.title}: ${t.next}` : t.title, min: 45, hard: false, weight: left <= 1 ? 6 : 4, why: left < 0 ? 'Was due earlier' : wordsFor({ what: 'other', day: t.day!, verb: verbOf(t) }, today) });
+      continue;
+    }
     if (t.day && t.time) {
       const at = atTime(t.day, t.time);
       if (at > now - DAY_MS && at < now + 8 * DAY_MS) busy.push({ start: at, end: at + 30 * MIN, title: t.title });
@@ -181,7 +190,7 @@ export function priorities(now = Date.now()): PR.Grid {
   const today = S.keyOf(new Date(now));
   const st = S.state;
   const items: PR.Item[] = [];
-  for (const t of Object.values(st.todos)) if (!t.gone && !t.done) items.push({ id: `t:${t.id}`, kind: 'todo', title: t.title, ...(t.day ? { day: t.day } : {}), ...(t.big ? { big: true } : {}), ...(t.time ? { note: t.time } : {}) });
+  for (const t of Object.values(st.todos)) if (!t.gone && !t.done && (!t.area || t.day)) items.push({ id: `t:${t.id}`, kind: 'todo', title: t.title, ...(t.day ? { day: t.day } : {}), ...(t.big ? { big: true } : {}), ...(t.time ? { note: t.time } : {}) });
   const mid = S.parseKey(today).getTime();
   // Events already over (this morning's meeting) are done, not still to come.
   const over = (start: number, end: number, allDay = false) => (allDay ? false : (end > start ? end : start) <= now);

@@ -10,6 +10,7 @@ import type { Goal, Quest } from './lib/goals';
 import { mergeChat, mergeDaily, neverPlanned, planOn, splicePlanDays, withoutPlan } from './lib/merge';
 import * as ST from './lib/study';
 import * as TD from './lib/todos';
+import * as TRK from './lib/tracked';
 import * as EV2 from './lib/everyday';
 import * as EV from './lib/events';
 import * as DC from './lib/decisions';
@@ -1429,6 +1430,8 @@ export function setTodoDone(id: string, done: boolean) {
   if (!t || t.gone) return;
   const now = Date.now();
   const { done: _d, ...rest } = t;
+  // On Your list: one that's opened again is being worked on again.
+  if (!done && t.area && TRK.closes(t.area, TRK.stageOf(t))) rest.stage = 'doing';
   state.todos = TD.cleanTodos({ ...state.todos, [id]: { ...rest, ...(done ? { done: now } : {}), at: now } });
   save();
 }
@@ -1441,6 +1444,50 @@ export function editTodo(id: string, patch: { title?: string; day?: string | nul
   state.todos = TD.cleanTodos({ ...state.todos, [id]: next });
   save();
 }
+
+// ---------- Your list (lib/tracked.ts): to-dos with an area
+
+type ItemFields = { title?: string; area?: TRK.Area; stage?: TRK.Stage; day?: string | null; time?: string | null; next?: string | null; url?: string | null; notes?: string | null; big?: boolean };
+const putTodo = (t: TD.Todo | null) => {
+  if (!t) return null;
+  state.todos = TD.cleanTodos({ ...state.todos, [t.id]: t });
+  save();
+  return t;
+};
+// Closed when where it stands says so, and open again when it's moved back.
+const doneFor = (t: { area?: TRK.Area; stage?: TRK.Stage; done?: number }, was: TRK.Stage | null) => {
+  const stage = t.stage || 'idea';
+  if (stage === was) return t.done;
+  return TRK.closes(t.area!, stage) ? t.done || Date.now() : undefined;
+};
+
+export function addItem(f: ItemFields & { title: string; area: TRK.Area; id?: string; from?: string }): TD.Todo | null {
+  const id = f.id || todoId();
+  if (state.todos[id]) return null;
+  const now = Date.now();
+  return putTodo(TD.cleanTodo({ ...f, id, done: doneFor(f, null), created: now, at: now }));
+}
+
+export function editItem(id: string, f: ItemFields): TD.Todo | null {
+  const t = state.todos[id];
+  if (!t || t.gone || !t.area) return null;
+  const next = { ...t, ...f, at: Date.now() } as Record<string, unknown>;
+  next.done = doneFor(next as never, TRK.stageOf(t));
+  return putTodo(TD.cleanTodo(next));
+}
+
+// Done on its date (lib/tracked.ts step): it moves on, and the date and next step are used up.
+// Gives what was done, and how to take it back.
+export function stepItem(id: string): { label: string; undo: () => void } | null {
+  const t = state.todos[id];
+  if (!t || t.gone || t.done || !TRK.isItem(t)) return null;
+  const s = TRK.step(t);
+  const { day: _d, time: _t, next: _n, ...rest } = t;
+  putTodo(TD.cleanTodo({ ...rest, stage: s.stage, ...(s.done ? { done: Date.now() } : {}), at: Date.now() }));
+  return { label: s.label, undo: () => putBack(t) };
+}
+// As it was, for Undo.
+export const putBack = (t: TD.Todo) => void putTodo(TD.cleanTodo({ ...t, at: Date.now() }));
 
 export function removeTodo(id: string) {
   const t = state.todos[id];

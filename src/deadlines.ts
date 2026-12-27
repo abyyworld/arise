@@ -1,5 +1,5 @@
 // Deadlines and the reminders for your other calendars (lib/deadlines.ts), gathered on this device:
-// your own events from the store, and the life log's calendars (Google, Outlook, the phone's and
+// your own events and Your list from the store, and the life log's calendars (Google, Outlook, the phone's and
 // the Mac's, calendars by link). Nothing here goes anywhere.
 //
 // The Calendar and Today use openDeadlines() and doneDeadline(). The reminders go to native.js
@@ -56,7 +56,7 @@ export async function refresh({ maxAge = 15 * MIN }: { maxAge?: number } = {}): 
 export interface OpenDeadline {
   key: string;
   id: string; // the event's: yours, or the life log's
-  src: 'own' | 'linked';
+  src: D.Deadline['src'];
   title: string;
   what: D.Deadline['what'];
   day: string;
@@ -68,7 +68,7 @@ export interface OpenDeadline {
 }
 export { leftWords } from './lib/deadlines';
 
-export const fullList = (now = Date.now()): D.Deadline[] => D.deadlines(S.state.events, live(), S.keyOf(new Date(now)), { now, dismissed: S.state.dismissed });
+export const fullList = (now = Date.now()): D.Deadline[] => D.deadlines(S.state.events, live(), S.keyOf(new Date(now)), { now, dismissed: S.state.dismissed, todos: S.state.todos });
 
 // Every open deadline, soonest first (late ones at the top).
 export const openDeadlines = (now = Date.now()): OpenDeadline[] =>
@@ -80,6 +80,7 @@ export function doneDeadline(key: string, now = Date.now()): boolean {
   const d = fullList(now).find((x) => x.key === key);
   if (!d) return false;
   if (d.src === 'own') return S.setEventDone(d.id, true);
+  if (d.src === 'item') return !!S.stepItem(d.id);
   S.dismissWarning(D.closedKey(d));
   return true;
 }
@@ -119,7 +120,7 @@ export function calendarReminders(now: number, until: number): Planned[] {
   const st = S.state.settings;
   const details = !!st.notifyDetails;
   const quiet = quietOf(st);
-  const open = fullList(now).filter((d) => d.src === 'own' || st.calRemind >= 0);
+  const open = fullList(now).filter((d) => d.src !== 'linked' || st.calRemind >= 0);
   const out: Planned[] = [];
   for (const r of D.deadlineReminders(open, now, until, { dismissed: S.state.dismissed, quiet })) out.push({ at: r.at, tag: r.tag, kind: 'deadline', ref: r.list.length === 1 ? r.list[0].key : '', ...(r.last ? { last: true } : {}), ...D.deadlineText(r, details) });
   const now_ = live();
@@ -133,10 +134,10 @@ export function calendarReminders(now: number, until: number): Planned[] {
 // ---------- a tap on a notification's button (native.js, todo-alerts.js)
 
 // What it did, in a few words to show ('' when there's nothing to say), and what to open: an event
-// of your own, a day on the Calendar, or just the Calendar ({}).
+// of your own, something on Your list, a day on the Calendar, or just the Calendar ({}).
 export interface Did {
   said: string;
-  open?: { event?: string; day?: string };
+  open?: { event?: string; day?: string; item?: string };
 }
 export function doAct(a: Act, now = Date.now()): Did {
   if (a.kind === 'todo') {
@@ -158,7 +159,7 @@ export function doAct(a: Act, now = Date.now()): Did {
     const d = fullList(now).find((x) => x.key === a.ref);
     if (a.act === 'done') return { said: d && doneDeadline(d.key, now) ? `Done: ${d.title}` : '' };
     if (a.act === 'tomorrow') return { said: d && snoozeDeadline(d.key, now) ? `Back tomorrow: ${d.title}` : '' };
-    return { said: '', open: !d ? {} : d.src === 'own' ? { event: d.id } : { day: d.day } };
+    return { said: '', open: !d ? {} : d.src === 'item' ? { item: d.id } : d.src === 'own' ? { event: d.id } : { day: d.day } };
   }
   const e = S.state.events[a.ref];
   if (e && !e.gone) return { said: '', open: { event: e.id } };

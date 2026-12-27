@@ -40,7 +40,7 @@ export function inputFor(monday: string): R.ReviewInput {
   const from = S.parseKey(monday).getTime();
   const to = S.parseKey(S.addDays(monday, 7)).getTime();
   const todosDone = Object.values(st.todos)
-    .filter((t) => !t.gone && t.done && t.done >= from && t.done < to)
+    .filter((t) => !t.gone && t.stage !== 'no' && t.done && t.done >= from && t.done < to)
     .sort((a, b) => a.done! - b.done!)
     .map((t) => t.title);
   const todosLate = Object.values(st.todos).filter((t) => !t.gone && !t.done && t.day && t.day <= sunday).length;

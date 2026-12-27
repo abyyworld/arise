@@ -22,6 +22,7 @@ const PARTS = [
   { id: 'plan', name: 'Your plan', cards: ['#aheadCards'], count: (el) => n(el, '.ahead-row') },
   { id: 'due', name: 'Goals for today', cards: ['#todo'], col: 1, front: (el) => has(el, '.panel:not(.invite), .banner') },
   { id: 'todos', name: 'To do', cards: ['#todoCard'], col: 1, front: (el) => has(el, '.qrow') },
+  { id: 'list', name: 'Your list', cards: ['#listCard'], col: 1, front: (el) => has(el, '.ls-row') },
   { id: 'money', name: 'Money and groceries', cards: ['#everydayCard'], count: (el) => n(el, '.money-row, .qrow:not(.done)') },
   { id: 'track', name: 'Trackers and meals', many: true, cards: ['#trackersCard', '#mealsCard'], col: 0, front: (el) => has(el, '.tk-today') },
   { id: 'arise', name: 'From Arise', many: true, cards: ['#reviewCard', '#briefCard', '#peopleToday', '#lifeRecap', '.st-today', '#sysmsg', '#askCard'] },

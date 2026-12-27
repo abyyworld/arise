@@ -42,7 +42,7 @@ beforeEach(() => {
 describe('the tab bar', () => {
   it('leaves Coach and Goals off, and opens them from Me with Me lit', async () => {
     await boot('progress');
-    expect(tabs()).toEqual(['today', 'calendar', 'days', 'progress', 'settings']);
+    expect(tabs()).toEqual(['today', 'list', 'calendar', 'days', 'progress', 'settings']);
     const more = document.querySelector('.more-card')!;
     expect(more.textContent).toContain('More of Arise');
     expect([...more.querySelectorAll<HTMLElement>('[data-v]')].map((b) => b.dataset.v)).toEqual(['people', 'goals', 'money', 'coach']);
@@ -65,7 +65,7 @@ describe('the tab bar', () => {
     box.checked = true;
     box.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
-    expect(tabs()).toEqual(['today', 'calendar', 'days', 'progress', 'goals', 'settings']);
+    expect(tabs()).toEqual(['today', 'list', 'calendar', 'days', 'progress', 'goals', 'settings']);
     expect(JSON.parse(localStorage.getItem('arise-tabs-shown')!)).toEqual(['goals']);
     // Me no longer lists Goals under More of Arise.
     document.querySelector<HTMLElement>('#tabs [data-v="progress"]')!.click();
