@@ -279,8 +279,8 @@ export function renderTrackers(root) {
     </header>
     <div id="trackersScreen" class="tk-page">${pageHTML(t)}</div>`
     : `<header class="page-head">
-      <div><p class="kicker">Today</p><h1 class="display">Trackers</h1></div>
-      <button class="btn small ghost" data-act="nav" data-v="today">${icon('back')} Today</button>
+      <div><p class="kicker">You</p><h1 class="display">Trackers</h1></div>
+      <button class="btn small ghost" data-act="nav" data-v="progress">${icon('back')} Me</button>
     </header>
     <div id="trackersScreen">${listHTML()}</div>`;
   if (S.trackersList().some((x) => x.blocks.some((b) => b.from && b.from !== 'mood')) && !TR.ready()) void TR.refreshTrackers();

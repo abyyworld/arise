@@ -26,7 +26,7 @@ describe('Today, only what has something in it', () => {
     });
     expect([...$('.cols')!.querySelectorAll('.panel')].map((p) => p.id)).toEqual(['dayCard', 'todoCard']);
     // Empty ones (meals, needs you) aren't named at all; one with things in it says how many.
-    expect(names()).toEqual(['From your coach', 'Money and groceries2']);
+    expect(names()).toEqual(['Money and groceries2', 'From Arise']);
     expect(($('.more-box') as HTMLDetailsElement).open).toBe(false);
   });
 
@@ -47,11 +47,27 @@ describe('Today, only what has something in it', () => {
     $('#lifeRecap')!.innerHTML = '<section class="panel">Yesterday</section>';
     await tick();
     expect($('.cols #lifeRecap')).toBeNull();
-    expect(names()).toEqual(['Yesterday']);
+    expect(names()).toEqual(['From Arise']);
     $('#peopleToday')!.hidden = true;
     $('#peopleToday')!.innerHTML = '';
     await tick();
     expect($('.cols #lifeRecap')).toBeNull();
+  });
+
+  it('keeps what Arise says under one name, each with its own title', () => {
+    page({ left: '<section class="panel" id="sysmsg"><div class="panel-title">From your coach</div></section><div id="askCard"><section class="panel">A quick one</section></div><div id="reviewCard"><section class="panel">Your week</section></div>' });
+    expect($('.cols #reviewCard')).not.toBeNull();
+    expect(names()).toEqual(['From Arise']);
+    const box = $('[data-part="arise"] .more-in')!;
+    expect(box.classList.contains('many')).toBe(true);
+    expect([...box.children].map((c) => c.id)).toEqual(['sysmsg', 'askCard']);
+  });
+
+  it('leaves meals under More when a pinned tracker goes onto the page', () => {
+    page({ left: '<div id="mealsCard"><section class="panel">Lunch</section></div><section class="panel" id="trackersCard"><ul class="tk-today"></ul></section>' });
+    expect($('.cols #trackersCard')).not.toBeNull();
+    expect($('.cols #mealsCard')).toBeNull();
+    expect(names()).toEqual(['Trackers and meals']);
   });
 
   it('gathers what nobody started into buttons that do the same', () => {

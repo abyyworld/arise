@@ -2,6 +2,7 @@
 // device: their screens stay, opened from Me (moreCard) and from Today.
 
 import { esc, icon } from './ui.js';
+import { isSystem } from './words';
 
 const KEY = 'arise-tabs-shown';
 export const OPTIONAL = [
@@ -30,12 +31,27 @@ export function setShown(id, on) {
 
 export function settingsHTML() {
   return `<section class="panel" id="tabsPanel"><div class="panel-title">${icon('settings')}<span>Tabs</span></div>
-    <p class="muted small">Show these on the tab bar. Off, they're still in Me, under More of Arise. For this device only.</p>
+    <p class="muted small">Show these on the tab bar. Off, they're still in Me${isSystem() ? ', under More of Arise' : ''}. For this device only.</p>
     ${OPTIONAL.map(([id, label, what]) => `<label class="check"><input type="checkbox" data-tab-shown="${id}" ${isShown(id) ? 'checked' : ''}> ${esc(label)} <span class="muted small">· ${esc(what)}</span></label>`).join('')}
   </section>`;
 }
 
-// On Me: the screens whose tabs are off.
+// On Me in the Arise look: the places to go, a few names instead of a card for every screen.
+// `site`: their website, one of the extras (advanced.ts). `next`: a birthday coming up.
+export function placesCard({ site = false, next = '' } = {}) {
+  const rows = [
+    ['people', 'People and places', next],
+    !isShown('goals') && ['goals', 'Goals and trackers'],
+    ['money', 'Money'],
+    !isShown('coach') && ['coach', 'Coach'],
+    site && ['website', 'Your website'],
+  ].filter(Boolean);
+  return `<section class="panel more-card"><h2 class="panel-title"><span>More of Arise</span></h2>
+    <div class="row wrap">${rows.map(([v, label, small]) => `<button class="btn small" data-act="nav" data-v="${v}"><span>${label}${small ? `<small>${esc(small)}</small>` : ''}</span></button>`).join('')}</div>
+  </section>`;
+}
+
+// On Me in the System look: the screens whose tabs are off.
 export function moreCard() {
   const off = OPTIONAL.filter(([id]) => !isShown(id));
   if (!off.length) return '';

@@ -53,6 +53,9 @@ import * as EVERYDAY from './everyday-ui.js';
 import * as DOITUI from './do-it-ui.js'; // Do it for me, on Coach (web only)
 import { forgetDoItLog, stop as stopDoIt } from './do-it';
 import * as TABS from './tabs.js';
+import * as ADV from './advanced'; // the extras most people don't need
+import { join } from './joined.js';
+import { hasSite } from './lib/site';
 import * as BRIEF from './brief';
 import * as REVIEW from './review';
 import * as FOCUS from './focus';
@@ -66,7 +69,7 @@ import * as VAULT from './connect/vault-link';
 import * as SETTIDY from './settings-tidy.js';
 import * as MOTION from './motion.js';
 import * as TODAYTIDY from './today-tidy.js';
-import { reveal } from './more.js';
+import { moreBox, reveal } from './more.js';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -214,13 +217,14 @@ function render() {
   if (applyLook()) buildNav();
   document.body.dataset.view = view;
   // Screens without a tab of their own light up the one they open from.
-  const tab = (view === 'plan' || view === 'training' || view === 'goals') && !TABS.isShown('goals') ? 'progress' : view === 'coach' && !TABS.isShown('coach') ? 'progress' : view === 'plan' || view === 'training' ? 'goals' : view === WORLD.VIEW || view === PEOPLE.VIEW || view === MONEY.VIEW || view === SITEUI.VIEW ? 'progress' : view === 'knows' || view === HUB.VIEW || view === PLACES.VIEW || view === LINKS.VIEW ? 'days' : view === IMPORT.VIEW ? (importBack === HUB.VIEW ? 'days' : 'settings') : view === 'study' || view === 'quiz' || view === TRACKUI.VIEW ? 'today' : view;
+  const tab = (view === 'plan' || view === 'training' || view === 'goals') && !TABS.isShown('goals') ? 'progress' : view === 'coach' && !TABS.isShown('coach') ? 'progress' : view === 'plan' || view === 'training' ? 'goals' : view === WORLD.VIEW || view === PEOPLE.VIEW || view === MONEY.VIEW || view === SITEUI.VIEW || view === PLACES.VIEW || (view === TRACKUI.VIEW && !TABS.isShown('goals')) ? 'progress' : view === TRACKUI.VIEW ? 'goals' : view === 'knows' || view === HUB.VIEW || view === LINKS.VIEW ? 'days' : view === IMPORT.VIEW ? (importBack === HUB.VIEW ? 'days' : 'settings') : view === 'study' || view === 'quiz' ? 'today' : view;
   for (const b of document.querySelectorAll('#tabs [data-v]')) {
     b.classList.toggle('on', b.dataset.v === tab);
     if (b.dataset.v === tab) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
   VIEWS[view]();
+  join(app, view); // people, world and map; goals and trackers (joined.js)
   MOTION.arrived(view, app); // the menu's line, and a new screen's headline rising (motion.js)
   updateTimers();
 }
@@ -1362,6 +1366,7 @@ function trainingCard() {
 // view. The System look keeps its status tiles on top.
 function renderProgress() {
   const sys = isSystem();
+  const checkins = sys ? '' : YOU.checkinsPanel(ui.histLimit);
   app.innerHTML = `
     <header class="page-head"><div><p class="kicker">${w('youKicker')}</p><h1 class="display">${w('youTitle')}</h1></div></header>
     ${sys ? statusTiles() : YOU.topPanel()}
@@ -1372,18 +1377,17 @@ function renderProgress() {
         ${YOU.noticedPanel()}
         ${YOU.lookingBackPanel()}
         ${HABITS.habitsPanel()}
-        ${YOU.checkinsPanel(ui.histLimit)}
+        ${sys ? YOU.checkinsPanel(ui.histLimit) : checkins && moreBox('me', checkins, 'Check-ins')}
       </div>
       <div class="col">
         ${sys ? YOU.weekPanel() : ''}
         ${S.workoutsOn() || S.state.sessions.length ? trainingCard() : ''}
         ${GOALS.goalsProgress()}
-        ${PEOPLE.entryCard()}
-        ${TRACKUI.entryCard()}
-        ${WORLD.entryCard()}
-        ${MONEY.entryCard()}
-        ${SITEUI.entryCard()}
-        ${TABS.moreCard()}
+        ${
+          sys
+            ? [PEOPLE.entryCard(), TRACKUI.entryCard(), WORLD.entryCard(), MONEY.entryCard(), SITEUI.entryCard(), TABS.moreCard()].join('')
+            : TABS.placesCard({ site: ADV.shows(hasSite(S.site())), next: PEOPLE.nextLine() })
+        }
         ${sys ? '' : gameLine()}
       </div>
     </div>`;
@@ -1776,7 +1780,8 @@ function renderSettings() {
       <div class="col">
         ${lookPanel()}
         ${SYNC.panel()}
-        ${STUDY.settingsPanel()}
+        ${ADV.settingsHTML()}
+        ${ADV.shows(S.state.study.link) ? STUDY.settingsPanel() : ''}
         ${HUB.entryRow()}
         ${CONNECT.settingsPanel()}
         ${SYS.settingsPanels()}
@@ -1835,11 +1840,11 @@ function renderSettings() {
         <section class="panel">
           <div class="panel-title"><span>Backup</span></div>
           <p>${SYNC.configured ? 'With an account (see Account) your data syncs by itself. Without one, your' : 'Your'} log is saved on this device only. You can also save a backup here and load it on another device to combine them.</p>
-          <p class="muted small">Keep backups in Filen, iCloud Drive or Dropbox: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubFiles">Your files</button>. Or, optional, locked in a private repository on GitHub: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubGitHub">GitHub backup</button>.</p>
+          <p class="muted small">Keep backups in Filen, iCloud Drive or Dropbox: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubFiles">Your files</button>.${ADV.shows(GHB.isOn()) ? ' Or, optional, locked in a private repository on GitHub: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubGitHub">GitHub backup</button>.' : ''}</p>
           ${FILES.state().error ? `<p class="error small">${esc(FILES.state().error)}</p>` : ''}
           <div class="row"><button class="btn primary" data-act="export">Save backup</button><button class="btn ghost" data-act="import">Load backup</button></div>
         </section>
-        ${ODB_UI.panel()}
+        ${ADV.shows(ODB.isOn()) ? ODB_UI.panel() : ''}
         <section class="panel">
           <div class="panel-title"><span>Your history</span></div>
           <p>Bring in years of your life from Google, Spotify, Netflix, Apple Health, WhatsApp and other chat apps, or your bank. Arise reads the file on this device. Nothing is uploaded.</p>
@@ -2042,8 +2047,13 @@ document.addEventListener('click', async (e) => {
   // Waking the sound takes a moment, and nothing on the first screen of Today beeps.
   if (!el.closest('#first')) unlockAudio();
   switch (d.act) {
+    case 'advanced':
+      ADV.setOn(!ADV.isOn());
+      render();
+      break;
     case 'nav':
       closeSheet();
+      ADV.openFor(d.to);
       go(d.v);
       // A part of Settings to open at (settings-tidy.js).
       if (d.to && SETTIDY.openPanel(d.to)) $(`#${d.to}`)?.scrollIntoView({ block: 'start' });

@@ -45,7 +45,7 @@ describe('the tab bar', () => {
     expect(tabs()).toEqual(['today', 'calendar', 'days', 'progress', 'settings']);
     const more = document.querySelector('.more-card')!;
     expect(more.textContent).toContain('More of Arise');
-    expect([...more.querySelectorAll<HTMLElement>('[data-v]')].map((b) => b.dataset.v)).toEqual(['goals', 'coach']);
+    expect([...more.querySelectorAll<HTMLElement>('[data-v]')].map((b) => b.dataset.v)).toEqual(['people', 'goals', 'money', 'coach']);
     more.querySelector<HTMLElement>('[data-v="goals"]')!.click();
     await tick();
     expect(location.hash).toBe('#goals');
@@ -70,6 +70,6 @@ describe('the tab bar', () => {
     // Me no longer lists Goals under More of Arise.
     document.querySelector<HTMLElement>('#tabs [data-v="progress"]')!.click();
     await tick();
-    expect([...document.querySelectorAll<HTMLElement>('.more-card [data-v]')].map((b) => b.dataset.v)).toEqual(['coach']);
+    expect([...document.querySelectorAll<HTMLElement>('.more-card [data-v]')].map((b) => b.dataset.v)).toEqual(['people', 'money', 'coach']);
   });
 });

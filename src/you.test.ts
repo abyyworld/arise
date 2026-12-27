@@ -119,7 +119,11 @@ describe('the Me tab', () => {
     await boot({ data: { logs: { '2026-10-16': { s: 2, e: 3, m: 4, t: 'Long day, early night.', at: 1 } } } });
     const left = [...document.querySelectorAll('.cols > .col:first-child > section')];
     expect(left.slice(0, 4).map((s) => s.id)).toEqual(['aboutYou', 'lifePanel', 'lifePatterns', 'lifeBack']);
-    expect(left.at(-1)!.querySelector('.panel-title')!.textContent).toBe('Check-ins');
+    // The check-ins wait behind their name, last.
+    const last = $('.cols > .col:first-child > :last-child') as HTMLDetailsElement;
+    expect(last.querySelector('summary')!.textContent).toBe('Check-ins');
+    expect(last.open).toBe(false);
+    expect(last.querySelector('.checkins')).not.toBeNull();
     expect(texts('.checkins .log-list li .hist-date span')).toEqual(['Fri, Oct 16', 'Sleep 2 · Energy 3 · Mood 4']);
     expect(text('.checkins .log-list li p')).toBe('Long day, early night.');
     expect($('#app')!.textContent).not.toContain('Daily log');

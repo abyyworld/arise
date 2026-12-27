@@ -72,11 +72,9 @@ afterEach(() => vi.useRealTimers());
 
 // (The first boot loads the whole app, which can take a few seconds on a busy machine.)
 describe('Money', { timeout: 20000 }, () => {
-  it('is on Me next to Your world, and opens with the Me tab lit', async () => {
+  it('is on Me, and opens with the Me tab lit', async () => {
     await boot('progress');
-    expect(text('.money-entry')).toContain('Where your money went, from your bank statements.');
-    expect($('.world-entry')!.nextElementSibling).toBe($('.money-entry'));
-    ($('.money-entry [data-v="money"]') as HTMLElement).click();
+    ($('.more-card [data-v="money"]') as HTMLElement).click();
     expect(text('h1')).toBe('Money');
     expect(document.querySelector('#tabs [data-v="progress"]')?.classList.contains('on')).toBe(true);
     await ready();

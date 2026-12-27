@@ -263,8 +263,12 @@ describe('your own database: the panel', () => {
     const HUB = await import('./life/connect-hub.js');
     HUB.openStep('connections');
     HUB.renderConnect($('#app')!);
+    expect($('#ownDbPanel')).toBeNull(); // one of the extras (advanced.ts), until they're on or it's in use
+    localStorage.setItem('arise-advanced', 'on');
+    HUB.renderConnect($('#app')!);
     expect(text('#ownDbPanel .panel-title')).toBe('Your own database Optional Less private');
     await O.connect({ url: LIBSQL, token: TOKEN });
+    localStorage.removeItem('arise-advanced');
     HUB.renderConnect($('#app')!);
     expect(text('#ownDbPanel .panel-title')).toBe('Your own database Connected Less private');
     const b = $('[data-act="odb-sec"][data-v="goals"]')!;

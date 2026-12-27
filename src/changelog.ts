@@ -4,10 +4,18 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.47.0',
+    notes: [
+      'Me has four places to go instead of eight. People, your world and your map are one, and so are goals and trackers. Your check-ins wait behind their name.',
+      'More on Today is about half as long: what Arise has to say is under one name, From Arise.',
+      'The extras most people never need are off until you turn them on in Settings, Advanced: AI apps, Do it for me, your website, Study, your own database and storage, and Gemini in a tab. Any you already use stay where they are.',
+      'A chat you delete from your Claude, ChatGPT or Gemini chats no longer shows up again for a moment while the list is still loading.',
+    ],
+  },
+  {
     version: '1.46.1',
     notes: [
       'Write anything reads money better. "Lent Maya 15 for the cab" is saved as money Maya owes you, not as a to-do in May, and "due today" no longer leaves a stray word behind.',
-      'A chat you delete from your Claude, ChatGPT or Gemini chats no longer shows up again for a moment while the list is still loading.',
     ],
   },
   {

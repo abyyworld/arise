@@ -45,3 +45,11 @@ Each screen opens with one sentence that says how things are, then the thing its
 - **Choices side by side** (`.seg`: Month, Week, Day, List; Who owes whom, Groceries): the line under the chosen one slides from the one before, even though the row is drawn again. The Settings index has one marker that slides the same way.
 - **Small things:** "/" goes to Settings' find box and Escape clears it. Wrapped words wrap evenly (`text-wrap: balance` on buttons and headings, `pretty` on paragraphs), so an arrow or one word never sits alone on a line. The open Write anything box on Today has its own ground again: a page-wide `#app .panel` rule had outranked it.
 - **Still means still:** reduced motion and Less motion turn every one of these off, and nothing in them changes what's on the page. Tests never see them (they need `Element.animate`).
+
+## Fewer things to choose from (1.47, December 2026)
+
+- The owner: "maybe we should delete or merge so many features? ... or shall we put the most in advanced". **Joined and tucked away, nothing removed**, so nobody loses something they set up.
+- **Me** lists four places: People and places (people, your world, the map), Goals and trackers, Money, Coach. The joined screens keep their addresses and share one line of names under the title. Check-ins wait behind their name.
+- **More on Today** has at most nine names instead of seventeen. What Arise says itself is one name, From Arise, with each card's own title inside.
+- **Extras** (AI apps and About me, Do it for me, your website, Study, own database, own storage, files and backups in GitHub, Gemini in a tab) show once Settings, Advanced is on, or when one is in use. The switch is for the device only, so nothing new is synced. The choice of AI stays where it was: people need it to turn the coach on.
+- **The System look shows everything**, as before.

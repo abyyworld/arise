@@ -89,6 +89,8 @@ describe('Study', () => {
     expect($('.st-today')).toBeNull();
     expect(fetched).toEqual([]);
     click('#tabs [data-v="settings"]');
+    expect($('#studyPanel')).toBeNull(); // one of the extras (advanced.ts)
+    click('[data-act="advanced"]');
     expect(text('#studyPanel')).toContain('Paste the study link');
   });
 
@@ -105,6 +107,7 @@ describe('Study', () => {
 
   it('plays a round: a miss comes back at the end, the first answer counts, and the round earns XP and the day', async () => {
     const S = await boot('#settings', profile);
+    click('[data-act="advanced"]');
     ($('#studyLink') as HTMLInputElement).value = `https://abyyworld.github.io/arise/#study=${ID}.${key}`;
     click('[data-act="study-link"]');
     await until(() => text('#studyPanel').includes('2 questions'));

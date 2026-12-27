@@ -10,32 +10,27 @@ import { moreBox, morePart } from './more.js';
 
 const has = (el, sel) => !!el?.querySelector(sel);
 const n = (el, sel) => el.querySelectorAll(sel).length;
+// Something in it, and not only a card that asks to start something.
+const worth = (c) => filled(c) && !c.matches('.invite') && !(c.children.length && [...c.children].every((x) => x.matches('.invite')));
 const filled = (el) => !!el && !el.hidden && (el.matches('.panel, .quote, p') || has(el, '.panel, .banner'));
 
-// id, name, the cards, and: `front` the column it stands in when it has something for today (0 the
-// day, 1 what's to do), `count` a number beside its name.
+// id, name, the cards, and: `front` the first card stands on the page when it has something for
+// today, in column `col` (0 the day, 1 what's to do); `count` a number beside the name; `many` for a
+// few cards under one name, each keeping its own title.
 const PARTS = [
-  ['Today'],
   { id: 'needs', name: 'Needs you', cards: ['#needsCard'], count: (el) => n(el, '.needs-list > *') },
   { id: 'plan', name: 'Your plan', cards: ['#aheadCards'], count: (el) => n(el, '.ahead-row') },
   { id: 'due', name: 'Goals for today', cards: ['#todo'], col: 1, front: (el) => has(el, '.panel:not(.invite), .banner') },
   { id: 'todos', name: 'To do', cards: ['#todoCard'], col: 1, front: (el) => has(el, '.qrow') },
-  { id: 'yesterday', name: 'Yesterday', cards: ['#lifeRecap'], says: 4 },
-  { id: 'coach', name: 'From your coach', cards: ['#sysmsg'] },
-  { id: 'ask', name: 'A quick question', cards: ['#askCard'] },
-  ['Keep track'],
   { id: 'money', name: 'Money and groceries', cards: ['#everydayCard'], count: (el) => n(el, '.money-row, .qrow:not(.done)') },
-  { id: 'meals', name: 'Meals', cards: ['#mealsCard'] },
-  { id: 'trackers', name: 'Trackers', cards: ['#trackersCard'], col: 0, front: (el) => has(el, '.tk-today') },
+  { id: 'track', name: 'Trackers and meals', many: true, cards: ['#trackersCard', '#mealsCard'], col: 0, front: (el) => has(el, '.tk-today') },
+  { id: 'arise', name: 'From Arise', many: true, cards: ['#reviewCard', '#briefCard', '#peopleToday', '#lifeRecap', '.st-today', '#sysmsg', '#askCard'] },
   { id: 'lately', name: 'You lately', cards: ['#youLately', '#topSites', '.game-line', '.matters', '.quote'] },
-  ['From Arise'],
-  { id: 'week', name: 'Your week', cards: ['#reviewCard'], says: 1 },
-  { id: 'brief', name: 'Your morning brief', cards: ['#briefCard'], says: 2 },
-  { id: 'people', name: 'Keep in touch', cards: ['#peopleToday'], says: 3 },
-  { id: 'study', name: 'Study', cards: ['.st-today'], says: 5 },
-  { id: 'bell', name: 'Notifications', cards: ['.notify-card'] },
-  { id: 'install', name: 'Put it on your home screen', cards: ['.banner.install'] },
+  { id: 'bell', name: 'Set up this device', many: true, cards: ['.notify-card', '.banner.install'] },
 ];
+// What Arise may say on the page, one at a time, the one that matters most first: the week, the
+// brief, someone to call, yesterday, study.
+const SAYS = ['#reviewCard', '#briefCard', '#peopleToday', '#lifeRecap', '.st-today'];
 
 let watcher = null;
 
@@ -49,7 +44,7 @@ export function tidyToday(app) {
     'afterend',
     moreBox(
       'today',
-      PARTS.map((p) => (Array.isArray(p) ? `<h2 class="more-h">${p[0]}</h2>` : morePart('today', p.id, p.name))).join('') + '<div class="more-start"></div>',
+      PARTS.map((p) => morePart('today', p.id, p.name)).join('') + '<div class="more-start"></div>',
     ),
   );
   const box = cols.nextElementSibling;
@@ -68,17 +63,21 @@ export function tidyToday(app) {
     start.append(b);
   }
 
-  for (const p of PARTS) if (p.id) rowOf(p).querySelector('.more-in').append(...cardsOf(p));
+  for (const p of PARTS) {
+    const into = rowOf(p).querySelector('.more-in');
+    into.classList.toggle('many', !!p.many);
+    into.append(...cardsOf(p));
+  }
 
   const settle = (first = false) => {
     for (const p of PARTS) {
-      if (!p.id) continue;
       const row = rowOf(p);
       const cards = cardsOf(p);
       const inside = cards.filter((c) => row.contains(c));
       // Something for today: onto the page (not while it's open or being written in under More).
-      if (p.front && inside.length && (first || !row.open) && p.front(inside[0]) && !inside[0].contains(document.activeElement)) (p.col ? right : left).append(inside.shift());
-      const show = inside.some((c) => filled(c) && !c.matches('.invite') && !(c.children.length && [...c.children].every((x) => x.matches('.invite'))));
+      const lead = p.front && inside[0]?.matches(p.cards[0]) ? inside[0] : null;
+      if (lead && (first || !row.open) && p.front(lead) && !lead.contains(document.activeElement)) (p.col ? right : left).append(inside.shift());
+      const show = inside.some(worth);
       if (row.hidden === show) row.hidden = !show;
       const count = show && p.count ? String(p.count(inside[0]) || '') : '';
       const at = row.querySelector('.more-n');
@@ -86,18 +85,13 @@ export function tidyToday(app) {
     }
     // One message from Arise at a time, the one that matters most first.
     if (!left.querySelector('[data-says]')) {
-      const says = PARTS.filter((p) => p.says && !rowOf(p).hidden && !rowOf(p).open).sort((a, b) => a.says - b.says)[0];
-      if (says) {
-        const card = cardsOf(says)[0];
-        card.dataset.says = says.id;
+      const row = box.querySelector('[data-part="arise"]');
+      const card = row.open ? null : SAYS.map((sel) => row.querySelector(sel)).find((c) => c && worth(c));
+      if (card) {
+        card.dataset.says = '';
         (left.querySelector(':scope > #dayCard') || left.lastElementChild).after(card);
-        rowOf(says).hidden = true;
+        row.hidden = ![...row.querySelector('.more-in').children].some(worth);
       }
-    }
-    for (const h of box.querySelectorAll('.more-h')) {
-      let any = false;
-      for (let el = h.nextElementSibling; el && !el.matches('.more-h, .more-start'); el = el.nextElementSibling) any ||= !el.hidden;
-      if (h.hidden === any) h.hidden = !any;
     }
     cols.classList.toggle('one', ![...right.children].some((c) => filled(c)));
   };

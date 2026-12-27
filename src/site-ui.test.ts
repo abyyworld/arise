@@ -48,6 +48,7 @@ async function boot(view: string) {
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
   localStorage.setItem('arise-look-hint', 'seen');
+  localStorage.setItem('arise-advanced', 'on'); // one of the extras (advanced.ts)
   localStorage.setItem('pit-data-v1', JSON.stringify({ sessions: [], profile: { onboarded: true, skipped: true }, settings: { name: 'Sam' } }));
   document.body.innerHTML = '<nav id="tabs"></nav><main id="app"></main><div id="restbar" hidden></div><div id="sheet" hidden><div class="sheet-panel"><button class="sheet-close"></button><div class="sheet-body"></div></div></div><div id="toast"></div><input type="file" id="importFile" hidden>';
   history.replaceState(null, '', `#${view}`);
@@ -90,8 +91,8 @@ afterEach(() => {
 describe('Your website', { timeout: 20000 }, () => {
   it('opens from Me and starts with four empty pages, using their name', async () => {
     const { S } = await boot('progress');
-    expect(text('.site-entry')).toContain('Your website');
-    click('.site-entry [data-v="website"]');
+    expect(text('.more-card')).toContain('Your website');
+    click('.more-card [data-v="website"]');
     await until(() => !!$('.site-start'));
     expect(text('.site-start')).toContain('Only what you write here goes on it');
     click('[data-act="site-start"]');

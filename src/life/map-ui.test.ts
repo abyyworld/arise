@@ -90,7 +90,7 @@ describe('Your places', () => {
     expect($('[data-act="pm-street"]')!.getAttribute('aria-pressed')).toBe('false');
     expect(text('[data-act="pm-street"]')).toContain("OpenStreetMap's tile server sees which areas you look at");
     expect(text('#pmScale span')).toMatch(/^\d+ (m|km)$/);
-    expect(document.querySelector('#tabs [data-v="days"]')?.classList.contains('on')).toBe(true);
+    expect(document.querySelector('#tabs [data-v="progress"]')?.classList.contains('on')).toBe(true); // with people and the world, on Me
   });
 
   it('opens a place with its visits, and names it so it syncs and shows on Your days', async () => {
@@ -163,10 +163,10 @@ describe('Your places', () => {
 describe('Your world', () => {
   const goals = [{ id: 'g1', title: 'See Sam more', category: 'relationships', why: '', by: '', created: '2026-11-01', updated: 1, status: 'active', quests: [], measures: [], milestones: [] }];
 
-  it('is on Me, and opens on the constellation', async () => {
+  it('is on Me with people, and opens on the constellation', async () => {
     await boot('progress', { data: { goals } });
-    expect(text('.world-entry')).toContain('Your world');
-    ($('.world-entry [data-v="world"]') as HTMLElement).click();
+    ($('.more-card [data-v="people"]') as HTMLElement).click();
+    ($('.joined [data-v="world"]') as HTMLElement).click();
     expect(text('h1')).toBe('Your world');
     expect(document.querySelector('#tabs [data-v="progress"]')?.classList.contains('on')).toBe(true);
     expect($('#worldCanvas')!.getAttribute('aria-label')).toContain('The outline has the same, as a list.');

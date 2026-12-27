@@ -9,6 +9,7 @@ import '../styles/places.css';
 import * as S from '../store';
 import * as L from './log';
 import * as MM from './map-math';
+import { join } from '../joined.js';
 import * as PL from './places';
 import { loadState as locationState } from './location';
 import { esc, icon, openSheet, closeSheet, toast } from '../ui.js';
@@ -52,8 +53,8 @@ export function renderPlaces(root, { keep = false } = {}) {
   const street = streetOn();
   root.innerHTML = `
     <header class="page-head">
-      <div><p class="kicker">Your days</p><h1 class="display">Your places</h1></div>
-      <button class="btn small ghost" data-act="nav" data-v="days">${icon('back')} Your days</button>
+      <div><p class="kicker">You</p><h1 class="display">Your places</h1></div>
+      <button class="btn small ghost" data-act="nav" data-v="progress">${icon('back')} Me</button>
     </header>
     <section class="panel pm">
       <div class="seg" role="group" aria-label="How far back">${PL.RANGES.map(([r, label]) => `<button data-act="pm-range" data-v="${r}" class="${r === range ? 'on' : ''}" aria-pressed="${r === range}">${label}</button>`).join('')}</div>
@@ -473,7 +474,10 @@ export function handleAction(act, el) {
       const box = $('#pmMap');
       if (box) {
         const root = box.closest('main') || $('#app');
-        if (root) renderPlaces(root, { keep: true });
+        if (root) {
+          renderPlaces(root, { keep: true });
+          join(root, VIEW);
+        }
       }
       toast(on ? 'Street map on. OpenStreetMap sees which areas you look at.' : 'Street map off. The map is drawn on this device only.');
       return true;

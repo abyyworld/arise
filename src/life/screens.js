@@ -42,6 +42,8 @@ import * as KY from './knows-you-ui.js'; // How well Arise knows you
 import { moreBox } from '../more.js';
 import * as DAYSUI from '../days-ui.js'; // the land at the top of Days
 import { isSystem } from '../words';
+import * as ADV from '../advanced'; // the extras most people don't need
+import * as ME from '../me';
 import * as SENTUI from '../sent-ui.js'; // What was sent to an AI
 
 // (Parts of these screens fill in after reading the log; by then a test may have gone.)
@@ -861,8 +863,7 @@ export function renderKnows(root) {
         ${FIX.areasPanel()}
       </div>
       <div class="col">
-        ${MEUI.aboutPanel()}
-        ${MEUI.appsPanel()}
+        ${ADV.shows(ME.links().length) ? MEUI.aboutPanel() + MEUI.appsPanel() : ''}
         <section class="panel">
           <div class="panel-title"><span>Learning</span></div>
           <p id="lifeLearn" class="small">${learnText()}</p>

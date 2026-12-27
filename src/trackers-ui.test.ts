@@ -77,7 +77,9 @@ describe('Trackers', { timeout: 20_000 }, () => {
     await tap('#trackersCard [data-act="tracker-hint-off"]');
     expect($('#trackersCard')!.hidden).toBe(true);
     await tap('[data-v="progress"]');
-    expect(text('.tk-entry')).toContain('Make a tracker');
+    await tap('.more-card [data-v="goals"]');
+    await tap('.joined [data-v="trackers"]');
+    expect(text('h1')).toBe('Trackers');
   });
 
   it('makes water from ready words, counts on its page and on Today, with Undo', async () => {

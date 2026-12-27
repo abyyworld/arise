@@ -85,8 +85,7 @@ afterEach(() => vi.useRealTimers());
 describe('People', () => {
   it('opens from Me and lists who to reach out to first', async () => {
     await boot('progress');
-    expect(text('.people-entry')).toContain('Keeping in touch with 1.');
-    await tap('.people-entry [data-v="people"]');
+    await tap('.more-card [data-v="people"]');
     expect(location.hash).toBe('#people');
     await until(() => names().length === 3);
     // Mum is close and overdue; Sam was in touch 2 days ago, Kim 10 days ago (named in the calendar).
