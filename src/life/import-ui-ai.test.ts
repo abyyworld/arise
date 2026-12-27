@@ -165,6 +165,42 @@ describe('the Import screen with AI chats', () => {
     expect(text('#aiChats-claude')).toContain('No Claude chats in your life log yet.');
   });
 
+  it('says a chat is deleted, and keeps it gone, when an older list arrives late', async () => {
+    const store = lifeStore();
+    const read = store.eventsFrom;
+    let letGo: (() => void) | null = null;
+    let slow = false;
+    // The next read answers with what was there when it was asked, but only once it's let go.
+    store.eventsFrom = async (source: LifeSource) => {
+      const events = await read(source);
+      if (!slow) return events;
+      slow = false;
+      await new Promise<void>((r) => (letGo = r));
+      return events;
+    };
+    renderImport(root, { store, importer: createImporter(() => null) });
+    choose(claudeZip('data.zip'));
+    await until(() => !!$('#importChats'));
+    $('[data-act="life-import-go"]')!.click();
+    await until(() => document.querySelectorAll('#aiChats-claude li').length === 3);
+    await new Promise((r) => setTimeout(r, 20));
+
+    slow = true;
+    $('details[data-source="claude"]')!.dispatchEvent(new Event('toggle'));
+    await until(() => !!letGo);
+    ($('[data-act="life-import-ai-del"][data-v="c1"]') as HTMLElement).click();
+    await until(() => text('#aiChats-claude').includes('Deleted.'));
+    letGo!();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(text('#aiChats-claude')).toContain('Deleted.');
+    expect([...document.querySelectorAll('#aiChats-claude li b')].map((b) => b.textContent)).not.toContain('Garden plans');
+
+    // Opening the steps again doesn't take the word away either.
+    $('details[data-source="claude"]')!.dispatchEvent(new Event('toggle'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(text('#aiChats-claude')).toContain('Deleted.');
+  });
+
   it('asks before deleting, and keeps the chat when the answer is no', async () => {
     const store = lifeStore();
     renderImport(root, { store, importer: createImporter(() => null) });

@@ -7,6 +7,7 @@ export const CHANGES: { version: string; notes: string[] }[] = [
     version: '1.46.1',
     notes: [
       'Write anything reads money better. "Lent Maya 15 for the cab" is saved as money Maya owes you, not as a to-do in May, and "due today" no longer leaves a stray word behind.',
+      'A chat you delete from your Claude, ChatGPT or Gemini chats no longer shows up again for a moment while the list is still loading.',
     ],
   },
   {

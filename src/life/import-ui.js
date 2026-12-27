@@ -544,10 +544,17 @@ function fillAiChats(source, note = '') {
   return p;
 }
 
+// Only the newest draw of a list writes it: one that read the life log earlier but ends later would
+// bring a deleted chat back. What was just said stays until something else is said.
 async function drawAiChats(source, note) {
   const el = document.getElementById(`aiChats-${source}`);
   if (!el) return;
+  if (note) el.dataset.note = note;
+  const turn = String(Number(el.dataset.turn || 0) + 1);
+  el.dataset.turn = turn;
+  const old = () => el.dataset.turn !== turn;
   const store = resolvedStore ?? (await getStore());
+  if (old()) return;
   if (!store || typeof store.eventsFrom !== 'function') {
     el.innerHTML = '';
     return;
@@ -556,11 +563,14 @@ async function drawAiChats(source, note) {
   try {
     chats = groupChats(await store.eventsFrom(source));
   } catch {
+    if (old()) return;
     el.innerHTML = '<p class="error small">Arise couldn’t read your life log just now.</p>';
     return;
   }
+  if (old()) return;
   const name = sourceName(source);
-  const status = note ? `<p class="ok small" role="status">${esc(note)}</p>` : '';
+  const said = el.dataset.note;
+  const status = said ? `<p class="ok small" role="status">${esc(said)}</p>` : '';
   if (!chats.length) {
     el.innerHTML = `${status}<p class="muted small">No ${esc(name)} chats in your life log yet.</p>`;
     return;
