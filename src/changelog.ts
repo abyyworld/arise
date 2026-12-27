@@ -4,6 +4,12 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.46.1',
+    notes: [
+      'Write anything reads money better. "Lent Maya 15 for the cab" is saved as money Maya owes you, not as a to-do in May, and "due today" no longer leaves a stray word behind.',
+    ],
+  },
+  {
     version: '1.46.0',
     notes: [
       'A much simpler Arise. Today shows only what you have: your day, how you feel, what\'s to do, and one message at a time. Everything else waits behind one word, More.',

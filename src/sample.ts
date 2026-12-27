@@ -36,7 +36,7 @@ export async function fill(): Promise<void> {
   const key = (n: number) => S.addDays(S.todayKey(), n);
   const now = Date.now();
   S.state.profile = { ...S.state.profile, onboarded: true, name: 'Sam' };
-  Object.assign(S.state.settings, { name: 'Sam' });
+  Object.assign(S.state.settings, { name: 'Sam', currency: 'GBP' }); // the same money on every computer
   S.addTodo({ title: 'Call the dentist', day: key(0), time: '16:30' });
   S.addTodo({ title: 'Post the passport form', day: key(0) });
   S.addTodo({ title: 'Book the train to Leeds', day: key(1) });

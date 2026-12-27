@@ -36,7 +36,8 @@ const plus = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.g
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const WD = '(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?:day|nesday|sday|urday|rsday)?';
-const MON = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+// A whole month's name, short or in full: "maya 15" and "marcus 20" are people, not dates.
+const MON = '(jan(?:uary)?|feb(?:r?uary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 
 interface Found {
   day?: string;
@@ -142,6 +143,7 @@ function amountOf(m: RegExpExecArray, at: number): { amount: number; cur?: strin
 
 const NAME = "([A-Za-z\\u00C0-\\u024F][\\w\\u00C0-\\u024F'.-]*(?: [A-Z\\u00C0-\\u024F][\\w\\u00C0-\\u024F'.-]*)?)";
 const FOR = '(?:\\s+(?:for|from) (.+))?';
+const I_HAVE = "(?:i(?:['’]ve| have)? )?"; // people leave the "I" out: "lent Maya 15"
 
 interface DebtFound {
   who: string;
@@ -155,10 +157,10 @@ export function findDebt(text: string): DebtFound | null {
   const t = text.trim().replace(/[.!]+$/, '');
   const tries: [RegExp, Dir, 'name-first' | 'amount-first'][] = [
     [new RegExp(`^${NAME} owes me ${AMOUNT}${FOR}$`, 'i'), 'owed', 'name-first'],
-    [new RegExp(`^i owe ${NAME} ${AMOUNT}${FOR}$`, 'i'), 'owe', 'name-first'],
-    [new RegExp(`^i lent ${NAME} ${AMOUNT}${FOR}$`, 'i'), 'owed', 'name-first'],
+    [new RegExp(`^(?:i )?owe ${NAME} ${AMOUNT}${FOR}$`, 'i'), 'owe', 'name-first'],
+    [new RegExp(`^${I_HAVE}lent ${NAME} ${AMOUNT}${FOR}$`, 'i'), 'owed', 'name-first'],
     [new RegExp(`^${NAME} lent me ${AMOUNT}${FOR}$`, 'i'), 'owe', 'name-first'],
-    [new RegExp(`^i borrowed ${AMOUNT} from ${NAME}${FOR}$`, 'i'), 'owe', 'amount-first'],
+    [new RegExp(`^${I_HAVE}borrowed ${AMOUNT} from ${NAME}${FOR}$`, 'i'), 'owe', 'amount-first'],
     [new RegExp(`^${NAME} borrowed ${AMOUNT}(?: from me)?${FOR}$`, 'i'), 'owed', 'name-first'],
     [new RegExp(`^i paid ${AMOUNT} for ${NAME}${FOR}$`, 'i'), 'owed', 'amount-first'],
     [new RegExp(`^${NAME} paid ${AMOUNT} for me${FOR}$`, 'i'), 'owe', 'name-first'],
@@ -173,6 +175,15 @@ export function findDebt(text: string): DebtFound | null {
     return { who: who.charAt(0).toUpperCase() + who.slice(1), dir, ...a, ...(what ? { what } : {}) };
   }
   return null;
+}
+
+// Money owed in the words, with the day it's due. The day is taken out first, with its "due" and
+// comma. If that leaves no debt, the "date" was the name and the amount ("lent Jan 15").
+function debtIn(text: string, now: Date): (DebtFound & { day?: string }) | null {
+  const when = findWhen(text, now);
+  if (!when.day) return findDebt(text);
+  const debt = findDebt(when.rest.replace(/[\s,]+due\b/gi, ' ').replace(/\s+/g, ' ').replace(/[\s,]+$/, ''));
+  return debt ? { ...debt, day: when.day } : findDebt(text);
 }
 
 // ---------- groceries
@@ -281,8 +292,8 @@ export function classify(raw: string, now = new Date()): Capture {
   if (!text) return { kind: 'note', text };
   const when = findWhen(text, now);
 
-  const debt = findDebt(when.rest || text);
-  if (debt) return { kind: 'debt', text, ...debt, ...(when.day ? { day: when.day } : {}) };
+  const debt = debtIn(text, now);
+  if (debt) return { kind: 'debt', text, ...debt };
 
   const items = findGroceries(text);
   if (items) return { kind: 'grocery', text, items };
@@ -311,7 +322,7 @@ export function asKind(c: Capture, kind: Kind, now = new Date()): Capture {
   }
   if (kind === 'grocery') return { kind, text, items: findGroceries(`buy ${text.replace(/^(?:buy|get)\s+/i, '')}`) || [{ name: line(text, 80) }] };
   if (kind === 'debt') {
-    const d = findDebt(findWhen(text, now).rest || text);
+    const d = debtIn(text, now);
     return d ? { kind, text, ...d } : { kind, text };
   }
   if (kind === 'meal') {
