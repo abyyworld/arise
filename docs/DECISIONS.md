@@ -53,3 +53,11 @@ Each screen opens with one sentence that says how things are, then the thing its
 - **More on Today** has at most nine names instead of seventeen. What Arise says itself is one name, From Arise, with each card's own title inside.
 - **Extras** (AI apps and About me, Do it for me, your website, Study, own database, own storage, files and backups in GitHub, Gemini in a tab) show once Settings, Advanced is on, or when one is in use. The switch is for the device only, so nothing new is synced. The choice of AI stays where it was: people need it to turn the coach on.
 - **The System look shows everything**, as before.
+
+## Your list (1.48, December 2026)
+
+- **One list for everything being tracked**, with six areas, because the owner kept track of the same kinds of things in many files and chats.
+- **A thing on it is a to-do with an area.** So it syncs, merges, reminds and shows on the Calendar with what was there already, and there's no new kind of data to look after.
+- **The date is the big thing on each line**, as days left. Where it stands is one tap away, in the line.
+- **Read by rules, not by an AI**, so writing one works offline and nothing leaves the device.
+- **Finds are suggestions.** A file never puts anything on the list by itself. A daily file is read from GitHub, not by the Mac helper: it works on a phone, and the helper would need a new install and a new permission.

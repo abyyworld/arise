@@ -45,3 +45,26 @@
 }
 .ls-card .ls-row { grid-template-columns: 5rem minmax(0, 1fr); }
 .ls-card .ls-stage { grid-column: 2; justify-self: start; }
+
+/* Adding from a file (list-import-ui.js): what was found, each with a tick and where it goes. */
+.ls-from { display: flex; flex-wrap: wrap; gap: 0 22px; margin: -20px 0 24px; }
+.ls-from .link { min-height: 44px; padding-inline: 0; }
+.ls-finds { font-weight: 560; }
+#lsFinds:empty { display: none; }
+.ls-sheet > .row { margin-bottom: 18px; }
+.li-rows, .li-files { list-style: none; margin: 8px 0 0; padding: 0; }
+.li-row { display: grid; grid-template-columns: minmax(0, 1fr) 11.5rem; gap: 8px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.li-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.li-pick input { width: 22px; height: 22px; margin: 1px 0 0; }
+.li-pick span, .li-files span { display: grid; gap: 3px; }
+.li-pick b, .li-files b { font-weight: 500; }
+.li-pick small, .li-files small { font-size: 0.93rem; line-height: 1.4; color: var(--text-2, var(--muted)); }
+.li-row select { max-width: none; justify-self: start; }
+.li-sheet h3 { margin: 32px 0 6px; }
+.li-sheet .row { margin: 14px 0; }
+.li-foot { position: sticky; bottom: 0; padding: 14px 0; background: inherit; }
+.li-files li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+@media (max-width: 699px) {
+  .li-row { grid-template-columns: 1fr; }
+  .li-row select { margin-left: 34px; }
+}

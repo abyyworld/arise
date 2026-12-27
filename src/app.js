@@ -97,6 +97,7 @@ import * as MEALS from './meals-ui.js';
 import { initMeals } from './life/meals';
 import * as TRACKUI from './trackers-ui.js';
 import * as LISTUI from './list-ui.js';
+import * as WATCH from './list-watch';
 import { initTrackers } from './life/trackers';
 import * as VOICE from './voice/voice-ui.js';
 
@@ -2599,6 +2600,7 @@ document.addEventListener('visibilitychange', () => {
   tick();
   if (view === 'workout') keepAwake();
   if (view === 'today') render(); // the date may have changed
+  void WATCH.check(); // files looked at every day for your list
   PLAN.cameBack(); // from the checkout, maybe
   PLAN.checkPlan(); // once a day
 });
@@ -2852,6 +2854,8 @@ SYNC.onSynced(() => VAULT.reconcile()); // the account's copy came in
 // Their sign-ins belong to the person whose data this is: signing out with the data removed, or
 // another account's data replacing it, forgets them like "Erase all data" does.
 S.onReset(() => CONNECT.forgetAll());
+S.onReset(() => WATCH.forget());
+void WATCH.check(); // files looked at every day for your list
 // Linked browsers (the Arise extension) hand over what they recorded while Arise is open here.
 // Their keys are sealed with the account's data key while signed in.
 if (!N.isNative) {

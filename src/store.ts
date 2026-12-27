@@ -1463,7 +1463,7 @@ const doneFor = (t: { area?: TRK.Area; stage?: TRK.Stage; done?: number }, was: 
 
 export function addItem(f: ItemFields & { title: string; area: TRK.Area; id?: string; from?: string }): TD.Todo | null {
   const id = f.id || todoId();
-  if (state.todos[id]) return null;
+  if (state.todos[id] && !state.todos[id].gone) return null;
   const now = Date.now();
   return putTodo(TD.cleanTodo({ ...f, id, done: doneFor(f, null), created: now, at: now }));
 }
@@ -1904,6 +1904,18 @@ export function removeDecision(id: string) {
 
 export function dismissWarning(id: string) {
   state.dismissed = DC.cleanDismissed({ ...state.dismissed, [id]: Date.now() });
+  save();
+}
+
+export function dismissAll(ids: readonly string[]) {
+  const now = Date.now();
+  state.dismissed = DC.cleanDismissed({ ...state.dismissed, ...Object.fromEntries(ids.map((id) => [id, now])) });
+  save();
+}
+
+export function undismiss(ids: readonly string[]) {
+  const gone = new Set(ids);
+  state.dismissed = Object.fromEntries(Object.entries(state.dismissed).filter(([k]) => !gone.has(k)));
   save();
 }
 

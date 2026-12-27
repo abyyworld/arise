@@ -7,6 +7,8 @@ import * as S from './store';
 import { wordsFor } from './lib/deadlines';
 import { cleanUrl } from './lib/events';
 import { AREAS, AREA_IDS, STAGES, grouped, items, parseItem, stageName, stageOf, step, verbOf } from './lib/tracked';
+import * as IMP from './list-import-ui.js';
+import { onFinds } from './list-watch';
 import { moreBox } from './more.js';
 import { glide } from './motion.js';
 import { closeSheet, esc, icon, openSheet, toast } from './ui.js';
@@ -69,11 +71,12 @@ export function renderList(app) {
   app.innerHTML = `<header class="page-head"><div><h1 class="display">Your list</h1></div></header>
     <form class="ls-add" data-form="ls-add">
       <label class="sr-only" for="lsIn">Add something to your list</label>
-      <input id="lsIn" type="text" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Add something: ${esc(AREAS[area || 'apply'].example)}">
+      <input id="lsIn" type="text" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Grant by 12 January">
       <button class="btn primary" type="submit">Add</button>
       <p class="muted small" id="lsWhat" aria-live="polite"></p>
       <div class="chips" id="lsPick" role="group" aria-label="Area" hidden></div>
     </form>
+    <div class="ls-from"><span id="lsFinds">${IMP.findsLine()}</span><button class="link" type="button" data-act="li-open">Add from a file</button></div>
     <div id="lsBody">${bodyHTML()}</div>`;
 }
 
@@ -84,10 +87,12 @@ function cardHTML() {
   const g = grouped(S.state.todos);
   const soon = g.dated.filter((t) => daysTo(t) <= SOON && (daysTo(t) >= 0 || verbOf(t)));
   const open = g.dated.length + g.open.length + g.waiting.length;
-  if (!soon.length) return '<div id="listCard" hidden></div>';
+  const finds = IMP.findsLine();
+  if (!soon.length && !finds) return '<div id="listCard" hidden></div>';
   return `<section class="panel ls-card" id="listCard">
     <div class="panel-title">${icon('list')}<span>Your list</span></div>
-    <ul class="ls-rows">${soon.slice(0, 4).map((t) => row(t, today)).join('')}</ul>
+    ${soon.length ? `<ul class="ls-rows">${soon.slice(0, 4).map((t) => row(t, today)).join('')}</ul>` : ''}
+    ${finds}
     <button class="link" data-act="nav" data-v="${VIEW}">${open > 4 || open > soon.length ? `All ${open} on your list` : 'Open your list'}</button>
   </section>`;
 }
@@ -104,9 +109,19 @@ export const onListChange = (fn) => listeners.push(fn);
 function repaint() {
   const body = $('#lsBody');
   if (body) glide('#lsBody', 'data-ls', () => (body.innerHTML = bodyHTML()));
+  paintFinds();
   repaintCard();
   listeners.forEach((fn) => fn());
 }
+function paintFinds() {
+  const el = $('#lsFinds');
+  if (el) el.innerHTML = IMP.findsLine();
+}
+IMP.onAdded(repaint);
+onFinds(() => {
+  paintFinds();
+  repaintCard();
+});
 
 // ---------- adding one, here and in the box on Today
 
@@ -250,6 +265,7 @@ function setStage(id, stage) {
 // ---------- taps
 
 export function handleAction(act, el) {
+  if (IMP.handleAction(act, el)) return true;
   const { id, v } = el?.dataset || {};
   switch (act) {
     case 'ls-open':
@@ -303,10 +319,12 @@ export function handleAction(act, el) {
       if (!t) return true;
       const was = { ...t };
       S.removeTodo(id);
+      S.dismissWarning(`find:${id}`); // one from a file isn't found again
       closeSheet();
       repaint();
       toast(`Deleted "${t.title}".`, () => {
         S.putBack(was);
+        S.undismiss([`find:${id}`]);
         repaint();
       });
       return true;

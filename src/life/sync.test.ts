@@ -557,6 +557,7 @@ describe('deleting', () => {
       await b.L.deleteWhereDays({ source: 'spotify' });
       await b.L.addEvents([note('n', '2026-10-06T10:00', 'Laptop note')]);
     });
+    await new Promise((r) => setTimeout(r, 5)); // the sign-in comes after, never in the same millisecond
     await signIn(b);
     expect(await titles(b)).toEqual(['Laptop note', 'Listened to song 1']);
     await reopen(a);

@@ -126,7 +126,7 @@ For collaborators changing the code:
 
 ## Your whole life
 
-Arise starts with you, not with a goal. Its tabs: **Today**, **Calendar**, **Days** (your days, written down), **Me** (everything about you), **Goals**, **Coach** and **Settings**. With the workout plan, **Training** (your workouts, the 16-week calendar, body and exercise charts) opens from your fitness goal.
+Arise starts with you, not with a goal. Its tabs: **Today**, **List** (what you're keeping track of), **Calendar**, **Days** (your days, written down), **Me** (everything about you), **Goals**, **Coach** and **Settings**. With the workout plan, **Training** (your workouts, the 16-week calendar, body and exercise charts) opens from your fitness goal.
 
 - **Me.** About you: your name, the things Arise knows best about you, what matters most to you and what would make a great next year. Your week: the last 7 days in numbers (sleep, energy, mood, steps, days in touch with someone, time on screens), worked out on your device and never sent to an AI. Then your life, what Arise noticed, looking back, your check-ins and your goals, with your level and streak in one line at the bottom. In the System look it's **Progress**, with your status tiles on top.
 - **The life check-in.** In the intro, and about once a month after that, you rate eight parts of your life from 1 (hard) to 5 (great): sleep, body and health, mood and mind, the people you love, work or study, money, fun and rest, and purpose. You can also pick up to two parts to grow first, what matters most to you, and what would make the next year a great one. Skip anything you like. Check in again any time on the **Me** tab (**Progress** in the System look).
@@ -160,6 +160,17 @@ Arise starts with you, not with a goal. Its tabs: **Today**, **Calendar**, **Day
 - **Looking back.** Short write-ups of your last week and your last month, on the **Me** tab, from what Arise learned about your days.
 
 Your coach sees all of this, not just your goals (see [The AI coach](#the-ai-coach)). Your life check-in and daily check-ins are your own answers, so any AI coach you pick can read them.
+
+## Your list
+
+One place for the things you're keeping track of: applications, posts, events, research, places to live, and trials (people trying something you make, and what they said).
+
+- **Add one:** open List and write a sentence, like "Apply to the Northwind fellowship by 12 January". Arise works out the area and the date on your device, with no AI. You can also write it in the box on Today.
+- **Each one has** where it stands (change it right in the list), a next step, a date, a link and notes. Tap its name to open it.
+- **Reminders:** 7, 3 and 1 days before the date and on the day, once reminders are on. The reminders server never sees what they say. On a locked screen they stay general unless you turn details on. In a browser they come while Arise is open; the phone apps don't need to be.
+- **Add from a file:** notes (.md, .txt), a spreadsheet saved as .csv, or .json. Arise reads tables, and lines of a list with a date or a link. You see everything it found first and tick what to add. It leaves out what's past, what you already have, and lines that look like health, passwords, bookings or cards. That check goes by words, so look through the list too.
+- **Look at a file every day:** give Arise the address of a file on your GitHub that keeps getting new things. It needs your GitHub key, with that repository. While Arise is open it looks every few hours, and new finds wait on your list. Keep one or drop it; a dropped one stays away. GitHub can see that file, so keep private replies out of it.
+- **Who sees it:** your list syncs end-to-end encrypted, like the rest. The coach can use it. Trials and notes only go to an AI you let read everything.
 
 ## Goals and quests
 
