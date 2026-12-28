@@ -11,6 +11,8 @@ describe('strong and weak models', () => {
     ['private', 'gpt-oss-120b'],
     ['private', 'llama3-3-70b'],
     ['private', 'deepseek-r1-0528'],
+    ['private', 'deepseek-v4-1-flash-1214'],
+    ['private', 'kimi-k3-1-pro'],
     ['private', 'qwen2-5-72b'],
     ['private', 'kimi-k2-thinking'],
     ['free', '@cf/openai/gpt-oss-120b'],

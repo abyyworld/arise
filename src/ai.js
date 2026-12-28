@@ -1536,6 +1536,16 @@ async function askGemini(p, { context, messages, schema, onText, signal, bare })
   return { text: plain(text).trim(), json: schema ? parseJSON(text, p) : undefined };
 }
 
+// How the enclave's other thinking models are told how long to think (Tinfoil's model list,
+// `reasoning_params`): DeepSeek and Kimi are only as good as their scores when they think. Little for
+// small jobs, a lot for decisions and plans. null for a model that isn't one of them.
+function enclaveThinking(model, wanted) {
+  const deepseek = /^deepseek-v[4-9]/i.test(model);
+  if (!deepseek && !/^kimi-k[3-9]/i.test(model)) return null;
+  const reasoning_effort = wanted === 'low' ? 'low' : wanted === 'high' ? (deepseek ? 'xhigh' : 'max') : 'high';
+  return { chat_template_kwargs: deepseek ? { thinking: true, reasoning_effort } : { reasoning_effort } };
+}
+
 async function askOpenAI(p, { context, messages, schema, onText, signal, bare, effort: wanted }) {
   p.streams = !!onText;
   const model = await modelFor(p);
@@ -1552,7 +1562,8 @@ async function askOpenAI(p, { context, messages, schema, onText, signal, bare, e
   // gpt-oss thinks before it answers, and thinking is paid for: a little for everyday answers, more
   // for plans and full reviews. A server that doesn't know the setting gets the request without it.
   const effort = /gpt-oss/i.test(model) ? (schema || wanted === 'high' ? 'medium' : 'low') : '';
-  const bodies = effort ? variants.flatMap((b) => [{ ...b, reasoning_effort: effort }, b]) : variants;
+  const think = effort ? { reasoning_effort: effort } : p.id === 'private' ? enclaveThinking(model, wanted) : null;
+  const bodies = think ? variants.flatMap((b) => [{ ...b, ...think }, b]) : variants;
   const res = await post(p, `${baseUrl(p)}/chat/completions`, { Authorization: await authHeader(p) }, bodies, signal, onText ? 'stream' : schema ? 'json' : 'text');
   let text = '';
   let finish = null;
