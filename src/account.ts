@@ -402,6 +402,29 @@ export async function unlockWith(user: User, password: string): Promise<Result> 
   return result;
 }
 
+// The Arise password is forgotten, but Google just showed who it is: the recovery code opens the
+// data and sets a new password. The email login may be gone (Firebase takes it away, see above),
+// so this never signs in with it, and puts it back with the new password.
+export async function recoverWith(user: User, recoveryCode: string, newPassword: string): Promise<Result> {
+  checkNewPassword(newPassword, user.id);
+  const current = auth!.currentUser;
+  if (current?.uid !== user.uid) throw new AccountError('signed-out', 'You were signed out on this device. Sign in again, then try again.');
+  const rk = await C.recoveryKek(recoveryCode);
+  const keys = await readKeys(user.uid);
+  if (!keys) throw new AccountError('state', "This account's keys are missing. Sign in again first.");
+  let dk: CryptoKey;
+  try {
+    dk = await C.unwrapKey(keys.byRecovery, rk, user.uid, { extractable: true });
+  } catch {
+    throw new AccountError('wrong-code', "That recovery code isn't the right one for this account.");
+  }
+  const master = await C.deriveMaster(newPassword, user.id);
+  if (hasPasswordLogin()) await fb!.updatePassword(current, master.auth);
+  else await fb!.linkWithCredential(current, fb!.EmailAuthProvider.credential(user.email, master.auth));
+  const emailOff = await rewrap(user, keys, dk, master, rk);
+  return emailOff ? { user, emailOff } : { user };
+}
+
 // Signed in already: let Google sign in to this account too, or not any more.
 export async function link(p: Provider, idToken: string) {
   if (!auth?.currentUser) throw new AccountError('signed-out', 'Sign in first.');

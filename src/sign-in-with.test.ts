@@ -142,6 +142,36 @@ describe('signing in with Google', () => {
     expect(c.SYNC.status.error).toBe('');
   });
 
+  it('a forgotten Arise password has its way on from the Google step, and the code sets a new one', async () => {
+    const a = await device('laptop');
+    await a.SYNC.submit('up', { email: GMAIL, password: PW, password2: PW });
+    const code = a.SYNC.status.pending!.recoveryCode;
+    await a.SYNC.handleAction('sync-code-done');
+
+    const b = await device('work laptop');
+    popup.next = GMAIL;
+    await b.SYNC.handleAction('sync-with', button('google'));
+    expect(b.SYNC.panel()).toContain("It isn't your Google password");
+    await b.SYNC.submit('with', { password: 'my google password' });
+    expect(b.SYNC.panel()).toContain('Forgot your Arise password?');
+    expect(login(GMAIL).password).toBe(''); // Firebase took the email login away
+    await b.SYNC.handleAction('sync-with-forgot');
+    // Without the code there's no way in, and it says what to do instead.
+    expect(b.SYNC.panel()).toContain("What's on this device is still here");
+    expect(b.SYNC.panel()).toContain('Create a new account');
+    await b.SYNC.submit('with', { code: 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA', password: 'a brand new password', password2: 'a brand new password' });
+    expect(b.SYNC.status.error).toMatch(/recovery code/);
+    expect(b.SYNC.status.with).not.toBeNull();
+    await b.SYNC.submit('with', { code, password: 'a brand new password', password2: 'a brand new password' });
+    expect(b.SYNC.status.error).toBe('');
+    expect(b.SYNC.status).toMatchObject({ with: null, user: { id: GMAIL } });
+    // The email login is back, with the new password, so the phone apps can sign in.
+    const c = await device('phone');
+    await c.SYNC.submit('in', { id: GMAIL, password: 'a brand new password' });
+    expect(c.SYNC.status.error).toBe('');
+    expect(c.SYNC.status.user).toMatchObject({ id: GMAIL });
+  });
+
   it('cancelling signs out, and a closed pop-up says so plainly', async () => {
     const a = await device('laptop');
     await a.SYNC.handleAction('sync-with', button('google'));

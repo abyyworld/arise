@@ -141,7 +141,7 @@ export const status = {
   // Adding one: the password was right, the passkey's prompt is next.
   pkReady: null as null | { options: PK.AddOptions; name: string },
   // Signed in with Google or Microsoft, waiting for the Arise password (`fresh`: to make one).
-  with: null as null | { p: A.Provider; user: A.User; fresh: boolean },
+  with: null as null | { p: A.Provider; user: A.User; fresh: boolean; forgot?: boolean },
 };
 
 const readMeta = (): Meta => {
@@ -905,7 +905,8 @@ async function finishWith(values: Values) {
       status.with = null;
       await afterSignUp(result, h);
     } else {
-      const result = await A.unlockWith(w.user, v('password'));
+      if (w.forgot && v('password') !== v('password2')) throw new A.AccountError('mismatch', "The two passwords don't match.");
+      const result = w.forgot ? await A.recoverWith(w.user, v('code'), v('password')) : await A.unlockWith(w.user, v('password'));
       status.with = null;
       await afterSignIn(result, h);
     }
@@ -930,14 +931,30 @@ const withButtons = (verb: string) => {
     </div>`;
 };
 
+// No password and no code: the plain truth, and what to do instead.
+const NO_WAY_IN = `<p class="small">No password and no recovery code? Then nobody can open that account's cloud copy, not even us. What's on this device is still here: make a new account with another email, or with no email, and it goes into that one.</p>`;
+
 function withPanel(err: string, busy: boolean) {
   const w = status.with!;
   const name = A.PROVIDER_NAME[w.p];
+  if (w.forgot) {
+    return `<section class="panel" id="accountPanel">${title}
+    <p>Forgot the Arise password for <b>${esc(w.user.id)}</b>? Your recovery code lets you set a new one.</p>
+    <form class="stack" data-form="with">
+      ${field('code', 'Recovery code', 'text', 'required autocomplete="off" placeholder="XXXX-XXXX-…"')}
+      ${field('password', 'New password', 'password', `required minlength="${A.MIN_PASSWORD}" autocomplete="new-password"`)}
+      ${field('password2', 'New password again', 'password', 'required autocomplete="new-password"')}
+      ${err}
+      <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : 'Set new password'}</button>
+    </form>
+    ${NO_WAY_IN}
+    <div class="row"><button class="link small" data-act="sync-with-forgot">Back to my password</button><button class="link small" data-act="sync-with-new">Create a new account</button><button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
+  }
   return `<section class="panel" id="accountPanel">${title}
     ${
       w.fresh
         ? `<p>Signed in with ${esc(name)} as <b>${esc(w.user.id)}</b>. Now make your Arise password. It locks your data on this device before it leaves, so ${esc(name)} can't read it. On the phone apps you sign in with this email and this password.</p>`
-        : `<p>Signed in with ${esc(name)} as <b>${esc(w.user.id)}</b>. Type your Arise password once to unlock your data on this device.</p>`
+        : `<p>Signed in with ${esc(name)} as <b>${esc(w.user.id)}</b>. Now type your <b>Arise password</b>, the one you made for Arise. It isn't your ${esc(name)} password. ${esc(name)} only shows it's you: your data is locked with the Arise one, so ${esc(name)} can't open it. You type it once on each device.</p>`
     }
     <form class="stack" data-form="with">
       ${
@@ -949,7 +966,7 @@ function withPanel(err: string, busy: boolean) {
       ${err}
       <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'Encrypting…' : w.fresh ? 'Create account' : 'Unlock'}</button>
     </form>
-    <div class="row"><button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
+    <div class="row">${w.fresh ? '' : '<button class="link small" data-act="sync-with-forgot">Forgot your Arise password?</button>'}<button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
 }
 
 // ---------- passkeys (account.ts and passkey.ts: signing in without typing the password)
@@ -1541,7 +1558,8 @@ export function panel(): string {
         ${err}
         <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : 'Set new password'}</button>
       </form>
-      <div class="row"><button class="link small" data-act="sync-form" data-v="in">Back to sign in</button></div></section>`;
+      ${NO_WAY_IN}
+      <div class="row"><button class="link small" data-act="sync-form" data-v="in">Back to sign in</button><button class="link small" data-act="sync-form" data-v="up">Create a new account</button></div></section>`;
   }
   if (f === 'up') {
     return `<section class="panel" id="accountPanel">${title}
@@ -1644,6 +1662,15 @@ export async function handleAction(act: string, el?: HTMLElement): Promise<boole
       }
       case 'sync-with-cancel':
         await cancelWith();
+        break;
+      case 'sync-with-new':
+        await cancelWith();
+        status.form = 'up';
+        status.error = '';
+        break;
+      case 'sync-with-forgot':
+        if (status.with) status.with = { ...status.with, forgot: !status.with.forgot };
+        status.error = '';
         break;
       case 'sync-passkey':
         if (!passkeys()) return true;
