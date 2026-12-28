@@ -23,6 +23,7 @@ import { duration } from './life/diary';
 import { VIEW as CONNECT } from './life/connect-hub.js';
 import { privateLine } from './today-side.js';
 import { esc, fmt } from './ui.js';
+import { painted } from './scene-ui.js';
 import { isSystem, w } from './words';
 import { weekSay } from './lib/week-say';
 
@@ -87,7 +88,7 @@ function factsInner(loaded) {
 
 // The top of Me in the Arise look: what's different about this week, in a sentence, over its numbers.
 export function topPanel() {
-  return `<section class="me-top"><div id="meSay">${meSay(kept())}</div>${weekPanel()}<p class="ridge-key">The bold part is the last 7 days, the grey part the week before. The dashed line is your usual.</p></section>`;
+  return `${painted('me', `<div id="meSay" data-title>${meSay(kept())}</div>`, 'A chair by a window, with a lamp and a plant beside it.')}<section class="me-top">${weekPanel()}<p class="ridge-key">The bold part is the last 7 days, the grey part the week before. The dashed line is your usual.</p></section>`;
 }
 function meSay(ins, reading = !ins && logHere()) {
   const said = ins && weekSay(weekCompare(ins.signals, ins.day));

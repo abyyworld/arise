@@ -26,6 +26,7 @@ import * as CH from './lib/chats';
 import { isNative } from './native.js';
 import { configured as syncConfigured } from './sync';
 import { w, isSystem } from './words';
+import { painted, showScene } from './scene-ui.js';
 import * as INS from './life/insight';
 import * as MAC from './life/mac-link';
 import * as SENSE from './life/sense-ui';
@@ -953,14 +954,15 @@ export function renderCoach(root) {
     ? `<div class="msg ai"><div class="bubble" id="streamBubble">${chatState.text ? md(chatState.text) : `<div class="thinking"><span class="dots"><i></i><i></i><i></i></span> ${isSystem() ? 'The System is thinking…' : 'Thinking…'}</div>`}</div></div>`
     : '';
   const empty = !log.length && !here;
-  root.innerHTML = `
-    <header class="page-head">
+  const head = `<header class="page-head">
       <div><p class="kicker">${hasKey ? `${esc(AI.isPrivate() ? 'Private' : AI.engine() === 'free' ? 'Free AI' : AI.engine() === 'tab' ? 'Gemini' : AI.keys().length > 1 ? 'Your AI keys' : prov?.id && prov.id !== 'custom' ? prov.name : 'Your AI')} · your AI coach` : 'Your AI coach'}</p><h1 class="display">${w('coachTitle')}</h1></div>
       <div class="head-btns">
         ${count ? `<button class="btn small ghost" data-act="ai-chats">Chats (${count})</button>` : ''}
         ${log.length ? `<button class="btn small ghost" data-act="ai-new">New chat</button>` : ''}
       </div>
-    </header>
+    </header>`;
+  root.innerHTML = `
+    ${isSystem() ? head : painted('coach', head + (empty ? `<h2 class="coach-say" data-title>${hasKey ? 'What’s on your mind?' : 'Someone to think with.'}</h2>` : ''), 'A table with two cups on it, and an empty chair on the other side.')}
     ${questBar()}
     <div class="cols coach-cols${empty ? ' fresh' : ''}">
       <div class="col">
@@ -969,7 +971,7 @@ export function renderCoach(root) {
           <div class="chat-log" id="chatLog">
             ${
               empty
-                ? `<div class="chat-empty">${isSystem() ? '' : `<h2 class="coach-say">${hasKey ? 'What’s on your mind?' : 'Someone to think with.'}</h2>`}<p class="sys-line">${w('coachTag')}</p><p>${isSystem() ? "Ask me anything: your goals, your days or what's on your mind. I look at the whole picture: what Arise sees in your days (sleep, movement, focus, people), your goals, quests and workouts, and your life log as far as your privacy settings let this AI read it." : 'Ask me anything. I look at your days and your goals, as far as your privacy settings let this AI read them.'}</p>${hasKey ? `<button class="btn small ghost" data-act="ai-how" ${chatState.busy ? 'disabled' : ''}>${icon('chat')} Ask how I'm doing</button>` : connectHint('The coach needs its AI turned on.')}</div>`
+                ? `<div class="chat-empty"><p class="sys-line">${w('coachTag')}</p><p>${isSystem() ? "Ask me anything: your goals, your days or what's on your mind. I look at the whole picture: what Arise sees in your days (sleep, movement, focus, people), your goals, quests and workouts, and your life log as far as your privacy settings let this AI read it." : 'Ask me anything. I look at your days and your goals, as far as your privacy settings let this AI read them.'}</p>${hasKey ? `<button class="btn small ghost" data-act="ai-how" ${chatState.busy ? 'disabled' : ''}>${icon('chat')} Ask how I'm doing</button>` : connectHint('The coach needs its AI turned on.')}</div>`
                 : msgs + live
             }
           </div>
@@ -1007,6 +1009,7 @@ export function renderCoach(root) {
         </section>
       </div>
     </div>`;
+  showScene('coach', null);
   toEnd(true);
   requestAnimationFrame(() => toEnd(true)); // again once the screen's own scroll to the top is done
 }

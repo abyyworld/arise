@@ -63,6 +63,10 @@ export interface Scene<M = unknown> {
   where: number; // along the menu, Today is 0
   compose(at: At, model: M): Plan;
   view(p: number, cam: Cam): View;
+  // For a picture that moves by itself too, or with a hand on it (land/ridges.ts):
+  step?(dt: number, still: boolean): boolean; // one picture on; true while it's still moving
+  painted?(): void; // what was asked for is on the page
+  flat?(stage: HTMLElement): void; // its own flat picture, instead of one in flat.ts
 }
 
 interface Frame {
@@ -135,13 +139,20 @@ async function paint(all: boolean): Promise<void> {
   colours();
   render();
   arrive();
+  scene.painted?.();
   performance.mark('scene'); // for measuring
   ask();
 }
 
 // ---------- showing it
 
-const behind = () => (low() || cannot || !F ? 0 : smooth(0, 0.7, laid) * (flat() ? 1 : 1 - smooth(0.12, 0.5, p)));
+// Night over a light page (or the other way round): the words change colour with what's behind them,
+// so both wait until the words have scrolled away. 0 when the words are the same on both.
+const waits = () => (F && F.at.night !== pageDark() ? clamp((F.at.words - 40) / (F.at.H * TRIP), 0.2, 0.72) : 0);
+const behind = () => {
+  const w = waits();
+  return low() || cannot || !F ? 0 : smooth(0, 0.7, laid) * (flat() ? 1 : 1 - (w ? smooth(w - 0.04, w + 0.12, p) : smooth(0.12, 0.5, p)));
+};
 function colours() {
   const el = $('scene');
   if (el) dress(el, F ? F.at.night : isNight(hourNow()), behind());
@@ -149,13 +160,13 @@ function colours() {
 
 function render(): void {
   if (!P || !F || !scene || !canvas || document.hidden) return;
-  const { at, px, plan, layers } = F, k = flat() ? 0 : p, [cy, cz, f, sh] = plan.cam, v = scene.view(k, plan.cam), rgb = pencil(at.night, behind());
+  const { at, px, plan, layers } = F, k = flat() ? 0 : p, [cy, cz, f, sh] = plan.cam, v = scene.view(k, plan.cam), rgb = pencil(at.night, behind()), wait = waits();
   const see: See = (x, y, z) => {
     const D = cz - z, E = Math.max(0.05, v.cam[1] - z);
     return [(v.cam[2] * ((x * D) / f - v.x)) / at.A / E, (v.cam[2] * (((y - sh) * D) / f + cy - v.cam[0])) / E + v.cam[3]];
   };
   const show = layers.map((L): Shown => {
-    const [a, b] = L.leaves ?? [0.3, 0.8], [c, d] = L.pencil ?? [0.72, 0.98], on = smooth(0, 1, clamp(laid * 1.6 - 0.6 * (L.comes ?? 0.5)));
+    const [a0, b0] = L.leaves ?? [0.3, 0.8], a = Math.max(a0, wait), b = Math.max(b0, wait ? Math.min(1, wait + 0.28) : 0), [c, d] = L.pencil ?? [0.72, 0.98], on = smooth(0, 1, clamp(laid * 1.6 - 0.6 * (L.comes ?? 0.5)));
     const line = 1 - smooth(c, d, k);
     return { ...L, paint: Math.min(1 - smooth(a, b, k), on) * 1.02 * (amount.get(L.name) ?? 1), ink: L.next ? rgb.blue : rgb.line, line: (L.thin ?? 1) * line, body: L.bare ? 0 : line, over: (L.over || 0) * (at.night ? 0.5 : 1), ...L.move?.(k, see) };
   });
@@ -166,11 +177,15 @@ function render(): void {
 
 let raf = 0;
 let last = 0;
-function ask() {
+export function ask() {
   if (raf || document.hidden || !$('scene')) return;
   last = performance.now();
   raf = requestAnimationFrame(frame);
 }
+// What a scene shows changed in itself (`step`): paint what that needs.
+export const again = () => void (F && P && paint(false));
+// Where a scene is on the page now; null when it isn't, or not painted yet.
+export const shown = (who: Scene<never>) => (F && (scene as unknown) === who && $('scene') && !low() ? { at: F.at, p: flat() ? 0 : p } : null);
 const target = () => (flat() ? 0 : clamp(window.scrollY / Math.max(1, (F?.at.H ?? $('scene')?.offsetHeight ?? 1) * TRIP)));
 function frame() {
   raf = 0;
@@ -191,6 +206,7 @@ function frame() {
     if (a !== to) busy = true;
     amount.set(L.name, clamp(a + Math.sign(to - a) * (dt / 0.5)));
   }
+  if (F && scene?.step?.(dt, flat())) busy = true;
   if (p < 1 || was < 1) {
     stage.style.visibility = p >= 1 ? 'hidden' : '';
     colours();
@@ -250,7 +266,8 @@ const mode = () => {
   if (el) el.dataset.paint = cannot ? 'no' : flat() ? 'still' : 'live';
   const stage = $('sceneStage'), name = el?.dataset.scene ?? '';
   if (cannot) el?.classList.toggle('dark', pageDark());
-  if (cannot && stage && !stage.firstChild) void import('./flat').then(({ FLAT }) => stage.isConnected && (stage.innerHTML = FLAT[name] ?? ''));
+  if (cannot && stage && scene?.flat) scene.flat(stage);
+  else if (cannot && stage && !stage.firstChild) void import('./flat').then(({ FLAT }) => stage.isConnected && (stage.innerHTML = FLAT[name] ?? ''));
 };
 
 const PAGE = {

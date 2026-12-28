@@ -1,8 +1,7 @@
 /* How the Arise look moves (motion.js). Calm, and only to show what changed:
    - a press answers at once (140 ms), a sheet or toast settles with a soft spring, a panel's
      content settles in (settings.css), a screen's headline rises like the land does;
-   - the land sinks into the mist as Days scrolls, where the browser can tie it to the scroll (Today
-     has a trip of its own: table.css);
+   - the picture at the top of a page follows the scroll by itself (table/table.ts, table/scene.ts);
    - nothing moves with reduced motion or Less motion, and only transform and opacity animate. */
 
 :root {
@@ -37,7 +36,7 @@
 @keyframes arise-rise { from { transform: translateY(0.42em); opacity: 0; } }
 @keyframes arise-fade { from { opacity: 0; transform: translateX(var(--from-x, 0px)); } }
 [data-theme='arise'] #app.arrive .rise-word { display: inline-block; animation: arise-rise 0.72s var(--spring) both; animation-delay: calc(var(--i) * 55ms); }
-[data-theme='arise'] #app.arrive > :not(.first, .table, body[data-table='live'] .cols, body[data-table='live'] .more-box, .page-head, .scene, .me-top) { animation: arise-fade 0.42s var(--ease-out) both 0.12s; }
+[data-theme='arise'] #app.arrive > :not(.days-top, .table, body[data-table='live'] .cols, body[data-table='live'] .more-box, .page-head, .scene) { animation: arise-fade 0.42s var(--ease-out) both 0.12s; }
 
 /* ---------- sheets and the toast settle with the spring */
 @keyframes sheet-settle { from { transform: translateY(22px) scale(0.985); opacity: 0; } }
@@ -59,12 +58,6 @@
 
 [data-theme='arise'] #toast { transform: translate(-50%, 14px) scale(0.96); transition: opacity 0.2s var(--ease-out), transform 0.5s var(--spring); }
 [data-theme='arise'] #toast.show { transform: translate(-50%, 0) scale(1); }
-
-/* ---------- Days: the land sinks into the mist as you scroll down (Chrome, Edge; Safari when it can) */
-@keyframes land-sink { to { transform: translateY(16vh); opacity: 0.3; } }
-@supports (animation-timeline: scroll()) {
-  [data-theme='arise'] body[data-view='days'] .land-slot { animation: land-sink linear both; animation-timeline: scroll(root block); animation-range: 0 85vh; }
-}
 
 /* ---------- a to-do ticked off: the line draws through it */
 [data-theme='arise'] .done :is(.todo-title, .q-name, .cal-what) { text-decoration-color: currentColor; }

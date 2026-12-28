@@ -6,9 +6,9 @@
 
 import type { Brush, Uniforms } from './engine';
 import { BRUSH, card, clamp, HALF_W, SMALL, smooth, TOP, TURN } from './hand';
-import { lampOn, lightAt } from './light';
 import { OBJECT } from './objects';
 import type { At, Plan, Scene, Spec } from './scene';
+import { light, PATCH, plaster } from './room';
 import { stillLife, THING } from './shaders';
 import { P } from './studio';
 
@@ -26,23 +26,7 @@ export interface Shelf {
 
 const WALL_Z = -0.2, FRONT = 0.13, THICK = 0.036;
 
-// The sun through a window behind you: three panes by two, slanted, on the wall and on the things.
-const PATCH = `
-uniform vec4 uPatch; /* middle, foot, half width, height */ uniform float uSlant; uniform vec4 uHold; /* what holds the shelf up */
-float glass(vec2 w){vec2 q=vec2((w.x-uPatch.x-(w.y-uPatch.y)*uSlant)/uPatch.z,(w.y-uPatch.y)/uPatch.w);float m=smoothstep(1.,.985,abs(q.x))*smoothstep(0.,.02,q.y)*smoothstep(1.,.98,q.y);vec2 b=abs(fract(vec2(q.x*1.5+.5,q.y*2.))-.5);return m*smoothstep(.5,.485,b.x+.022)*smoothstep(.5,.485,b.y+.02);}
-float pane(vec3 p){float g=glass((p-uSun*((p.z-uWin.w)/uSun.z)).xy);return uKind==5&&uObj==8?max(g,.82):g;}
-#define WORDS .45 /* faint here: the pencil writes them, and no brush drags their ink about */
-/* nothing falls across the words on a card, neither the bars nor another's shadow */
-#define shadow(p,l,k,m) max(shadow(p,l,k,m),uKind==5&&uObj==8?.75:0.)
-`;
 const SHELF = `
-  if(uKind==6){ /* the wall */
-    float D=uCam.y-uWin.w;vec2 w=vec2(s.x*D/uCam.z,(s.y-uCam.w)*D/uCam.z+uCam.x);vec3 p=vec3(w,uWin.w);float n=fbm(w*vec2(3.,2.2));
-    vec3 al=mix(S(166,194,172),S(196,214,186),n)*mix(vec3(1),vec3(.44,.59,.92),uNight);float id=1.;vec2 dir=normalize(vec2(.55,1.)*(vn(w*2.6)>.5?vec2(1):vec2(-1,1)));
-    float under=w.y<0.?smoothstep(-.34,0.,w.y):0.;vec3 L=(uRoom*1.25+uSkyA*.66+(.105+.12*uWide)*(1.-uNight))*(1.-.34*under);
-    if(uSunC.r>.02){float g=glass(w);if(w.y<.0){float t=(-w.y)/uSun.y;if(uWin.w+uSun.z*t<${FRONT})g=0.;}if(g>.01)g*=shadow(p+vec3(0,0,.003),uSun,26.,1.2);L+=uSunC*g*mix(.62,.52,uNight);if(g>.5)id=2.;}
-    if(uLampC.r>.01){vec3 q=uLamp.xyz-p;float d=length(q);float sh=w.y<0.&&uLamp.y>0.?smoothstep(0.,.03,-w.y)*.8:0.;L+=uLampC*(q.z/d)/(d*d)*(1.-sh)*shadow(p+vec3(0,0,.003),q/d,9.,min(d,1.));}
-    vec3 c=tone(al*L);if(id>1.5)dir=normalize(vec2(uSlant,1.));if(w.y<-.05)dir=normalize(vec2(1.,.12*sin(w.x*5.)));out2(flat3(c,9.,.45),1.,dir,id);return;}
   if(uKind==7){ /* the shelf: its top, its edge, and what holds it up */
     float yT=(0.-uCam.x)*uCam.z/(uCam.y-${FRONT})+uCam.w,yB=(-${THICK}-uCam.x)*uCam.z/(uCam.y-${FRONT})+uCam.w,yW=(0.-uCam.x)*uCam.z/(uCam.y-uWin.w)+uCam.w;vec3 c;float id;
     if(s.y>yW){oC=vec4(0);oG=vec4(0);return;}
@@ -52,22 +36,6 @@ const SHELF = `
     else{float D=uCam.y-${FRONT}+.05,x=s.x*D/uCam.z,y=(s.y-uCam.w)*D/uCam.z+uCam.x;float bx=1e3;for(int i=0;i<4;i++)bx=min(bx,abs(x-uHold[i]));float h=(-y-${THICK})/.05;if(h>1.||h<0.||bx>.024*sqrt(1.-h*h*h)){oC=vec4(0);oG=vec4(0);return;}vec3 al=S(120,40,36);c=al*(uRoom*1.2+uSkyA*.5+uSunC*.14+uLampC*.5);id=5.;}
     out2(flat3(tone(c),7.,.5),1.,id>4.5?vec2(0,1):vec2(1.,.02),id);return;}
 `;
-
-// Where the light of the hour falls. The window is behind you here, so it's the same sun turned round;
-// at night it's the moon that comes in, and the lamp stands by the things.
-function light(at: At, middle: number): Uniforms {
-  const { wide } = at;
-  const l = lightAt(at.hour), [x, y] = l.uSun, side = Math.sign(x) || 1, n = Math.hypot(x * 0.8, y + 0.25, 0.75);
-  return {
-    ...l,
-    uSun: [(x * 0.8) / n, (y + 0.25) / n, 0.75 / n],
-    ...(at.night && { uSunC: wide ? [0.15, 0.25, 0.42] : [0.09, 0.16, 0.29] }),
-    uPatch: [middle - side * 0.05, -0.02, wide ? 0.62 : 0.4, 0.6],
-    uSlant: side * (0.25 + 0.5 * clamp(1.25 - y, 0.3, 1)), // low in the morning and the evening, so it reaches further along the wall
-    uLampC: lampOn(at.hour) ? [1.05, 0.62, 0.27].map((v) => v * (wide ? 0.24 : 0.14)) : [0, 0, 0],
-    uLamp: [middle + (wide ? 0.1 : 0.2), wide ? 0.62 : 0.42, wide ? 0.72 : 0.6, 1],
-  };
-}
 
 const TALL: readonly number[] = [OBJECT.plant, OBJECT.bag, OBJECT.jug];
 // The person's things from left to right, the tall ones where there's no title over them, and the
@@ -122,5 +90,5 @@ function view(p: number, [cy, cz, f, sh]: Plan['cam']) {
   return { cam: [cy - up, cz, f, sh - (up * f) / at], x: 0 };
 }
 
-const shelf: Scene<Shelf> = { look: stillLife(PATCH, SHELF, THING), where: 1, compose, view };
+const shelf: Scene<Shelf> = { look: stillLife(PATCH, plaster(FRONT), SHELF, THING), where: 1, compose, view };
 export default shelf;

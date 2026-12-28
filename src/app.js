@@ -98,7 +98,7 @@ import * as MEALS from './meals-ui.js';
 import { initMeals } from './life/meals';
 import * as TRACKUI from './trackers-ui.js';
 import * as LISTUI from './list-ui.js';
-import { leaveScene } from './scene-ui.js';
+import { leaveScene, painted, showScene } from './scene-ui.js';
 import * as WATCH from './list-watch';
 import { initTrackers } from './life/trackers';
 import * as VOICE from './voice/voice-ui.js';
@@ -1399,6 +1399,7 @@ function renderProgress() {
         ${sys ? '' : gameLine()}
       </div>
     </div>`;
+  showScene('me', null);
   GOALS.drawGoalCharts();
   YOU.fillYou();
   void HABITS.fillHabits();
@@ -1784,7 +1785,7 @@ function renderSettings() {
           ${SYS.reminderAIBlock()}
         </section>`;
   app.innerHTML = `
-    <header class="page-head"><div><p class="kicker">Make it yours</p><h1 class="display">Settings</h1></div></header>
+    ${isSystem() ? '<header class="page-head"><div><p class="kicker">Make it yours</p><h1 class="display">Settings</h1></div></header>' : painted('settings', '<h1 class="display" data-title>Settings</h1>', 'A key, a bag and an umbrella on their pegs.')}
     <div class="cols">
       <div class="col">
         ${lookPanel()}
@@ -1898,6 +1899,7 @@ function renderSettings() {
       </div>
     </div>`;
   if (!isSystem()) SETTIDY.tidySettings(app);
+  showScene('settings', null);
   if (N.isNative) N.permission().then((p) => $('#notifyBlocked')?.toggleAttribute('hidden', p !== 'denied'));
 }
 // Settings' groups: a panel's title opens it, the index jumps, the box finds (settings-tidy.js).

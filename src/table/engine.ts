@@ -30,6 +30,7 @@ export interface LayerSpec {
   under?: boolean;
   hold?: boolean;
   edge?: readonly number[] | null;
+  own?: Uniforms; // more about it for the still life
 }
 // And once it is.
 export interface Painted {
@@ -46,6 +47,7 @@ export interface Shown extends LayerSpec, Painted {
   ink: readonly number[];
   body?: number;
   tile?: readonly number[];
+  mist?: number; // how much of the air (uHaze) is in front of it, 0 to 1
 }
 
 type Name = 'look' | 'brush' | 'pencil' | 'show';
@@ -202,7 +204,7 @@ export class Painter {
         gl.bindVertexArray(this.quad);
         this.use('look');
         this.set(env);
-        this.set({ uRect: L.rect, uKind: { int: L.kind }, uSolo: { int: L.solo ? 1 : 0 }, uObj: { int: L.o || 0 }, uPut: L.put || [0, 0, 0, 0], uHue: L.hue || 0 });
+        this.set({ uRect: L.rect, uKind: { int: L.kind }, uSolo: { int: L.solo ? 1 : 0 }, uObj: { int: L.o || 0 }, uPut: L.put || [0, 0, 0, 0], uHue: L.hue || 0, ...L.own });
         this.bind(2, note || this.blank, 'tNote');
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.disable(gl.SCISSOR_TEST);
@@ -287,7 +289,7 @@ export class Painter {
     for (const L of layers) {
       this.bind(0, L.c, 'tC');
       this.bind(1, L.d, 'tD');
-      this.set({ uRect: L.rect, uZ: L.z, uPaint: L.paint, uLine: L.line, uInk: L.ink, uBody: L.body ?? 1, uRel: L.rel ?? 0.2, uOver: L.over ?? 0, uRes: [L.w, L.h], uTile: L.tile || [0, 0, 0, 0] });
+      this.set({ uRect: L.rect, uZ: L.z, uPaint: L.paint, uLine: L.line, uInk: L.ink, uBody: L.body ?? 1, uRel: L.rel ?? 0.2, uOver: L.over ?? 0, uRes: [L.w, L.h], uTile: L.tile || [0, 0, 0, 0], uMist: L.mist || 0 });
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }

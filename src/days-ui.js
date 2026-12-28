@@ -8,6 +8,7 @@ import * as S from './store';
 import { flyTo, hoursOf, isLive, landWords } from './land/land';
 import { DAYS } from './land/hours';
 import { marksOf, usePlace, fill, sayIn, dayName } from './land-ui.js';
+import { painted } from './scene-ui.js';
 import { esc } from './ui.js';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
@@ -27,7 +28,7 @@ let end = '';
 
 // The first sentences of its journal, as many as read well at this size.
 function short(text) {
-  const most = window.innerWidth < 700 ? 170 : 340;
+  const most = window.innerWidth < 700 ? 170 : 250;
   if (text.length <= most) return text;
   let out = '';
   for (const s of text.match(/[^.!?]+[.!?]+(\s|$)/g) || [text]) {
@@ -53,10 +54,8 @@ function sayHTML() {
 
 const PLACE = {
   root: '#daysTop',
-  slot: '#daysLand',
+  slot: '#sceneStage',
   marks: '#daysMarks',
-  foot: 40,
-  horizon: () => (window.innerWidth < 700 ? 0.6 : 0.56),
   end: () => end,
   at: () => Math.round((S.parseKey(end) - S.parseKey(day)) / 864e5),
   far: () => DAYS - 1,
@@ -89,13 +88,9 @@ export function topHTML(k) {
   end = w.end;
   usePlace(PLACE);
   flyTo(w.at);
-  return `<section class="first days" id="daysTop" aria-label="${esc(dayName(k))}">
-    <div class="land-slot" id="daysLand" role="img" aria-label="${esc(landWords(hoursOf(end)))}"></div>
-    <div class="first-say" id="daysSay">${sayHTML()}</div>
-    <div class="first-marks away" id="daysMarks"></div>
-  </section>`;
+  return `<div class="days-top" id="daysTop" aria-label="${esc(dayName(k))}" role="region">${painted('days', `<div class="first-say" id="daysSay" data-title>${sayHTML()}</div>`, landWords(hoursOf(end)), '<div class="first-marks away" id="daysMarks"></div>')}</div>`;
 }
-export const fillTop = () => void fill().then(() => $('#daysLand')?.setAttribute('aria-label', landWords(hoursOf(end))));
+export const fillTop = () => void fill().then(() => $('#daysTop #sceneStage')?.setAttribute('aria-label', landWords(hoursOf(end))));
 
 // Another day, with the page where it is. False when the top isn't on the page.
 export function show(k) {

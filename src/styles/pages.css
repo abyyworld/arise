@@ -88,24 +88,7 @@
 
 /* ---------- Days */
 
-@media (min-width: 960px) {
-  [data-theme='arise'] body[data-view='days'] #app { max-width: none; padding-top: 0; }
-  [data-theme='arise'] body[data-view='days']:not(.moved) #tabs { background: none; }
-  [data-theme='arise'] body[data-view='days']:not(.moved) #tabs button { color: var(--text); }
-  [data-theme='arise'] #app .days-cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-}
-[data-theme='arise'] body[data-view='days'] { overflow-x: clip; }
-.first.days { height: 86vh; height: 86svh; min-height: 560px; margin-bottom: 0; }
-[data-theme='arise'] .first.days .first-title { font: var(--t-title); letter-spacing: -0.05em; }
-.first.days .first-say { top: 100px; max-width: 1000px; }
-.first.days .first-why { max-width: 50em; margin-top: 14px; font-size: clamp(1.05rem, 1.35vw, 1.2rem); min-height: 2.7em; }
-.first.days .first-do { margin-top: 18px; }
-.first.days .land { height: calc(100% - 2px); } /* its last line never shows on a height that isn't whole */
-@media (max-width: 959px) {
-  [data-theme='arise'] body[data-view='days'] #app { padding-top: 0; }
-  .first.days { height: 78svh; min-height: 540px; margin-bottom: -28px; }
-  .first.days .first-say { top: calc(var(--safe-t) + 44px); }
-}
+@media (min-width: 960px) { [data-theme='arise'] #app .days-cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 [data-theme='arise'] #app .days-read .life-panes { margin: 0 0 22px; }
 [data-theme='arise'] #app #lifeDay.said .journal-intro { display: none; }
 [data-theme='arise'] #app .journal-intro { font: 400 clamp(1.2rem, 1.6vw, 1.4rem)/1.5 var(--font-ui); letter-spacing: -0.01em; }
@@ -267,7 +250,7 @@
 [data-theme='arise'] body[data-view='progress'] #app > .page-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 [data-theme='arise'] .me-top { padding: 0 0 20px; }
 [data-theme='arise'] #app .me-say { margin: 0 0 0 -0.045em; max-width: 14em; font: var(--t-say); letter-spacing: -0.05em; text-wrap: balance; }
-[data-theme='arise'] #app #youWeek { margin-top: 48px; padding: 0 0 8px; border-top: 0; }
+[data-theme='arise'] #app #youWeek { margin-top: 20px; padding: 0 0 8px; border-top: 0; }
 [data-theme='arise'] #app #youWeek .panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [data-theme='arise'] #app #youWeek .week-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 52px 48px; align-items: start; margin: 0; }
 [data-theme='arise'] #app #youWeek .week-stats > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0; border: 0; background: none; text-align: left; min-width: 0; }
@@ -302,13 +285,8 @@
 
 /* ---------- Coach: a page to think on, not a chat window */
 
-[data-theme='arise'] body[data-view='coach'] #app > .page-head { flex-wrap: nowrap; justify-content: space-between; margin: 0; padding: 0; }
-[data-theme='arise'] body[data-view='coach'] #app .page-head > div:first-child { flex: 0 1 auto; }
-[data-theme='arise'] body[data-view='coach'] #app .page-head .kicker { display: block; margin: 0; }
-[data-theme='arise'] body[data-view='coach'] #app .page-head h1.display { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-[data-theme='arise'] body[data-view='coach'] #app .head-btns { display: flex; gap: 24px; }
 [data-theme='arise'] body[data-view='coach'] #app > .banner:not(.resume) { display: none; } /* Today says this */
-[data-theme='arise'] #app .coach-say { margin: 0 0 0 -0.045em; font: var(--t-say); letter-spacing: -0.05em; text-wrap: balance; color: var(--text); }
+[data-theme='arise'] #app .coach-say { margin: 0 0 0 -0.045em; font: var(--t-say); letter-spacing: -0.05em; text-wrap: balance; }
 [data-theme='arise'] #app .chat { padding: 0; border: 0; overflow: visible; }
 [data-theme='arise'] #app .chat .sys-line { display: none; }
 [data-theme='arise'] #app .chat-name { padding: 0 0 22px; border: 0; font: var(--t-aside); font-variation-settings: var(--slant); white-space: normal; }

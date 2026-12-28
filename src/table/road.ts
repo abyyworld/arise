@@ -7,7 +7,7 @@ import type { Brush, Uniforms } from './engine';
 import { mix, smooth } from './hand';
 import { lampOn, lightAt } from './light';
 import type { At, Plan, Scene, Spec } from './scene';
-import { FAR, SKY, stillLife, WALL, WINDOW } from './shaders';
+import { FAR, SKY, stillLife, WALKER, WALL, WINDOW } from './shaders';
 
 export interface Road {
   days: readonly boolean[]; // whether each of the next seven days has something on it, today first
@@ -39,8 +39,8 @@ const LAND = `
       vec3 al=h<.27?V(100,144,104):h<.5?V(138,172,142):h<.72?V(68,116,96):h<.86?V(186,146,134):V(150,180,172);id=10.+mod(b*7.+l*3.+40.,30.);
       float rise=(ground(x+.02)-g)/.02*t;dir=normalize(vec2(1.,rise));if(h>.72&&h<.86){float rows=fract((x-r.x)/nr*3.4);al*=.84+.24*smoothstep(.3,.55,rows)*smoothstep(1.,.8,rows);dir=normalize(vec2((x-r.x)*.5+.05,-(g-uRoad.x)*.7));}
       al*=.9+.22*n;if(fract(k)<.075&&h1(b*5.+1.)>.35&&t<.94){al=V(50,98,72);id=9.;}
-      float sl=clamp(.95+(x-uLand.x)/uRoad.y*sx*.3,.6,1.25);c=pow(al*al*dayl*1.36*sl,vec3(.4545));
-      float w=nr*uRoad.w,q=abs(x-r.x)/w;if(q<1.){c=pow(V(240,216,212)*V(240,216,212)*dayl*1.3*(.92+.16*n)*mix(1.,.86,smoothstep(.75,1.,q)),vec3(.4545));id=6.;dir=normalize(vec2(road(min(t+.03,1.)).x-r.x,.03*(g-uRoad.x)));}
+      float sl=clamp(.95+(x-uLand.x)/uRoad.y*sx*.3,.6,1.25);c=pow(al*al*dayl*1.22*sl,vec3(.4545));
+      float w=nr*uRoad.w,q=abs(x-r.x)/w;if(q<1.){c=pow(V(240,216,212)*V(240,216,212)*dayl*1.17*(.92+.16*n)*mix(1.,.86,smoothstep(.75,1.,q)),vec3(.4545));id=6.;dir=normalize(vec2(road(min(t+.03,1.)).x-r.x,.03*(g-uRoad.x)));}
       /* what stands on it throws its shadow */
       for(int i=0;i<12;i++){vec3 q=stand(i);float z=q.z*(i<7?1.:.7);if(i<7&&day(i)<.5)continue;vec2 e=vec2(s.x-q.x+sx*z*.55,s.y-q.y+z*.02)/vec2(z*.62,z*.075);if(dot(e,e)<1.&&uNight<.5)c*=vec3(.62,.7,.82);}
       c=mix(c,uSkyL,.18*t*(1.-uNight));}
@@ -52,13 +52,6 @@ const LAND = `
       else if(i%2==1){ /* a cypress */ float hv=clamp(z.y/1.55,0.,1.),w=.17*pow(1.-hv,.6)*smoothstep(-.06,.2,hv);if(abs(z.x)<w&&z.y<1.55){float l=smoothstep(-.7,.8,z.x/.16*sx);c=pow(mix(S(30,72,60),S(96,140,76),l)*dayl*1.2,vec3(.4545));a=1.;id=60.+float(i);dir=vec2(.1,1);}}
       else{ /* a round tree */ vec2 e=(z-vec2(0,.62))/vec2(.46,.44);float d=dot(e,e)+.28*(vn(z*7.+float(i))-.5);if(abs(z.x)<.045&&z.y<.4&&z.y>-.02){c=pow(S(96,66,56)*dayl,vec3(.4545));a=1.;id=80.+float(i);dir=vec2(0,1);}if(d<1.){float l=smoothstep(-.8,.7,e.x*sx*.7+e.y);c=pow(mix(S(40,92,66),S(142,182,92),l)*dayl*1.15,vec3(.4545));a=1.;id=90.+float(i);dir=normalize(vec2(-e.y,e.x)+.01);}}}
     out2(c,a,dir,id);return;}
-  if(uKind==9){ /* the one in yellow, from behind: now */
-    vec2 z=vec2(s.x+.02*sin(s.y*9.),s.y);float sx=sign(uSun.x),a=0.,id=0.;vec3 al=vec3(0);vec2 dir=vec2(0,1);float l=smoothstep(-.16,.16,z.x*sx)*.5+.62;
-    if(z.y>.0&&z.y<.34&&(abs(z.x+.062)<.04||(abs(z.x-.06)<.04&&z.y>.045))){al=S(40,58,92);id=2.;a=1.;}
-    float w=mix(.215,.115,smoothstep(.24,.72,z.y));if(z.y>.24&&z.y<.74&&abs(z.x)<w-.09*smoothstep(.66,.74,z.y)){al=S(255,196,46);id=3.;a=1.;dir=vec2(.1,1);if(abs(z.x+.03)<.07&&z.y>.36&&z.y<.6){al=S(188,64,48);id=5.;}}
-    float arm=abs(z.x)-mix(.225,.125,smoothstep(.36,.7,z.y));if(z.y>.36&&z.y<.7&&abs(arm)<.035){al=S(250,184,36);id=4.;a=1.;}
-    vec2 e=(z-vec2(0,.83))/vec2(.092,.115);if(dot(e,e)<1.){al=S(84,52,40);id=6.;a=1.;dir=vec2(1,.2);}
-    vec3 li=max(dayl*1.35*l,vec3(.42,.40,.42)*uNight);out2(pow(al*li,vec3(.4545)),a,dir,id);return;}
 `;
 // Where things stand: seven houses, one for each day (0 to 6), and five trees (7 to 11).
 const STAND = `
@@ -111,5 +104,5 @@ function view(p: number, [cy, cz, f, sh]: Plan['cam']) {
   return { cam: [cy, at, f, sh], x: ((hillNow?.x ?? 0) * (cz - at)) / f };
 }
 
-const road: Scene<Road> = { look: stillLife(STAND + WINDOW, SKY, FAR, LAND, WALL), where: 2, compose, view };
+const road: Scene<Road> = { look: stillLife(STAND + WINDOW, SKY, FAR, LAND, WALKER, WALL), where: 2, compose, view };
 export default road;

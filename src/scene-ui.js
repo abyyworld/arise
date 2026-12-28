@@ -9,28 +9,39 @@ import './styles/scene.css';
 const SCENES = {
   list: () => import('./table/shelf'),
   calendar: () => import('./table/road'),
+  days: () => import('./land/ridges'),
+  me: () => import('./table/chair'),
+  coach: () => import('./table/cups'),
+  settings: () => import('./table/key'),
 };
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
 
 // The page's own words, with the picture behind them. `label` says the picture to someone who can't
-// see it.
-export const painted = (name, words, label) =>
-  `<section class="scene" id="scene" data-scene="${name}"><div class="scene-stage" id="sceneStage" role="img" aria-label="${esc(label)}"></div><div class="scene-words" id="sceneWords">${words}</div></section>`;
+// see it. `over`: what stands on the picture.
+export const painted = (name, words, label, over = '') =>
+  `<section class="scene" id="scene" data-scene="${name}"><div class="scene-stage" id="sceneStage" role="img" aria-label="${esc(label)}"></div><div class="scene-words" id="sceneWords">${words}</div>${over}</section>`;
 
 let host = null; // table/scene.ts, once it's here
 const here = new Map(); // the scenes already loaded
 let now = null; // what the open page wants shown
 
-// After the page is drawn, and again when what's in the picture changed.
-export function showScene(name, model, label) {
+export const sceneOf = (name) => (host ? here.get(name) : undefined);
+
+// After the page is drawn, and again when what's in the picture changed. `ready` is told the scene
+// just before it's shown.
+export function showScene(name, model, label, ready) {
   const stage = $(`#scene[data-scene="${name}"] #sceneStage`);
   if (!stage) return;
   if (label) stage.setAttribute('aria-label', label);
   now = { name, model };
-  if (here.has(name)) return host.mount(here.get(name), model);
+  const mount = () => {
+    ready?.(here.get(name));
+    host.mount(here.get(name), now.model);
+  };
+  if (here.has(name)) return mount();
   if (!stage.clientWidth) return; // nothing to draw on
   load(name).then(
-    () => now?.name === name && $(`#scene[data-scene="${name}"]`) && host.mount(here.get(name), now.model),
+    () => now?.name === name && $(`#scene[data-scene="${name}"]`) && mount(),
     () => {}, // the words are there without it
   );
 }
