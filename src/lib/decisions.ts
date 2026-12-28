@@ -134,6 +134,7 @@ export function decisionsText(all: Decisions, most = 8, cap = 1): string {
 // Warnings the Player put away (lib/ahead.ts): id -> when. Merged by keeping both; old ones go.
 export type Dismissed = Record<string, number>;
 const KEEP_DISMISSED = 120 * 86_400_000;
+const MAX_DISMISSED = 1500; // with the finds for Your list that were dropped (list-watch.ts)
 export function cleanDismissed(raw: unknown, now = Date.now()): Dismissed {
   const out: [string, number][] = [];
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
@@ -143,7 +144,7 @@ export function cleanDismissed(raw: unknown, now = Date.now()): Dismissed {
     }
   }
   out.sort((a, b) => b[1] - a[1]);
-  return Object.fromEntries(out.slice(0, 500).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  return Object.fromEntries(out.slice(0, MAX_DISMISSED).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
 }
 export function mergeDismissed(a: Dismissed, b: Dismissed, now = Date.now()): Dismissed {
   const out: Dismissed = { ...a };

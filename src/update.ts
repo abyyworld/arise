@@ -15,11 +15,15 @@
 //     an AI answer is on its way. Until then an "Update ready" chip (and "Update now" in Settings)
 //     lets them restart when they like;
 //   - after the switch, "What's new" shows what changed.
+// A device's owner can turn this off for that device (Settings, App updates; lib/update-choice.ts):
+// then nothing is downloaded. A chip says there's a new version, with Update and No thanks.
 
 import { registerSW } from 'virtual:pwa-register';
 import { CHANGES } from './changelog';
 import * as Native from './native-update';
 import { w } from './words';
+import { asksFirst, decline, declined, setAsksFirst } from './lib/update-choice';
+import { hold } from './lib/update-hold';
 
 export const VERSION = __APP_VERSION__;
 export const COMMIT = __APP_COMMIT__;
@@ -45,17 +49,20 @@ const LOSES: Record<Busy, () => string> = {
 };
 
 // What Settings shows.
-type Status = 'idle' | 'checking' | 'downloading' | 'ready' | 'current' | 'install' | 'error' | 'unsupported';
+type Status = 'idle' | 'checking' | 'downloading' | 'ready' | 'offered' | 'current' | 'install' | 'error' | 'unsupported';
 export const updateStatus = { status: 'idle' as Status, version: '', error: '', checkedAt: 0 };
 function setStatus(status: Status, extra: Partial<typeof updateStatus> = {}) {
   Object.assign(updateStatus, { status, error: '' }, extra);
-  if (status === 'current' || status === 'ready' || status === 'install') updateStatus.checkedAt = Date.now();
+  if (status === 'current' || status === 'ready' || status === 'offered' || status === 'install') updateStatus.checkedAt = Date.now();
   hooks.changed?.();
 }
 
 let hooks: UpdateHooks = { busy: () => [], whatsNew: () => {} };
 let applyUpdate: (() => void) | null = null; // switches to the version that's ready
 let checkUpdate: (() => Promise<void>) | null = null;
+let look: ((asked: boolean) => Promise<void>) | null = null; // is there a new one? downloads nothing
+let offered = ''; // the version (its commit) they're asked about
+let wanted = false; // they said yes to it
 let ready = false; // a new version is downloaded and waiting
 let applying = false; // this page asked it to take over
 let switched = false; // it has taken over, so this page is running old code
@@ -79,8 +86,9 @@ function apply() {
 function onReady() {
   if (ready) return;
   ready = true;
+  offerChip(false);
   setStatus('ready');
-  if (safeNow() && (Date.now() - startedAt < FRESH_FOR || document.visibilityState === 'hidden')) apply();
+  if (safeNow() && (wanted || Date.now() - startedAt < FRESH_FOR || document.visibilityState === 'hidden')) apply();
   else chip(true);
 }
 
@@ -115,6 +123,57 @@ function chip(show: boolean) {
   document.body.append(btn);
 }
 
+// ---------- asking first
+
+function offer(commit: string, version: string, asked: boolean) {
+  offered = commit;
+  setStatus('offered', { version });
+  if (asked || !declined(commit)) offerChip(true);
+}
+function offerChip(show: boolean) {
+  document.getElementById('offerChip')?.remove();
+  if (!show || document.getElementById('updateChip')) return;
+  const el = document.createElement('div');
+  el.id = 'offerChip';
+  el.className = 'update-chip offer';
+  el.setAttribute('role', 'status');
+  el.innerHTML = '<span>New version of Arise</span><button type="button"><b>Update</b></button><button type="button">No thanks</button>';
+  const [yes, no] = el.querySelectorAll('button');
+  yes.addEventListener('click', () => void takeOffered());
+  no.addEventListener('click', declineOffered);
+  document.body.append(el);
+}
+// "Update": this one version. The next one asks again.
+export async function takeOffered() {
+  offerChip(false);
+  wanted = true;
+  await hold(false).catch(() => {});
+  await checkUpdate?.();
+}
+// "No thanks": not asked about this version again. Settings still has it.
+export function declineOffered() {
+  offerChip(false);
+  if (offered) decline(offered);
+  hooks.changed?.();
+}
+// "Update by itself" in Settings.
+export async function toggleAuto() {
+  const ask = !asksFirst();
+  setAsksFirst(ask);
+  wanted = false;
+  offerChip(false);
+  await hold(ask).catch(() => {});
+  hooks.changed?.();
+  if (!ready) await checkNow();
+}
+// An update they said yes to didn't come down: back to asking.
+const failed = (error: string) => {
+  wanted = false;
+  if (asksFirst()) void hold(true).catch(() => {});
+  setStatus('error', { error });
+};
+const mayDownload = () => wanted || !asksFirst();
+
 // A version that needs a newer phone app: a chip says so, once each time the app runs. On Android
 // a tap opens the download of the new Arise.apk (Settings, App updates, has the same button); on
 // iPhone it opens App updates, which says how, since a new Arise.ipa goes in from a computer or
@@ -148,6 +207,7 @@ export function getNewApp() {
 export async function checkNow() {
   if (ready) return setStatus('ready');
   if (!checkUpdate) return setStatus('unsupported');
+  if (!mayDownload() && look) return look(true);
   await checkUpdate();
 }
 
@@ -156,6 +216,20 @@ export function initUpdates(h: UpdateHooks) {
   showWhatsNew();
   if (Native.supported()) return initNative();
   if (Native.isNative() || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  // (Set again at each start: "Update" lifted it for one version.)
+  if (asksFirst()) void hold(true).catch(() => {});
+  look = async (asked) => {
+    if (asked) setStatus('checking');
+    try {
+      const res = await fetch('./version.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error();
+      const l = (await res.json()) as { version?: unknown; commit?: unknown; built?: unknown };
+      if (typeof l.commit === 'string' && l.commit !== COMMIT && String(l.built) > BUILT) offer(l.commit, String(l.version || ''), asked);
+      else if (asked) setStatus('current');
+    } catch {
+      if (asked) setStatus('error', { error: "Couldn't check for updates. Are you online?" });
+    }
+  };
   navigator.serviceWorker.addEventListener('controllerchange', onSwitched);
   // The new service worker asks which pages already run this version (see sw.ts).
   navigator.serviceWorker.addEventListener('message', (e) => {
@@ -174,13 +248,14 @@ export function initUpdates(h: UpdateHooks) {
         // (Not on a first install: that's the version already running.)
         if (!sw || watched.has(sw) || !navigator.serviceWorker.controller) return;
         watched.add(sw);
-        if (!ready) setStatus('downloading');
+        if (!ready && mayDownload()) setStatus('downloading');
         sw.addEventListener('statechange', () => {
           if (ready) return;
+          if (sw.state === 'redundant' && !mayDownload()) return; // it wasn't let in (sw.ts)
           if (sw.state === 'installed') setTimeout(() => reg.waiting === sw && onReady(), 250);
           else if (updateStatus.status !== 'downloading' || reg.installing) return;
           // It stopped halfway (offline, say), or took over by itself (see sw.ts): nothing waits.
-          else if (sw.state === 'redundant') setStatus('error', { error: "The update didn't finish downloading. It will try again later." });
+          else if (sw.state === 'redundant') failed("The update didn't finish downloading. It will try again later.");
           else if (sw.state === 'activated') setStatus('idle');
         });
       };
@@ -190,7 +265,7 @@ export function initUpdates(h: UpdateHooks) {
         try {
           await reg.update();
         } catch {
-          return setStatus('error', { error: "Couldn't check for updates. Are you online?" });
+          return failed("Couldn't check for updates. Are you online?");
         }
         watch(reg.installing);
         if (ready) setStatus('ready');
@@ -199,8 +274,11 @@ export function initUpdates(h: UpdateHooks) {
         else setStatus('current');
       };
       const check = () => {
-        if (document.visibilityState === 'visible' && navigator.onLine) reg.update().catch(() => {});
+        if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+        if (mayDownload()) reg.update().catch(() => {});
+        else void look?.(false);
       };
+      if (asksFirst()) check();
       setInterval(check, CHECK_EVERY);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') check();
@@ -217,6 +295,12 @@ async function initNative() {
   let latest: Native.Latest | null = null;
   await Native.confirmStarted(COMMIT).catch(() => {});
   let busy = false;
+  let asking = false; // from Settings: shown even if they said no to it before
+  look = async () => {
+    asking = true;
+    await checkUpdate?.();
+    asking = false;
+  };
   checkUpdate = async () => {
     if (busy || ready) return;
     busy = true;
@@ -227,6 +311,7 @@ async function initNative() {
         setStatus('install');
         newAppChip();
       } else if (!found.latest) setStatus('current');
+      else if (!mayDownload()) offer(found.latest.commit, found.latest.version, asking);
       else {
         setStatus('downloading', { version: found.latest.version });
         await Native.download(found.latest);
@@ -235,7 +320,7 @@ async function initNative() {
         onReady();
       }
     } catch (err) {
-      setStatus('error', { error: (err as Error)?.message || "Couldn't check for updates." });
+      failed((err as Error)?.message || "Couldn't check for updates.");
     }
     busy = false;
   };
@@ -266,6 +351,8 @@ export function updatesPanel(esc: (s: string) => string) {
         ? `Downloading ${u.version ? `version ${esc(u.version)}` : 'the new version'}…`
         : u.status === 'ready'
           ? 'A new version is ready. Tap <b>Update now</b>, or it switches over by itself next time you open or leave the app.'
+          : u.status === 'offered'
+            ? `There's a new version${u.version ? `, ${esc(u.version)}` : ''}. Yours stays as it is until you tap <b>Update</b>.`
           : u.status === 'current'
             ? `You have the latest version (checked ${time(u.checkedAt)}).`
             : u.status === 'install'
@@ -279,14 +366,16 @@ export function updatesPanel(esc: (s: string) => string) {
                     ? `This copy of the ${android ? 'Android' : 'iPhone'} app was built on a computer, so it doesn't update itself.`
                     : "This browser can't update the app by itself. Reload the page to get the latest version."
                   : '';
+  const auto = !asksFirst();
   const newApp = u.status === 'install' && !!Native.apkUrl();
   return `<section class="panel" id="updatesPanel">
     <div class="panel-title"><span>App updates</span></div>
-    <p>Version ${esc(VERSION)} (${esc(COMMIT)}). Arise updates itself: new versions download in the background and switch over when you open or leave the app, never in the middle of a workout.</p>
+    <p>Version ${esc(VERSION)} (${esc(COMMIT)}). ${auto ? 'Arise updates itself: new versions download in the background and switch over when you open or leave the app, never in the middle of a workout.' : 'This device asks before it updates.'}</p>
+    ${u.status === 'unsupported' ? '' : `<button class="toggle-row" data-act="update-auto" aria-pressed="${auto}"><span><b>Update by itself</b><small>For this device only. Off: Arise tells you about a new version and you say yes or no. Without updates you miss security fixes, and syncing can stop until you update.</small></span><span class="switch ${auto ? 'on' : ''}"></span></button>`}
     ${line ? `<p class="small${u.status === 'error' ? ' error' : ' muted'}" role="status">${line}</p>` : ''}
     <div class="row">
       ${newApp ? '<button class="btn primary small" data-act="update-get-app">Get the new app</button>' : ''}
-      ${ready ? '<button class="btn primary small" data-act="update-apply">Update now</button>' : `<button class="btn ghost small" data-act="update-check" ${u.status === 'checking' || u.status === 'downloading' ? 'disabled' : ''}>Check for updates</button>`}
+      ${ready ? '<button class="btn primary small" data-act="update-apply">Update now</button>' : u.status === 'offered' ? '<button class="btn primary small" data-act="update-take">Update</button>' : `<button class="btn ghost small" data-act="update-check" ${u.status === 'checking' || u.status === 'downloading' ? 'disabled' : ''}>Check for updates</button>`}
     </div>
   </section>`;
 }

@@ -41,7 +41,7 @@ export function upcoming(now = hooks.now(), days = DAYS): RemindItem[] {
   const details = !!S.state.settings.notifyDetails;
   const out: RemindItem[] = [];
   for (const t of Object.values(S.state.todos)) {
-    if (t.gone || t.done || !t.day || !t.time) continue;
+    if (t.gone || t.done || t.area || !t.day || !t.time) continue; // (Your list's come with the deadlines)
     const at = timeOn(t.day, t.time);
     if (at <= now || at > until) continue;
     out.push({ id: `todo-${t.id}`, at, title: details ? t.title : 'Something on your to-do list', body: details ? 'On your to-do list in Arise.' : 'Open Arise to see it.' });

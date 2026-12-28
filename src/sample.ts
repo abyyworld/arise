@@ -44,6 +44,17 @@ export async function fill(): Promise<void> {
   const logs = S.state.logs as Record<string, object>;
   for (let d = 1; d < 12; d++) if (d % 3) logs[key(-d)] = { m: 2 + ((d * 7) % 4), e: 2 + ((d * 5) % 4), s: 4, t: d === 2 ? 'Long walk with Maya. Felt lighter after.' : '', at: now };
   S.save();
+  S.addItem({ title: 'Northwind fellowship', area: 'apply', stage: 'doing', day: key(3), next: 'Ask Jo for a reference', url: 'https://example.com/fellowship' });
+  S.addItem({ title: 'Lakeside summer lab', area: 'apply', stage: 'waiting' });
+  S.addItem({ title: 'Fern Street grant', area: 'apply', day: key(24) });
+  S.addItem({ title: 'LinkedIn post about the robot demo', area: 'post', stage: 'doing', day: key(1) });
+  S.addItem({ title: 'What a month of sketching taught me', area: 'post' });
+  S.addItem({ title: 'Harbour hackathon', area: 'event', day: key(9), next: 'Find two people for the team' });
+  S.addItem({ title: 'Abstract for the touch paper', area: 'research', stage: 'doing', day: key(16) });
+  S.addItem({ title: 'Maple hacker house, San Francisco', area: 'place', stage: 'waiting', day: key(5) });
+  S.addItem({ title: 'Acme data centre', area: 'trial', stage: 'yes', day: key(0), notes: 'Trying the monitor in one room for two weeks.' });
+  S.addItem({ title: 'Birch Hosting', area: 'trial', stage: 'waiting', day: key(-1) });
+  S.addItem({ title: 'City art scholarship', area: 'apply', stage: 'no' });
   S.addDebt({ dir: 'owed', who: 'Leo', amount: 24, cur: 'GBP', what: 'Dinner', due: key(0) });
 
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;

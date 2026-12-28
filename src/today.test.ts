@@ -97,7 +97,7 @@ describe('Today, top to bottom', () => {
     ]) expect(before(a, b), `${a} before ${b}`).toBe(true);
     // On the page: the day and the workout. The coach's message waits under More, closed.
     expect($('.cols .sysmsg')).toBeNull();
-    expect($('.more-box [data-part="coach"] .sysmsg')).not.toBeNull();
+    expect($('.more-box [data-part="arise"] .sysmsg')).not.toBeNull();
     expect(($('.more-box') as HTMLDetailsElement).open).toBe(false);
     // No check-in card and no life check-in card: how they feel is one optional row in the day's card.
     expect($('#checkin')).toBeNull();

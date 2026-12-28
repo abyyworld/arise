@@ -86,7 +86,7 @@ const LINKED = [
 describe('the Calendar screen', () => {
   it('is in the main navigation and opens from Today', async () => {
     await boot({ view: 'today' });
-    expect($$('#tabs [data-v]').map((b) => b.dataset.v)).toEqual(['today', 'calendar', 'days', 'progress', 'goals', 'coach', 'settings']);
+    expect($$('#tabs [data-v]').map((b) => b.dataset.v)).toEqual(['today', 'list', 'calendar', 'days', 'progress', 'goals', 'coach', 'settings']);
     click('#tabs [data-v="calendar"]');
     await vi.waitFor(() => expect(text('h1')).toBe('Calendar'));
     expect($('#tabs [data-v="calendar"]')!.classList.contains('on')).toBe(true);

@@ -12,9 +12,21 @@ import { ExpirationPlugin } from 'workbox-expiration';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { OWN_PAGES } from './lib/pages';
 import { leaveAct, tapped } from './lib/notify-acts';
+import { held } from './lib/update-hold';
 import { journalDayFor, showReminder } from './lib/reminder-texts';
 
 declare const self: ServiceWorkerGlobalScope;
+
+// This device asks before it updates (lib/update-hold.ts): a new version doesn't install until
+// its owner says yes, and the one that's running stays. Never on a first install.
+self.addEventListener('install', (e) => {
+  if (!self.registration.active) return;
+  e.waitUntil(
+    held().then((no) => {
+      if (no) throw new Error('This device asks before it updates.');
+    }),
+  );
+});
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();

@@ -266,7 +266,7 @@ describe('the life log between devices', () => {
     expect(await titles(b)).toEqual(all);
     // The life log has its own packs: the main copy (which older versions of Arise read) didn't change.
     expect(cloud.docs.get('users/uid1/arise/meta')!.rev).toBe(meta);
-    expect(a.SYNC.SCHEMA).toBe(23); // (4: the new look and the tiers of the coach's replies; 5: the journal's settings, in the main copy; 6: the life check-in, sleep and mood in a check-in, and the daily message's tier; 7: study; 8: to-dos; 9: Pause everything; 10: your own calendar events; 11: decisions, early warnings put away and next-step message settings; 12: your own storage for photos and files; 13: money owed and groceries; 14: event guests, the morning brief and the rest of 1.35; 15: the coach's separate chats; 16: People and money categories; 17: your website; 18: part paid and shared plans; 19: the topics of next-step messages; 20: your own trackers; 21: an event's link, where it stands and its deadline, and the reminder settings; 22: calendar links and the GitHub key kept in the account; 23: your own event in place of another calendar's)
+    expect(a.SYNC.SCHEMA).toBe(24); // (4: the new look and the tiers of the coach's replies; 5: the journal's settings, in the main copy; 6: the life check-in, sleep and mood in a check-in, and the daily message's tier; 7: study; 8: to-dos; 9: Pause everything; 10: your own calendar events; 11: decisions, early warnings put away and next-step message settings; 12: your own storage for photos and files; 13: money owed and groceries; 14: event guests, the morning brief and the rest of 1.35; 15: the coach's separate chats; 16: People and money categories; 17: your website; 18: part paid and shared plans; 19: the topics of next-step messages; 20: your own trackers; 21: an event's link, where it stands and its deadline, and the reminder settings; 22: calendar links and the GitHub key kept in the account; 23: your own event in place of another calendar's; 24: Your list)
   });
 
   it('loses nothing when two devices send at the same moment', async () => {
@@ -557,6 +557,7 @@ describe('deleting', () => {
       await b.L.deleteWhereDays({ source: 'spotify' });
       await b.L.addEvents([note('n', '2026-10-06T10:00', 'Laptop note')]);
     });
+    await new Promise((r) => setTimeout(r, 5)); // the sign-in comes after, never in the same millisecond
     await signIn(b);
     expect(await titles(b)).toEqual(['Laptop note', 'Listened to song 1']);
     await reopen(a);

@@ -32,6 +32,12 @@ export function entryCard() {
   </section>`;
 }
 
+// The next birthday, for the way in on Me.
+export function nextLine() {
+  const next = PP.coming(30)[0];
+  return next ? `Next: ${P.dateName(next.name, next.label)}, ${P.whenText(next.in)}` : '';
+}
+
 // ---------- on Today
 
 export function todayCard(now = Date.now()) {

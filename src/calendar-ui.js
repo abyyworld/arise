@@ -22,6 +22,7 @@ import { hasLifeStore } from './life/store-port';
 import * as N from './native.js';
 import { allowed as webAlerts } from './todo-alerts.js';
 import { addForm, dayText, onTodoChange, row as todoRow } from './todos-ui.js';
+import { onListChange, row as listRow } from './list-ui.js';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
 import * as PLANUI from './plans-ui.js';
 import { coming } from './lib/coming';
@@ -219,10 +220,10 @@ const whenText = (i) => (i.allDay ? (i.lastDay !== i.day ? `Until ${dayText(i.la
 
 // One item as a button that opens it.
 function itemButton(i, { cls = 'cal-item', showWhen = true } = {}) {
-  const act = i.src === 'own' ? `data-act="cal-ev" data-id="${esc(i.id)}" data-key="${esc(i.key)}"` : i.src === 'todo' ? `data-act="todo-edit" data-id="${esc(i.id)}"` : `data-act="cal-linked" data-id="${esc(i.id)}"`;
+  const act = i.src === 'own' ? `data-act="cal-ev" data-id="${esc(i.id)}" data-key="${esc(i.key)}"` : i.src === 'todo' ? `data-act="${i.todo?.area ? 'ls-open' : 'todo-edit'}" data-id="${esc(i.id)}"` : `data-act="cal-linked" data-id="${esc(i.id)}"`;
   const own = i.src === 'own' ? S.state.events[i.id] : null;
   const off = PLANUI.tagOf(own); // a plan with someone, called off
-  const label = `${i.title}, ${whenText(i)}${i.src === 'todo' ? ', to-do' : ''}${i.done ? ', done' : ''}${off ? `, ${off.toLowerCase()}` : i.no ? ', not going' : PLANUI.isShared(own) ? ', shared' : ''}`;
+  const label = `${i.title}, ${whenText(i)}${i.src === 'todo' ? (i.todo?.area ? ', on your list' : ', to-do') : ''}${i.done ? ', done' : ''}${off ? `, ${off.toLowerCase()}` : i.no ? ', not going' : PLANUI.isShared(own) ? ', shared' : ''}`;
   return `<button class="${cls} c-${esc(i.color)}${i.done ? ' done' : ''}${off || i.no ? ' cancelled' : ''}" ${act} aria-label="${esc(label)}">${showWhen ? `<span class="cal-when">${esc(i.allDay ? 'All day' : clock(i.start))}</span> ` : ''}<span class="cal-what">${esc(i.title)}</span></button>`;
 }
 
@@ -347,7 +348,7 @@ function dayHTML(items) {
             ? ''
             : '<p class="muted small">No events of your own on this day.</p>'
     }
-    ${cal.hide.has('todo') ? '' : todos.length ? `<ul class="qlist">${todos.map((t) => todoRow(t, today, { showDay: false })).join('')}</ul>` : quiet ? '' : '<p class="muted small">No to-dos on this day.</p>'}
+    ${cal.hide.has('todo') ? '' : todos.length ? `<ul class="qlist">${todos.map((t) => (t.area ? listRow(t, today) : todoRow(t, today, { showDay: false }))).join('')}</ul>` : quiet ? '' : '<p class="muted small">No to-dos on this day.</p>'}
     ${quiet && !own.length && !todos.length && !evs.length && !overdue.length ? '<p class="muted">Nothing on this day.</p>' : ''}
     ${overdue.length ? `<p class="label">Still to do from before, or with no day</p><ul class="qlist later">${overdue.map((t) => todoRow(t, today)).join('')}</ul>` : ''}
     ${cal.hide.has('todo') ? '' : addForm(k)}
@@ -570,6 +571,7 @@ function slide(n) {
   $('#calBody')?.animate?.([{ transform: `translateX(${n > 0 ? 36 : -36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' });
 }
 onTodoChange(repaint);
+onListChange(repaint);
 DUE.onDeadlinesChange(repaint);
 
 // ---------- the event sheet
@@ -649,6 +651,13 @@ function standingHTML(d) {
 // so it isn't taken back here).
 function undoDone(key) {
   const open = DUE.openDeadlines().find((x) => x.key === key);
+  if (open?.src === 'item') {
+    const was = { ...S.state.todos[open.id] };
+    return () => {
+      S.putBack(was);
+      repaint();
+    };
+  }
   if (open?.src !== 'own') return undefined;
   return () => {
     S.setEventDone(open.id, false);

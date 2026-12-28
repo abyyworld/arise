@@ -8,6 +8,8 @@ import * as S from './store';
 import * as AHEAD from './ahead-ui.js';
 import * as EVERYDAY from './everyday-ui.js';
 import * as DOITUI from './do-it-ui.js';
+import { readLog as doItUsed } from './do-it';
+import * as ADV from './advanced'; // the extras most people don't need
 import * as AI from './ai.js';
 import * as Device from './lib/on-device';
 import * as F from './lib/free-ai';
@@ -991,7 +993,7 @@ export function renderCoach(root) {
         </section>
         ${AHEAD.decideCard()}
         ${EVERYDAY.writeCard()}
-        ${isNative ? '' : DOITUI.doitCard()}
+        ${isNative || !ADV.shows(doItUsed().length) ? '' : DOITUI.doitCard()}
         <section class="panel small-print">
           <p class="small">Replies come from ${esc(AI.engineLabel())}. ${
             AI.isPrivate()
@@ -1609,7 +1611,7 @@ export function settingsPanels() {
     <section class="panel glow" id="aiSettings">
       <div class="panel-title">${icon('system')}<span>AI coach</span></div>
       <p>Pick where ${w('coach')} does its thinking. ${st.aiEngine ? '' : `Right now it picks for you: ${LOCAL.autoOrder()}.`}</p>
-      <div class="engines" role="group" aria-label="Where the AI runs">${['private', 'device', ...(LOCAL.offered() ? ['local'] : []), 'free', 'own', ...(GTAB.offered() ? ['tab'] : [])].map((id) => engineCard(id)).join('')}</div>
+      <div class="engines" role="group" aria-label="Where the AI runs">${['private', 'device', ...(LOCAL.offered() ? ['local'] : []), 'free', 'own', ...(GTAB.offered() && ADV.shows(S.state.settings.aiEngine === 'tab') ? ['tab'] : [])].map((id) => engineCard(id)).join('')}</div>
       ${st.aiEngine ? `<button class="link small" data-act="ai-engine" data-v="">Let the app pick (${LOCAL.autoFirst()} first)</button>` : ''}
       ${LOCAL.showPanel(st.aiEngine) ? LOCAL.panel() : ''}
       ${['private', 'free'].includes(AI.engine()) ? engineModelPanel(AI.engine()) : ''}

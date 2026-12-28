@@ -20,7 +20,7 @@ let timers = [];
 // The to-dos due in the next day, not done yet, with when: [{ id, at }].
 export function dueSoon(now = Date.now()) {
   return Object.values(S.state.todos)
-    .filter((t) => !t.gone && !t.done && t.day && t.time)
+    .filter((t) => !t.gone && !t.done && !t.area && t.day && t.time) // (Your list's remind before: src/deadlines.ts)
     .map((t) => {
       const [y, m, d] = t.day.split('-').map(Number);
       const [h, min] = t.time.split(':').map(Number);

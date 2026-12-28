@@ -39,6 +39,7 @@ async function boot({ links = [] as object[], facts = FACTS, asks = [] as object
   vi.resetModules();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
+  localStorage.setItem('arise-advanced', 'on'); // one of the extras (advanced.ts)
   localStorage.setItem('pit-data-v1', JSON.stringify({ sessions: [], profile: { onboarded: true, skipped: true }, settings: { name: 'Sam Lee' }, goals: [GOAL] }));
   if (links.length) localStorage.setItem('arise-me-links', JSON.stringify(links));
   if (asks.length) localStorage.setItem('arise-me-asks', JSON.stringify(asks));

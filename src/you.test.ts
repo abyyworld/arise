@@ -92,7 +92,7 @@ describe('the Me tab', () => {
     await boot({ data: { logs: { '2026-10-16': { e: 3, at: 1 } } } });
     expect(text('#tabs [data-v="progress"]')).toBe('Me');
     // Right after the days, with a person for its icon.
-    expect([...document.querySelectorAll('#tabs [data-v]')].map((b) => b.getAttribute('data-v'))).toEqual(['today', 'calendar', 'days', 'progress', 'goals', 'coach', 'settings']);
+    expect([...document.querySelectorAll('#tabs [data-v]')].map((b) => b.getAttribute('data-v'))).toEqual(['today', 'list', 'calendar', 'days', 'progress', 'goals', 'coach', 'settings']);
     expect($('#tabs [data-v="progress"] svg')!.innerHTML).toBe('<circle cx="12" cy="8" r="4"></circle><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"></path>');
     expect($('#tabs [data-v="progress"]')!.classList.contains('on')).toBe(true);
     expect(text('.page-head .kicker')).toBe('Everything about you');
@@ -119,7 +119,11 @@ describe('the Me tab', () => {
     await boot({ data: { logs: { '2026-10-16': { s: 2, e: 3, m: 4, t: 'Long day, early night.', at: 1 } } } });
     const left = [...document.querySelectorAll('.cols > .col:first-child > section')];
     expect(left.slice(0, 4).map((s) => s.id)).toEqual(['aboutYou', 'lifePanel', 'lifePatterns', 'lifeBack']);
-    expect(left.at(-1)!.querySelector('.panel-title')!.textContent).toBe('Check-ins');
+    // The check-ins wait behind their name, last.
+    const last = $('.cols > .col:first-child > :last-child') as HTMLDetailsElement;
+    expect(last.querySelector('summary')!.textContent).toBe('Check-ins');
+    expect(last.open).toBe(false);
+    expect(last.querySelector('.checkins')).not.toBeNull();
     expect(texts('.checkins .log-list li .hist-date span')).toEqual(['Fri, Oct 16', 'Sleep 2 · Energy 3 · Mood 4']);
     expect(text('.checkins .log-list li p')).toBe('Long day, early night.');
     expect($('#app')!.textContent).not.toContain('Daily log');

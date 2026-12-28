@@ -225,7 +225,7 @@ export function deadlinesDue(list: readonly Deadline[]): Need[] {
         id,
         kind: 'deadline' as const,
         title: d.title,
-        why: [d.words, left].filter(Boolean).join(' · '),
+        why: [d.words, left, d.next ? `Next: ${d.next}` : ''].filter(Boolean).join(' · '),
         score: sure + (d.late ? 82 + Math.max(-10, d.left) : d.left === 0 ? 92 : 88 - 4 * d.left),
         drop: `need:${id}`,
         ref: d.id,
@@ -330,7 +330,7 @@ function fromDecisions(list: readonly Decision[]): Need[] {
 function lateTodos(todos: readonly Todo[], today: string, now: number, midnight: (day: string) => number): Need[] {
   const out: Need[] = [];
   for (const t of todos) {
-    if (t.gone || t.done || !t.day || t.day > today) continue;
+    if (t.gone || t.done || t.area || !t.day || t.day > today) continue; // (Your list's are deadlines)
     let why = '';
     if (t.day < today) why = `Was due ${ago(t.day, today)}`;
     else if (t.time) {

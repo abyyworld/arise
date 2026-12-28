@@ -24,6 +24,7 @@ import { CORS, readOwnStorage } from '../lib/own-storage';
 import * as GHUI from './files-github-ui.js';
 import * as GH from './files-github';
 import * as CLOUD from './cloud';
+import * as ADV from '../advanced'; // the extras most people don't need
 import { dayKey } from './dates';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
@@ -469,7 +470,7 @@ async function openPlace() {
     ${note ? `<p class="muted small">${esc(note)}</p>` : ''}
     <div class="files-find"><input type="search" id="myfilesFind" placeholder="Search by name" aria-label="Search by name" autocomplete="off" value="${esc(place.q)}"></div>
     <div id="myfilesMain" class="files-main"></div>
-    ${CLOUD.signedIn() ? ownPart() + GHUI.ghPart() : ''}`);
+    ${CLOUD.signedIn() ? (ADV.shows(S.ownStorage()) ? ownPart() : '') + (ADV.shows(GH.isOn()) ? GHUI.ghPart() : '') : ''}`);
   await drawPlace();
 }
 

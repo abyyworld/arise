@@ -7,6 +7,7 @@ import * as S from './store';
 import * as B from './lib/brief';
 import { logEvents } from './ahead';
 import { leftOf, money } from './lib/everyday';
+import { AREAS, items } from './lib/tracked';
 
 const DAY_MS = 86_400_000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -28,6 +29,7 @@ export function inputFor(k: string): B.BriefInput {
   const week = S.addDays(k, 7);
   const deadlines: B.BriefInput['deadlines'] = [];
   for (const g of S.activeGoals()) for (const m of g.milestones) if (!m.done && m.due && m.due >= k && m.due <= week) deadlines.push({ title: m.title, due: m.due, goal: g.title });
+  for (const t of items(S.state.todos)) if (!t.done && t.day && t.day >= k && t.day <= week) deadlines.push({ title: t.title, due: t.day, goal: AREAS[t.area].name });
   deadlines.sort((a, b) => a.due.localeCompare(b.due));
   const owe = Object.values(st.debts)
     .filter((d) => !d.gone && !d.settled && d.dir === 'owe' && d.due && d.due <= k)

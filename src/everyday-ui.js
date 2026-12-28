@@ -20,6 +20,7 @@ import { noteWithFile } from './life/quick-note';
 import { hasLifeStore, lifeStore } from './life/store-port';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
 import { todoCard, dayText } from './todos-ui.js';
+import * as LIST from './list-ui.js';
 import * as VOICE from './voice/voice-ui.js';
 import './styles/everyday.css';
 
@@ -40,6 +41,7 @@ export const initEveryday = (h) => (hooks = { ...hooks, ...h });
 
 const KINDS = [
   ['todo', 'To-do'],
+  ['item', 'Your list'],
   ['grocery', 'Groceries'],
   ['debt', 'Money owed'],
   ['meal', 'Meal'],
@@ -78,6 +80,8 @@ function whatText(c, file) {
   switch (c.kind) {
     case 'todo':
       return `A to-do: "${c.title}"${c.day ? `, ${dayText(c.day)}${c.time ? ` at ${c.time}` : ''}` : ''}.`;
+    case 'item':
+      return LIST.whatText(c);
     case 'grocery':
       return `Groceries: ${c.items.map((x) => (x.qty ? `${x.qty} ${x.name}` : x.name)).join(', ')}.`;
     case 'debt':
@@ -199,6 +203,13 @@ async function capture() {
       toast(`Added to your to-dos${day ? ` for ${dayText(day).toLowerCase() === 'today' ? 'today' : dayText(day)}` : ''}.${moved}`, undoWith(() => {
         S.removeTodo(t.id);
         repaintTodos();
+      }));
+    } else if (c.kind === 'item') {
+      const t = LIST.addParsed(c);
+      if (!t) return; // it asks which area first, with the words still in the box
+      toast(LIST.addedText(t), undoWith(() => {
+        S.removeTodo(t.id);
+        LIST.repaintCard();
       }));
     } else if (c.kind === 'grocery') {
       const before = new Set(S.groceriesList().filter((g) => !g.got).map((g) => g.id));
@@ -460,7 +471,7 @@ function questionInput(now = new Date()) {
     hour: now.getHours(),
     weekday: now.getDay(),
     monday,
-    todos: Object.values(st.todos).filter((t) => !t.gone),
+    todos: Object.values(st.todos).filter((t) => !t.gone && !t.area), // (Your list asks for itself, by its dates)
     goals: S.activeGoals().map((g) => ({ id: g.id, title: g.title, quests: g.quests.filter((q) => !q.archived).length, lastTick: lastTick(g), created: g.created })),
     owed: Object.values(st.debts)
       .filter((d) => !d.gone && !d.settled && d.dir === 'owed')

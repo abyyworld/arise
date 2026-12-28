@@ -67,6 +67,9 @@ function button(n) {
       return ['Say how it went', `data-act="decision-open" data-id="${id}"`];
     case 'clash':
       return ['Sort it out', `data-act="need-open" data-id="${id}"`];
+    case 'deadline':
+      if (d?.due?.src === 'item') return ['Open', `data-act="ls-open" data-id="${esc(d.due.id)}"`];
+    // falls through
     default:
       return ['Open', `data-act="need-open" data-id="${id}"`];
   }

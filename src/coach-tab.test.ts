@@ -87,6 +87,9 @@ describe('the Coach tab', () => {
 
   it('offers Do it for me, which needs the extension linked in this browser before it starts', async () => {
     await boot('coach');
+    expect($('#doitCard')).toBeNull(); // one of the extras (advanced.ts)
+    localStorage.setItem('arise-advanced', 'on');
+    await tap('#tabs [data-v="coach"]');
     expect(text('#doitCard .panel-title')).toBe('Do it for me');
     await tap('#doitCard [data-act="doit-open"]');
     expect(text('.doit-sheet .sheet-title')).toBe('A task on a website');

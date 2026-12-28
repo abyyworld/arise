@@ -33,6 +33,9 @@ import * as SYS from '../system.js';
 import * as APPLOCK from '../app-lock.js';
 import * as FILES from '../files-folder.js';
 import * as GHB_UI from '../github-backup-ui.js';
+import * as ADV from '../advanced';
+import * as GHB from '../github-backup';
+import * as ODB from '../own-db';
 import * as ODB_UI from '../own-db-ui.js';
 import * as MYFILES from './files-ui.js';
 import { toast } from '../ui.js';
@@ -212,6 +215,7 @@ export async function handleAction(act, el, { go } = {}) {
   if (act === 'hub-go') {
     const { v, to, step: s } = el.dataset;
     const onWiz = !!globalThis.document?.querySelector('#app .wiz');
+    ADV.openFor(to);
     // A step of the setup here: that step's Connect tab. Already on this screen: only scroll.
     // Otherwise open that screen first (it draws at once).
     if (v === VIEW && s && steps().some((x) => x.id === s)) {
@@ -359,7 +363,7 @@ function connectHTML(s) {
   if (s === 'review') return `${setupPanel()}${HEALTH.panel()}`;
   return `<div class="cols hub">
       <div class="col">${phonePart()}${CONNECT.settingsPanel('Accounts')}</div>
-      <div class="col">${computerPart()}${historyPart()}${filesPart()}${MYFILES.hubPanel()}${GHB_UI.panel()}${ODB_UI.panel()}${appsPart()}</div>
+      <div class="col">${computerPart()}${historyPart()}${filesPart()}${MYFILES.hubPanel()}${ADV.shows(GHB.isOn()) ? GHB_UI.panel() : ''}${ADV.shows(ODB.isOn()) ? ODB_UI.panel() : ''}${appsPart()}</div>
     </div>`;
 }
 
@@ -427,7 +431,7 @@ function appsPart() {
         status: chip(links.length ? `${links.length} connected` : 'None yet', links.length > 0),
         what: 'Give each app its own private link, with only what you pick. On the web it is marked less private and stays off until you turn it on.',
         note: web ? `${web} on the web.` : '',
-        action: '<button class="btn small primary" data-act="nav" data-v="knows">Connected apps</button>',
+        action: '<button class="btn small primary" data-act="nav" data-v="knows" data-to="meApps">Connected apps</button>',
       })}
     </div>
   </section>`;

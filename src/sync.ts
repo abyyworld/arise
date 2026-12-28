@@ -23,8 +23,13 @@ import { SHARE_OFF } from './lib/share';
 import { holdsOwnData as lifeLogHoldsData } from './life/log';
 import { mustSignOut } from './lib/session-cut';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
+import { asksFirst } from './lib/update-choice';
 import * as GSI from './signin-google';
 import * as PK from './passkey';
+import * as LINK from './link-device';
+import * as LD from './lib/link-device';
+import { SITE_URL } from './lib/pages';
+import { renderSVG } from 'uqr';
 
 export const configured = A.configured;
 
@@ -76,7 +81,9 @@ const TIMEOUT = 45_000;
 // drop.
 // 23: an event of your own standing in for one from another calendar (`of`), which 1.44 would drop
 // and so show both.
-export const SCHEMA = 23;
+// 24: Your list, to-dos with an area, where they stand, a next step, a link and notes
+// (lib/tracked.ts), which 1.47 would turn into plain to-dos.
+export const SCHEMA = 24;
 
 interface Meta {
   uid?: string;
@@ -139,7 +146,10 @@ export const status = {
   // Adding one: the password was right, the passkey's prompt is next.
   pkReady: null as null | { options: PK.AddOptions; name: string },
   // Signed in with Google or Microsoft, waiting for the Arise password (`fresh`: to make one).
-  with: null as null | { p: A.Provider; user: A.User; fresh: boolean },
+  // Connecting another device (link-device.ts): on the one signed in, and on the new one.
+  link: null as null | { step: 'password' | 'making' | 'sending' } | { step: 'code'; code: string } | { step: 'number'; name: string; number: string },
+  join: null as null | { step: 'type'; code?: string } | { step: 'number'; number: string },
+  with: null as null | { p: A.Provider; user: A.User; fresh: boolean; forgot?: boolean; token?: string; refused?: boolean },
 };
 
 const readMeta = (): Meta => {
@@ -427,7 +437,11 @@ async function run() {
   }
   if ((remote?.schema || 0) > SCHEMA) {
     hooks.checkForUpdate();
-    throw new Error('Your data was saved by a newer version of Arise. This app is updating; sync starts again after that.');
+    throw new Error(
+      asksFirst()
+        ? 'Your data was saved by a newer version of Arise. Update this device to sync again: Settings, App updates.'
+        : 'Your data was saved by a newer version of Arise. This app is updating; sync starts again after that.',
+    );
   }
   const startHash = currentHash();
   // Sync info from before 2.0, or from before the shape of the data last changed, has a
@@ -853,8 +867,13 @@ async function startWith(p: A.Provider, idToken: string) {
   }
   startDeciding();
   try {
-    const r = await A.signInWith(p, idToken);
-    status.with = { p, ...r };
+    // An account with that email: its Arise password first (see A.accountOf). Google's token waits.
+    const has = await A.accountOf(idToken);
+    if (has) {
+      status.with = { p, user: has, fresh: false, token: idToken };
+      return;
+    }
+    status.with = { p, ...(await A.signInWith(p, idToken)) };
   } catch (err) {
     doneDeciding();
     throw err;
@@ -903,14 +922,26 @@ async function finishWith(values: Values) {
       status.with = null;
       await afterSignUp(result, h);
     } else {
-      const result = await A.unlockWith(w.user, v('password'));
+      if (w.forgot && v('password') !== v('password2')) throw new A.AccountError('mismatch', "The two passwords don't match.");
+      const result = w.token
+        ? w.forgot
+          ? await A.recover({ id: w.user.id, recoveryCode: v('code'), newPassword: v('password') })
+          : await A.signIn(w.user.id, v('password'), knows)
+        : w.forgot
+          ? await A.recoverWith(w.user, v('code'), v('password'))
+          : await A.unlockWith(w.user, v('password'));
+      if (w.token) await A.linkAfter(w.p, w.token);
       status.with = null;
       await afterSignIn(result, h);
     }
     doneDeciding();
   } catch (err) {
     status.error = A.friendly(err);
-    if (!A.currentUid() || A.currentUid() !== w.user.uid) {
+    if (w.token && !A.currentUid()) {
+      // Still at the password, with nothing changed on the account.
+      if (A.isWrongPassword(err)) status.error = "That password isn't right.";
+      status.with = { ...w, refused: true };
+    } else if (!A.currentUid() || A.currentUid() !== w.user.uid) {
       status.with = null;
       doneDeciding();
     }
@@ -928,14 +959,35 @@ const withButtons = (verb: string) => {
     </div>`;
 };
 
+// No password and no code: the plain truth, and what to do instead.
+const NO_WAY_IN = `<p class="small">No password and no recovery code? Then nobody can open that account's cloud copy, not even us. What's on this device is still here: make a new account with another email, or with no email, and it goes into that one.</p>`;
+
+// Refused, and they're sure of it: the way on through Google.
+const through = (w: NonNullable<typeof status.with>) =>
+  w.token && w.refused ? `<p class="small">Sure it's right? <button class="link small" data-act="sync-with-through">Open the account through ${A.PROVIDER_NAME[w.p]}</button>, then type it once more.</p>` : '';
+
 function withPanel(err: string, busy: boolean) {
   const w = status.with!;
   const name = A.PROVIDER_NAME[w.p];
+  if (w.forgot) {
+    return `<section class="panel" id="accountPanel">${title}
+    <p>Forgot the Arise password for <b>${esc(w.user.id)}</b>? Your recovery code lets you set a new one.</p>
+    <form class="stack" data-form="with">
+      ${field('code', 'Recovery code', 'text', 'required autocomplete="off" placeholder="XXXX-XXXX-…"')}
+      ${field('password', 'New password', 'password', `required minlength="${A.MIN_PASSWORD}" autocomplete="new-password"`)}
+      ${field('password2', 'New password again', 'password', 'required autocomplete="new-password"')}
+      ${err}
+      <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : 'Set new password'}</button>
+    </form>
+    ${through(w)}
+    ${NO_WAY_IN}
+    <div class="row"><button class="link small" data-act="sync-with-forgot">Back to my password</button><button class="link small" data-act="sync-with-new">Create a new account</button><button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
+  }
   return `<section class="panel" id="accountPanel">${title}
     ${
       w.fresh
         ? `<p>Signed in with ${esc(name)} as <b>${esc(w.user.id)}</b>. Now make your Arise password. It locks your data on this device before it leaves, so ${esc(name)} can't read it. On the phone apps you sign in with this email and this password.</p>`
-        : `<p>Signed in with ${esc(name)} as <b>${esc(w.user.id)}</b>. Type your Arise password once to unlock your data on this device.</p>`
+        : `<p>Signed in with ${esc(name)} as <b>${esc(w.user.id)}</b>. Now type your <b>Arise password</b>, the one you made for Arise. It isn't your ${esc(name)} password. ${esc(name)} only shows it's you: your data is locked with the Arise one, so ${esc(name)} can't open it. You type it once on each device.</p>`
     }
     <form class="stack" data-form="with">
       ${
@@ -947,7 +999,185 @@ function withPanel(err: string, busy: boolean) {
       ${err}
       <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'Encrypting…' : w.fresh ? 'Create account' : 'Unlock'}</button>
     </form>
-    <div class="row"><button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
+    ${through(w)}
+    <div class="row">${w.fresh ? '' : '<button class="link small" data-act="sync-with-forgot">Forgot your Arise password?</button>'}<button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
+}
+
+// ---------- connect your phone or laptop (link-device.ts)
+
+let hosting: LINK.Host | null = null;
+let joining: LINK.Guest | null = null;
+const linkError = (err: unknown) => (err instanceof LINK.LinkError ? err.message : A.friendly(err));
+
+function stopLinking() {
+  void hosting?.stop();
+  joining?.stop();
+  hosting = joining = null;
+  status.link = status.join = null;
+}
+
+// Here, signed in: the code, then the other device's number to check.
+async function showLink(password = '') {
+  const user = status.user;
+  if (!user) return;
+  status.error = '';
+  if (!password && !A.canHandOver(user)) {
+    status.link = { step: 'password' };
+    return;
+  }
+  void hosting?.stop();
+  hosting = null;
+  status.link = { step: 'making' };
+  hooks.render();
+  let h: LINK.Host;
+  try {
+    h = await LINK.host(await A.readyHandOver(user, password));
+  } catch (err) {
+    status.link = { step: 'password' };
+    status.error = linkError(err);
+    return;
+  }
+  if (status.user?.uid !== user.uid || status.link?.step !== 'making') return void h.stop(); // signed out or closed meanwhile
+  hosting = h;
+  status.link = { step: 'code', code: h.code };
+  h.guest.then(
+    (g) => {
+      if (hosting !== h) return;
+      status.link = { step: 'number', ...g };
+      hooks.render();
+    },
+    (err) => endLink(h, err),
+  );
+}
+function endLink(h: LINK.Host, err?: unknown) {
+  if (hosting !== h) return;
+  hosting = null;
+  status.link = null;
+  void h.stop();
+  if (err) status.error = linkError(err);
+  hooks.render();
+}
+async function approveLink() {
+  const h = hosting;
+  if (!h || status.link?.step !== 'number') return;
+  const { name } = status.link;
+  status.link = { step: 'sending' };
+  hooks.render();
+  try {
+    await h.approve();
+    endLink(h);
+    toast(`${name} is connected.`);
+  } catch (err) {
+    endLink(h, err);
+  }
+}
+
+// On the new device: the code scanned or typed, then the number until the yes on the other one.
+async function joinWith(text: string) {
+  status.busy = true;
+  status.error = '';
+  hooks.render();
+  try {
+    await A.load(onUser);
+    await dropUnanswered();
+    if (A.currentUid()) throw new LINK.LinkError('This device is signed in already. Sign out first to connect it to another account.');
+    const g = await LINK.join(text);
+    joining = g;
+    status.join = { step: 'number', number: g.number };
+    void letIn(g);
+  } catch (err) {
+    status.error = linkError(err);
+  }
+  status.busy = false;
+  hooks.render();
+}
+async function letIn(g: LINK.Guest) {
+  try {
+    const a = await g.account;
+    if (joining !== g) return;
+    startDeciding();
+    const h = await holder(a.id);
+    // What's here would go into that account: say which one it is first.
+    if ((S.hasOwnData() || h.life) && !confirm(`Sign in as ${a.id}? What's in Arise on this device goes into that account.`)) {
+      doneDeciding();
+      joining = status.join = null;
+      hooks.render();
+      return;
+    }
+    status.busy = true;
+    const result = await A.signInWithHandover(a);
+    await g.finish();
+    joining = status.join = null;
+    await afterSignIn(result, h);
+  } catch (err) {
+    if (joining !== g && !deciding) return;
+    joining = null;
+    status.join = { step: 'type' };
+    status.error = linkError(err);
+    // Cut off partway: undone, as for a password (see submit).
+    if (deciding && A.currentUid()) {
+      await A.signOut().catch(() => {});
+      status.user = null;
+      status.locked = false;
+    }
+  }
+  doneDeciding();
+  status.busy = false;
+  hooks.render();
+}
+
+// The link in the QR code, opened on the new device (app.js). It still takes a tap here.
+export function takeConnect(hash: string) {
+  const code = LD.parseConnectHash(hash);
+  if (hasAccount()) return toast('This device is signed in already.');
+  status.join = { step: 'type', ...(code ? { code } : {}) };
+  status.error = code ? '' : "That code isn't complete. Scan it again.";
+}
+
+function linkPart(busy: boolean) {
+  const l = status.link;
+  if (!l) return '';
+  const cancel = '<button class="link small" data-act="sync-link-stop">Cancel</button>';
+  if (l.step === 'making' || l.step === 'sending') return `<div class="link-device" role="status"><p>${l.step === 'making' ? 'Making your code…' : 'Connecting. Keep Arise open on both.'}</p></div>`;
+  if (l.step === 'password') {
+    return `<form class="stack link-device" data-form="link"><p>Type your Arise password, so only you can connect a device.</p>
+      ${field('password', 'Password', 'password', 'required autocomplete="current-password"')}
+      <button class="btn primary small" type="submit" ${busy ? 'disabled' : ''}>Show the code</button><div class="row">${cancel}</div></form>`;
+  }
+  if (l.step === 'code') {
+    const qr = renderSVG(LD.connectLink(SITE_URL, l.code), { ecc: 'M', border: 2 });
+    return `<div class="link-device">
+      <p><b>Phone:</b> point its camera at this and open the link.</p>
+      <div class="qr" role="img" aria-label="QR code to connect your phone">${qr}</div>
+      <p><b>Laptop, or the Arise app:</b> on its sign-in screen choose Connect with a code, and type:</p>
+      <p class="code-box mono">${esc(l.code)}</p>
+      <p class="muted small" role="status">Waiting for your other device. The code works once, for 5 minutes. Don't show it to anyone.</p>
+      <div class="row">${cancel}</div></div>`;
+  }
+  if (l.step !== 'number') return '';
+  return `<div class="link-device"><p><b>${esc(l.name)}</b> wants to connect. Does it show this number?</p>
+    <p class="link-number" role="status">${esc(l.number)}</p>
+    <p class="muted small">If it shows another number, or none, choose No. It may be someone else's device.</p>
+    <div class="row"><button class="btn primary small" data-act="sync-link-yes">Yes, connect it</button><button class="btn ghost small" data-act="sync-link-stop">No</button></div></div>`;
+}
+
+function joinPanel(err: string, busy: boolean) {
+  const j = status.join!;
+  if (j.step === 'number') {
+    return `<section class="panel" id="accountPanel">${title}
+      <p>Does your other device show this number too? Then choose <b>Yes, connect it</b> there.</p>
+      <p class="link-number" role="status">${esc(j.number)}</p>
+      <p class="muted small">Waiting for your other device. Keep this open.</p>
+      <div class="row"><button class="link small" data-act="sync-join-stop">Cancel</button></div></section>`;
+  }
+  return `<section class="panel" id="accountPanel">${title}
+    <p>${j.code ? 'Connect this device to the account on your other device? Only go on if you just scanned the code from your own screen.' : 'On the device where you\'re signed in, open Settings, Account, and choose <b>Connect your phone or laptop</b>. Then type the code it shows.'}</p>
+    <form class="stack" data-form="join">
+      ${field('code', 'Code', 'text', `required autocomplete="off" placeholder="XXXX-XXXX-XXXX" value="${esc(j.code || '')}"`)}
+      ${err}
+      <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : 'Connect this device'}</button>
+    </form>
+    <div class="row"><button class="link small" data-act="sync-join-stop">Sign in with a password instead</button></div></section>`;
 }
 
 // ---------- passkeys (account.ts and passkey.ts: signing in without typing the password)
@@ -1110,6 +1340,7 @@ async function sendFirst({ clear, force = false }: { clear: boolean; force?: boo
 // Signs this device out; `clear` also removes the data here (the life log first: if it can't go,
 // this throws and nothing else changes).
 async function signOutHere(clear: boolean) {
+  stopLinking();
   if (clear) {
     // The life log first: if it can't go, nothing else does, and the Player is told.
     await LIFE.eraseHere();
@@ -1393,7 +1624,9 @@ function waysHTML() {
 }
 
 const field = (name: string, label: string, type: string, extra = '') =>
-  `<label class="field"><span class="k">${label}</span><input name="${name}" type="${type}" ${extra} spellcheck="false" autocapitalize="off"></label>`;
+  type === 'password'
+    ? `<label class="field"><span class="k">${label}</span><span class="pw"><input name="${name}" type="password" ${extra} spellcheck="false" autocapitalize="off" autocorrect="off"><button class="link small" type="button" data-act="sync-peek" aria-label="Show or hide ${label.toLowerCase()}">Show</button></span></label>`
+    : `<label class="field"><span class="k">${label}</span><input name="${name}" type="${type}" ${extra} spellcheck="false" autocapitalize="off"></label>`;
 
 function ago(t?: number) {
   if (!t) return 'not yet';
@@ -1488,6 +1721,8 @@ export function panel(): string {
       ${pendingAlert()}
       <p class="muted small">${status.busy ? 'Syncing…' : `Last synced: ${ago(readMeta().at)}.`}</p>
       ${err}
+      ${linkPart(status.busy)}
+      ${status.link ? '' : '<div class="row"><button class="btn primary small" data-act="sync-link-show">Connect your phone or laptop</button></div>'}
       <div class="row">
         <button class="btn ghost small" data-act="sync-now" ${status.busy ? 'disabled' : ''}>Sync now</button>
         <button class="btn ghost small" data-act="sync-out">Sign out</button>
@@ -1515,6 +1750,7 @@ export function panel(): string {
     </section>`;
   }
 
+  if (status.join) return joinPanel(err, busy);
   const f = status.form;
   if (f === 'reset') {
     return `<section class="panel" id="accountPanel">${title}
@@ -1539,7 +1775,8 @@ export function panel(): string {
         ${err}
         <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : 'Set new password'}</button>
       </form>
-      <div class="row"><button class="link small" data-act="sync-form" data-v="in">Back to sign in</button></div></section>`;
+      ${NO_WAY_IN}
+      <div class="row"><button class="link small" data-act="sync-form" data-v="in">Back to sign in</button><button class="link small" data-act="sync-form" data-v="up">Create a new account</button></div></section>`;
   }
   if (f === 'up') {
     return `<section class="panel" id="accountPanel">${title}
@@ -1577,6 +1814,7 @@ export function panel(): string {
     <div class="row">
       <button class="link small" data-act="sync-form" data-v="up">New here? Create an account</button>
       <button class="link small" data-act="sync-form" data-v="recover">Forgot password?</button>
+      <button class="link small" data-act="sync-join">Connect with a code</button>
     </div></section>`;
 }
 
@@ -1642,6 +1880,47 @@ export async function handleAction(act: string, el?: HTMLElement): Promise<boole
       }
       case 'sync-with-cancel':
         await cancelWith();
+        break;
+      case 'sync-link-show':
+        await showLink();
+        break;
+      case 'sync-link-yes':
+        await approveLink();
+        break;
+      case 'sync-link-stop':
+      case 'sync-join-stop':
+        stopLinking();
+        status.error = '';
+        break;
+      case 'sync-join':
+        status.join = { step: 'type' };
+        status.error = '';
+        break;
+      case 'sync-with-new':
+        await cancelWith();
+        status.form = 'up';
+        status.error = '';
+        break;
+      // The account's email login is gone (Google took it before 1.48, or it was deleted): Google
+      // opens it, then the password unlocks it, or makes it again.
+      case 'sync-with-through': {
+        const w = status.with;
+        if (!w?.token) return true;
+        status.error = '';
+        status.with = { p: w.p, ...(await A.signInWith(w.p, w.token)) };
+        break;
+      }
+      case 'sync-peek': {
+        const input = el?.parentElement?.querySelector('input');
+        if (!input || !el) return true;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        el.textContent = show ? 'Hide' : 'Show';
+        return true; // nothing is drawn again, so what's typed stays
+      }
+      case 'sync-with-forgot':
+        if (status.with) status.with = { ...status.with, forgot: !status.with.forgot };
+        status.error = '';
         break;
       case 'sync-passkey':
         if (!passkeys()) return true;
@@ -1761,6 +2040,11 @@ document.addEventListener('submit', (e) => {
 // What the account forms do (kept apart from the page so it can be tested on its own).
 export async function submit(kind: string, values: Values) {
   if (kind === 'with') return finishWith(values);
+  if (kind === 'join') return joinWith(values.code ?? '');
+  if (kind === 'link') {
+    await showLink(values.password ?? '');
+    return hooks.render();
+  }
   const v = (name: string) => values[name] ?? '';
   status.busy = true;
   status.error = '';

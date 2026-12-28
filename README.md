@@ -28,6 +28,7 @@ Then open http://localhost:5200. Nobody can sign in there, so nothing syncs. For
 ## What works
 
 - **Your days, written down:** check-ins, notes, voice notes, photos and files, and a search over all of it.
+- **Your list:** applications, events, research and more in one place, with reminders before each date.
 - **Your plan:** a calendar, to-dos, reminders, goals, and a home workout plan if you want one.
 - **Your history:** bring in files from Google, Spotify, Netflix, Apple Health, WhatsApp and more. They're read on your device.
 - **A coach:** it can run on your own computer, in a sealed private AI (5 free questions a day), or with an AI service you pick.

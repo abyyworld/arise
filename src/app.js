@@ -16,6 +16,7 @@ import * as GOALS from './goals-ui.js';
 import * as STUDY from './study.js';
 import { isStudyHash } from './lib/study';
 import { isPlanHash } from './lib/plans';
+import { isConnectHash } from './lib/link-device';
 import * as PLANUI from './plans-ui.js';
 import * as AI from './ai.js';
 import { forgetSent } from './ai-log'; // what was sent to an AI, on this device
@@ -30,7 +31,7 @@ import * as ANDROID from './life/android-ui';
 import { setKey as forgetAIKey, connectAccount, initAI } from './ai.js';
 import * as PLAN from './plan';
 import { planRowHTML } from './plan-ui.js';
-import { initUpdates, VERSION, COMMIT, updatesPanel, checkNow, applyNow, getNewApp } from './update';
+import { initUpdates, VERSION, COMMIT, updatesPanel, checkNow, applyNow, getNewApp, takeOffered, toggleAuto } from './update';
 import { PRIVACY_URL } from './lib/pages';
 import * as LIFE from './life/screens.js';
 import { initIngest } from './life/ingest';
@@ -53,6 +54,9 @@ import * as EVERYDAY from './everyday-ui.js';
 import * as DOITUI from './do-it-ui.js'; // Do it for me, on Coach (web only)
 import { forgetDoItLog, stop as stopDoIt } from './do-it';
 import * as TABS from './tabs.js';
+import * as ADV from './advanced'; // the extras most people don't need
+import { join } from './joined.js';
+import { hasSite } from './lib/site';
 import * as BRIEF from './brief';
 import * as REVIEW from './review';
 import * as FOCUS from './focus';
@@ -66,7 +70,7 @@ import * as VAULT from './connect/vault-link';
 import * as SETTIDY from './settings-tidy.js';
 import * as MOTION from './motion.js';
 import * as TODAYTIDY from './today-tidy.js';
-import { reveal } from './more.js';
+import { moreBox, reveal } from './more.js';
 import * as PAUSEUI from './life/pause-ui';
 import * as SKIPUI from './life/app-skip-ui';
 import { forget as forgetAppSkip } from './life/app-skip';
@@ -93,6 +97,8 @@ import { initMoney } from './life/money';
 import * as MEALS from './meals-ui.js';
 import { initMeals } from './life/meals';
 import * as TRACKUI from './trackers-ui.js';
+import * as LISTUI from './list-ui.js';
+import * as WATCH from './list-watch';
 import { initTrackers } from './life/trackers';
 import * as VOICE from './voice/voice-ui.js';
 
@@ -179,6 +185,7 @@ const VIEWS = {
   study: () => STUDY.renderStudy(app),
   quiz: () => STUDY.renderQuiz(app),
   [HUB.VIEW]: () => HUB.renderConnect(app),
+  [LISTUI.VIEW]: () => LISTUI.renderList(app),
   [CAL.VIEW]: () => CAL.renderCalendar(app),
   [PLACES.VIEW]: () => PLACES.renderPlaces(app),
   [LINKS.VIEW]: () => LINKS.renderLinks(app),
@@ -214,13 +221,14 @@ function render() {
   if (applyLook()) buildNav();
   document.body.dataset.view = view;
   // Screens without a tab of their own light up the one they open from.
-  const tab = (view === 'plan' || view === 'training' || view === 'goals') && !TABS.isShown('goals') ? 'progress' : view === 'coach' && !TABS.isShown('coach') ? 'progress' : view === 'plan' || view === 'training' ? 'goals' : view === WORLD.VIEW || view === PEOPLE.VIEW || view === MONEY.VIEW || view === SITEUI.VIEW ? 'progress' : view === 'knows' || view === HUB.VIEW || view === PLACES.VIEW || view === LINKS.VIEW ? 'days' : view === IMPORT.VIEW ? (importBack === HUB.VIEW ? 'days' : 'settings') : view === 'study' || view === 'quiz' || view === TRACKUI.VIEW ? 'today' : view;
+  const tab = (view === 'plan' || view === 'training' || view === 'goals') && !TABS.isShown('goals') ? 'progress' : view === 'coach' && !TABS.isShown('coach') ? 'progress' : view === 'plan' || view === 'training' ? 'goals' : view === WORLD.VIEW || view === PEOPLE.VIEW || view === MONEY.VIEW || view === SITEUI.VIEW || view === PLACES.VIEW || (view === TRACKUI.VIEW && !TABS.isShown('goals')) ? 'progress' : view === TRACKUI.VIEW ? 'goals' : view === 'knows' || view === HUB.VIEW || view === LINKS.VIEW ? 'days' : view === IMPORT.VIEW ? (importBack === HUB.VIEW ? 'days' : 'settings') : view === 'study' || view === 'quiz' ? 'today' : view;
   for (const b of document.querySelectorAll('#tabs [data-v]')) {
     b.classList.toggle('on', b.dataset.v === tab);
     if (b.dataset.v === tab) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
   VIEWS[view]();
+  join(app, view); // people, world and map; goals and trackers (joined.js)
   MOTION.arrived(view, app); // the menu's line, and a new screen's headline rising (motion.js)
   updateTimers();
 }
@@ -241,7 +249,7 @@ function renderToday() {
   const day = [dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard()];
   const things = [NEEDSUI.todayCard(), ...AHEAD.todayCards()];
   const asks = [PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard()];
-  const todos = [`<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k)];
+  const todos = [`<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), LISTUI.todayCard()];
   const keeps = [TRACKUI.todayCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
   const top = [FOCUSUI.bar(), PAUSEUI.todayCard()];
   // The Arise look: the day on the left, what to do on the right. The System look: everything in
@@ -1362,6 +1370,7 @@ function trainingCard() {
 // view. The System look keeps its status tiles on top.
 function renderProgress() {
   const sys = isSystem();
+  const checkins = sys ? '' : YOU.checkinsPanel(ui.histLimit);
   app.innerHTML = `
     <header class="page-head"><div><p class="kicker">${w('youKicker')}</p><h1 class="display">${w('youTitle')}</h1></div></header>
     ${sys ? statusTiles() : YOU.topPanel()}
@@ -1372,18 +1381,17 @@ function renderProgress() {
         ${YOU.noticedPanel()}
         ${YOU.lookingBackPanel()}
         ${HABITS.habitsPanel()}
-        ${YOU.checkinsPanel(ui.histLimit)}
+        ${sys ? YOU.checkinsPanel(ui.histLimit) : checkins && moreBox('me', checkins, 'Check-ins')}
       </div>
       <div class="col">
         ${sys ? YOU.weekPanel() : ''}
         ${S.workoutsOn() || S.state.sessions.length ? trainingCard() : ''}
         ${GOALS.goalsProgress()}
-        ${PEOPLE.entryCard()}
-        ${TRACKUI.entryCard()}
-        ${WORLD.entryCard()}
-        ${MONEY.entryCard()}
-        ${SITEUI.entryCard()}
-        ${TABS.moreCard()}
+        ${
+          sys
+            ? [PEOPLE.entryCard(), TRACKUI.entryCard(), WORLD.entryCard(), MONEY.entryCard(), SITEUI.entryCard(), TABS.moreCard()].join('')
+            : TABS.placesCard({ site: ADV.shows(hasSite(S.site())), next: PEOPLE.nextLine() })
+        }
         ${sys ? '' : gameLine()}
       </div>
     </div>`;
@@ -1776,7 +1784,8 @@ function renderSettings() {
       <div class="col">
         ${lookPanel()}
         ${SYNC.panel()}
-        ${STUDY.settingsPanel()}
+        ${ADV.settingsHTML()}
+        ${ADV.shows(S.state.study.link) ? STUDY.settingsPanel() : ''}
         ${HUB.entryRow()}
         ${CONNECT.settingsPanel()}
         ${SYS.settingsPanels()}
@@ -1835,11 +1844,11 @@ function renderSettings() {
         <section class="panel">
           <div class="panel-title"><span>Backup</span></div>
           <p>${SYNC.configured ? 'With an account (see Account) your data syncs by itself. Without one, your' : 'Your'} log is saved on this device only. You can also save a backup here and load it on another device to combine them.</p>
-          <p class="muted small">Keep backups in Filen, iCloud Drive or Dropbox: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubFiles">Your files</button>. Or, optional, locked in a private repository on GitHub: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubGitHub">GitHub backup</button>.</p>
+          <p class="muted small">Keep backups in Filen, iCloud Drive or Dropbox: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubFiles">Your files</button>.${ADV.shows(GHB.isOn()) ? ' Or, optional, locked in a private repository on GitHub: <button class="link" data-act="hub-go" data-v="connect" data-step="connections" data-to="hubGitHub">GitHub backup</button>.' : ''}</p>
           ${FILES.state().error ? `<p class="error small">${esc(FILES.state().error)}</p>` : ''}
           <div class="row"><button class="btn primary" data-act="export">Save backup</button><button class="btn ghost" data-act="import">Load backup</button></div>
         </section>
-        ${ODB_UI.panel()}
+        ${ADV.shows(ODB.isOn()) ? ODB_UI.panel() : ''}
         <section class="panel">
           <div class="panel-title"><span>Your history</span></div>
           <p>Bring in years of your life from Google, Spotify, Netflix, Apple Health, WhatsApp and other chat apps, or your bank. Arise reads the file on this device. Nothing is uploaded.</p>
@@ -2042,8 +2051,13 @@ document.addEventListener('click', async (e) => {
   // Waking the sound takes a moment, and nothing on the first screen of Today beeps.
   if (!el.closest('#first')) unlockAudio();
   switch (d.act) {
+    case 'advanced':
+      ADV.setOn(!ADV.isOn());
+      render();
+      break;
     case 'nav':
       closeSheet();
+      ADV.openFor(d.to);
       go(d.v);
       // A part of Settings to open at (settings-tidy.js).
       if (d.to && SETTIDY.openPanel(d.to)) $(`#${d.to}`)?.scrollIntoView({ block: 'start' });
@@ -2306,6 +2320,12 @@ document.addEventListener('click', async (e) => {
       if (confirm(msg) && (signedIn || confirm('Are you sure? Save a backup first if you might want it.'))) await eraseDevice(signedIn);
       break;
     }
+    case 'update-auto':
+      toggleAuto();
+      break;
+    case 'update-take':
+      takeOffered();
+      break;
     case 'update-check':
       checkNow();
       break;
@@ -2398,6 +2418,7 @@ document.addEventListener('click', async (e) => {
       if (EVERYDAY.handleAction(d.act, el)) break;
       if (DOITUI.handleAction(d.act, el)) break;
       if (MEALS.handleAction(d.act, el)) break;
+      if (LISTUI.handleAction(d.act, el)) break;
       if (TRACKUI.handleAction(d.act, el)) break;
       if (FOCUSUI.handleAction(d.act, el)) break;
       if (AHEAD.handleAction(d.act, el)) break;
@@ -2586,6 +2607,7 @@ document.addEventListener('visibilitychange', () => {
   tick();
   if (view === 'workout') keepAwake();
   if (view === 'today') render(); // the date may have changed
+  void WATCH.check(); // files looked at every day for your list
   PLAN.cameBack(); // from the checkout, maybe
   PLAN.checkPlan(); // once a day
 });
@@ -2603,6 +2625,10 @@ window.addEventListener('hashchange', () => {
   if (isStudyHash(location.hash)) {
     if (STUDY.takeLink(location.hash)) go('study');
     else go('today');
+    return;
+  }
+  if (isConnectHash(location.hash)) {
+    openConnect(location.hash);
     return;
   }
   // A plan someone shared (plans-ui.js): on the Calendar, to answer it.
@@ -2627,6 +2653,14 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+// The QR code on their other device (sync.ts, Connect your phone or laptop): Settings, at the
+// account, to say yes. The code leaves the address bar at once.
+function openConnect(hash) {
+  SYNC.takeConnect(hash);
+  go('settings');
+  SETTIDY.openPanel('accountPanel');
+  $('#accountPanel')?.scrollIntoView({ block: 'center' });
+}
 // A day's journal: #journal=2026-10-16 (a tapped notification opens one), or #journal for today's.
 const JOURNAL_HASH = /^journal(?:=(\d{4}-\d{2}-\d{2}))?$/;
 // Push to talk from outside (a phone Shortcut opens Arise at #talk): Today, listening in the box,
@@ -2670,6 +2704,7 @@ function buildNav() {
   // Each tab's view, its name and its icon. Me (the progress view) comes right after the days.
   const tabs = [
     ['today', 'Today', 'today'],
+    [LISTUI.VIEW, 'List', 'list'],
     [CAL.VIEW, 'Calendar', 'calendar'],
     ['days', 'Days', 'days'],
     ['progress', w('youTab'), 'person'],
@@ -2718,13 +2753,15 @@ S.onSave(() => {
 const startStudy = isStudyHash(location.hash) && STUDY.takeLink(location.hash);
 // A plan someone shared, opened in this browser's Arise: the Calendar, with the plan to answer.
 const startPlan = isPlanHash(location.hash) ? location.hash : '';
+const startConnect = isConnectHash(location.hash) ? location.hash : '';
 const startView = startStudy ? 'study' : startPlan ? CAL.VIEW : location.hash.slice(1);
 const startJournal = JOURNAL_HASH.exec(startView);
 if (startJournal) LIFE.openJournal(startJournal[1] || S.todayKey());
 else go(startView === TALK_HASH ? 'today' : VIEWS[startView] ? startView : S.state.active ? 'workout' : 'today', { scroll: false });
 if (startView === TALK_HASH) talk();
 if (startPlan) PLANUI.takeLink(startPlan);
-if (SYS.needsOnboarding() && !S.state.sessions.length && !SYNC.hasAccount()) SYS.startOnboarding();
+if (startConnect) openConnect(startConnect);
+if (!startConnect && SYS.needsOnboarding() && !S.state.sessions.length && !SYNC.hasAccount()) SYS.startOnboarding();
 setInterval(tick, 250);
 
 N.initNative();
@@ -2789,13 +2826,20 @@ ALERTS.useNudges((now) => [...peopleNudges(now, 2), ...aheadNudges(now, 2), ...B
 // ("Done", "In an hour"): what a tap did is said here, or what it's about opens on the Calendar.
 initDeadlines({
   did: ({ said, open }) => {
-    if (open) {
+    if (open?.item) {
+      go(LISTUI.VIEW);
+      LISTUI.openItem(open.item);
+    } else if (open) {
       go(CAL.VIEW);
       if (open.day) CAL.handleAction('cal-open-day', { dataset: { d: open.day } });
       if (open.event) CAL.openEvent(open.event);
     }
     if (said) toast(said);
   },
+});
+LISTUI.onListChange(() => {
+  NEEDSUI.repaint();
+  FIRST.repaint();
 });
 onDeadlinesChange(() => {
   NEEDSUI.repaint();
@@ -2831,6 +2875,8 @@ SYNC.onSynced(() => VAULT.reconcile()); // the account's copy came in
 // Their sign-ins belong to the person whose data this is: signing out with the data removed, or
 // another account's data replacing it, forgets them like "Erase all data" does.
 S.onReset(() => CONNECT.forgetAll());
+S.onReset(() => WATCH.forget());
+void WATCH.check(); // files looked at every day for your list
 // Linked browsers (the Arise extension) hand over what they recorded while Arise is open here.
 // Their keys are sealed with the account's data key while signed in.
 if (!N.isNative) {

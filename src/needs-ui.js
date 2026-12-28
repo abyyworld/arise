@@ -8,6 +8,7 @@ import * as AI from './ai.js';
 import { doneDeadline } from './deadlines';
 import * as NEEDS from './needs';
 import { gmailLink } from './lib/needs';
+import { step } from './lib/tracked';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
 import './styles/needs.css';
 
@@ -22,6 +23,7 @@ let shown = new Map(); // id -> the Need on screen
 // The tap that opens it: the to-do, the decision or the person's money where those have their own
 // sheet, else a sheet here.
 function openAttrs(n) {
+  if (n.due?.src === 'item') return `data-act="ls-open" data-id="${esc(n.due.id)}"`;
   if (n.kind === 'todo') return `data-act="todo-edit" data-id="${esc(n.ref)}"`;
   if (n.kind === 'decision') return `data-act="decision-open" data-id="${esc(n.ref)}"`;
   if (n.kind === 'money') return `data-act="money-person" data-v="${esc(n.who || '')}" data-cur="${esc(n.cur || '')}"`;
@@ -33,7 +35,7 @@ function row(n) {
     <button class="need-open" ${openAttrs(n)}><span class="need-title">${esc(n.title)}</span><span class="need-why">${esc(n.why)}</span></button>
     <span class="need-acts">
       ${n.mail ? `<button class="link small" data-act="need-draft" data-id="${esc(n.id)}">Draft a reply</button>` : ''}
-      ${n.due ? `<button class="link small" data-act="need-done" data-id="${esc(n.id)}" aria-label="Done: ${esc(n.title)}">Done</button>` : ''}
+      ${n.due ? `<button class="link small" data-act="need-done" data-id="${esc(n.id)}" aria-label="Done: ${esc(n.title)}">${n.due.src === 'item' && S.state.todos[n.due.id]?.area ? esc(step(S.state.todos[n.due.id]).label) : 'Done'}</button>` : ''}
       <button class="link small" data-act="need-snooze" data-id="${esc(n.id)}" aria-label="Snooze until tomorrow: ${esc(n.title)}">Snooze</button>
       <button class="link small" data-act="need-drop" data-id="${esc(n.id)}" aria-label="Drop: ${esc(n.title)}">Drop</button>
     </span>
@@ -178,6 +180,13 @@ export function handleAction(act, el) {
       return true;
     case 'need-done':
       if (!n?.due) return true;
+      if (n.due.src === 'item') {
+        const did = S.stepItem(n.due.id);
+        closeSheet();
+        repaint();
+        toast(did ? `${did.label}: ${n.title}` : 'Done.', did ? () => (did.undo(), repaint()) : undefined);
+        return true;
+      }
       doneDeadline(n.due.key);
       closeSheet();
       repaint();

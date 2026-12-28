@@ -151,7 +151,8 @@ interface IdCred {
 }
 export const GoogleAuthProvider = { credential: (idToken: string): IdCred => ({ providerId: 'google.com', idToken }) };
 const identity = (c: IdCred) => {
-  const email = /^google:(.+)$/.exec(c.idToken)?.[1];
+  // Or shaped like Google's own, with the email inside (account.ts reads it before Firebase does).
+  const email = /^google:(.+)$/.exec(c.idToken)?.[1] ?? (c.idToken.split('.').length === 3 ? JSON.parse(atob(c.idToken.split('.')[1])).email : '');
   if (!email) throw fail('auth/invalid-idp-response');
   return email;
 };
@@ -202,9 +203,8 @@ export async function linkWithCredential(user: FakeUser, cred: { email: string; 
   }
   if (u.password) throw fail('auth/provider-already-linked');
   if (cred.email !== u.email) throw fail('auth/credential-already-in-use');
-  u.password = cred.password;
-  user.since = cred.password;
-  return { user };
+  // The login's own email counts as in use (seen on the Auth emulator); updatePassword does it.
+  throw fail('auth/email-already-in-use');
 }
 export async function unlink(user: FakeUser, providerId: string) {
   const u = cloud.users.get(user.uid)!;
