@@ -104,7 +104,10 @@ let rest = -1; // standing at the painting (0) or on the paper (1), or neither y
 let snap = true;
 let target: { id: string; w: number; h: number; tile: number[] } | null = null;
 
-const flat = () => cannot || still();
+// A phone on its side has no room for a table: the words and the list, on paper (table.css).
+const LOW = '(max-width: 959px) and (max-height: 480px) and (min-aspect-ratio: 3/2)';
+const low = () => !!window.matchMedia?.(LOW).matches;
+const flat = () => cannot || still() || low();
 const byId = (id: string) => model.things.find((x) => x.id === id);
 const keyOf = (x: Thing) => `${x.id}|${x.object}|${x.object === OBJECT.card ? x.title : ''}`;
 const star = () => face || model.next;
@@ -124,8 +127,9 @@ function compose(): Frame | null {
   let cy: number, cz: number, f: number, sh: number, win: [number, number, number, number];
   if (wide) {
     [cy, cz, f] = [1.02, 2.05, 3.1];
-    sh = y(foot * 0.655) - ((0.03 - cy) * f) / (cz + 0.62);
-    win = [-1.36, 0.93, 1.6, -0.62];
+    sh = y(Math.max(foot * 0.655, Math.min(below + 14, foot * 0.76))) - ((0.03 - cy) * f) / (cz + 0.62);
+    const k = Math.max(1, A / 1.6); // a wider page, a wider window: no words on the wall
+    win = [-1.36 * k, 0.93, 1.6 * k, -0.62];
   } else {
     [cy, cz] = [0.9, 2.3];
     const a = y(below + 8), b = y(foot - 74);
@@ -367,7 +371,7 @@ function onScreen(fr: Frame, L: Layer, v: ReturnType<typeof view>) {
 
 // How much of the sky is behind the words: over it they take its colours (pale at night), and on
 // the paper the page's own.
-const behind = () => (cannot ? 1 : F ? smooth(0, 1, clamp(laid * 1.45)) * (flat() ? 1 : 1 - smooth(0.03, 0.24, p)) : 0);
+const behind = () => (low() ? 0 : cannot ? 1 : F ? smooth(0, 1, clamp(laid * 1.45)) * (flat() ? 1 : 1 - smooth(0.03, 0.24, p)) : 0);
 let worn = '';
 function dress() {
   const top = $('tableTop');
@@ -470,7 +474,7 @@ function measure() {
   if (!app || !list || !stage || !top) return;
   const say = (k: string, v: string) => app.style.getPropertyValue(k) !== v && (v ? app.style.setProperty(k, v) : app.style.removeProperty(k));
   if (flat()) {
-    for (const k of ['--first-h', '--tall', '--under', '--list-top']) say(k, '');
+    for (const k of ['--first-h', '--tall', '--under', '--rest', '--list-top']) say(k, '');
     want = 0;
     return;
   }
@@ -482,6 +486,7 @@ function measure() {
   say('--first-h', `${Math.round(trip + h)}px`);
   say('--tall', `${Math.round(h)}px`);
   say('--under', `${Math.round(full - h)}px`);
+  say('--rest', `${Math.round(h - list.offsetHeight)}px`); // a short list leaves with the words, not after them
   want = clamp(window.scrollY / trip);
 }
 
@@ -626,6 +631,7 @@ let size = '';
 function resized() {
   const stage = $('tableStage');
   if (!stage) return;
+  if ((document.body.dataset.table === 'live') === flat()) [snap, worn] = [true, settled() ?? ''];
   const now = `${stage.clientWidth}x${stage.clientHeight}`;
   // A phone's keyboard coming up isn't a new size of page.
   if (document.activeElement?.closest?.('.capture') && now.startsWith(`${stage.clientWidth}x`) && size.startsWith(`${stage.clientWidth}x`)) return;
@@ -642,7 +648,7 @@ function resized() {
 // How the page is laid out: `live` (it scrolls in), `flat` (the picture, then the list) or `plain`
 // (a flat picture without a graphics chip).
 function settled() {
-  const mode = cannot ? 'plain' : still() ? 'flat' : 'live', body = document.body, list = $('tableList'), stage = $('tableStage');
+  const mode = cannot ? 'plain' : flat() ? 'flat' : 'live', body = document.body, list = $('tableList'), stage = $('tableStage');
   body.dataset.table = mode;
   if (mode !== 'live') {
     body.classList.remove('at-table');

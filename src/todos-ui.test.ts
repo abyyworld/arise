@@ -183,20 +183,48 @@ describe('the top of Today', () => {
     expect(document.querySelectorAll('#captureIn')).toHaveLength(1);
   });
 
-  it('lists what is left, and keeps the list right as things are done', async () => {
+  it('lists what comes after it, ticks from the list, and takes the last Done back', async () => {
     await boot({ a: { id: 'a', title: 'Pay rent', created: at, at }, b: { id: 'b', title: 'Call mum', created: at, at } });
-    $('[data-act="first-more"]')!.click();
-    await vi.waitFor(() => expect(titles('#firstLeft b')).toEqual(['Pay rent', 'Call mum']));
-    $('#firstLeft button')!.click();
-    await vi.waitFor(() => expect(titles('#firstLeft b')).toEqual(['Call mum']));
+    const rows = (from: string) => [...document.querySelectorAll('#tableList h2')].find((h) => h.textContent === from)?.nextElementSibling;
+    const names = (from: string) => [...(rows(from)?.querySelectorAll('strong') || [])].map((x) => x.textContent);
+    expect(text('#firstTitle')).toBe('Pay rent.');
+    expect(names('After this')).toEqual(['Call mum']); // the one at the top isn't said twice
+    // Its box ticks it, its words open it.
+    (rows('After this')!.querySelector('[data-act="todo-edit"]') as HTMLElement).click();
+    expect(($('#tdTitle, #sheet input') as HTMLInputElement).value).toBe('Call mum');
+    (rows('After this')!.querySelector('[role="checkbox"]') as HTMLElement).click();
+    await vi.waitFor(() => expect(names('Done today')).toEqual(['Call mum']));
+    expect(names('After this')).toEqual([]);
+    $('.first-go')!.click();
+    await vi.waitFor(() => expect(names('Done today')).toEqual(['Call mum', 'Pay rent']));
+    // Undo stands beside the button for a moment.
+    $('#firstSay [data-undo]')!.click();
+    await vi.waitFor(() => expect(text('#firstTitle')).toBe('Pay rent.'));
+    expect($('#firstSay [data-undo]')).toBeNull();
+  });
+
+  it('has the day in order: what has no time, then the hours, then the days after', async () => {
+    const { S } = await boot({
+      a: { id: 'a', title: 'Pay rent', created: at, at },
+      b: { id: 'b', title: 'Call mum', day: '2026-11-13', time: '20:00', created: at, at },
+      c: { id: 'c', title: 'Buy bread', created: at, at },
+      d: { id: 'd', title: '<b>Pack</b>', day: '2026-11-16', created: at, at },
+    });
+    S.addEvent({ title: 'Dinner', start: '2026-11-13T19:00', end: '2026-11-13T21:00', tz: Intl.DateTimeFormat().resolvedOptions().timeZone } as never);
+    const said = () => [...document.querySelectorAll('#tableList li')].map((r) => `${r.querySelector('strong')!.textContent} ${r.querySelector('em')?.textContent ?? ''}`.trim());
+    await vi.waitFor(() => expect(said()).toEqual(['Buy bread', 'Dinner 19:00', 'Call mum 20:00', '<b>Pack</b> Mon']));
+    // No box on what isn't theirs to tick.
+    expect([...document.querySelectorAll('#tableList li')].map((r) => !!r.querySelector('[role="checkbox"]'))).toEqual([true, false, true, true]);
   });
 
   it('says the date under it, keeps the page title for screen readers, and counts nothing', async () => {
     await boot({ a: { id: 'a', title: 'Pay rent', created: at, at }, b: { id: 'b', title: 'Call mum', created: at, at } });
     expect(text('.day-date')).toBe(new Date(2026, 10, 13).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
     expect(text('h1')).toBe('Today'); // still there, only hidden from view
-    // The to-dos are on the page themselves, not a number to tap.
-    expect(document.querySelectorAll('.cols #todoCard [data-todo]')).toHaveLength(2);
+    // Once on the page: the first in the big words, the other in the list. All of both to change, under More.
+    expect($('.cols #todoCard')).toBeNull();
+    expect(document.querySelectorAll('#tableList [data-row]')).toHaveLength(1);
+    expect(document.querySelectorAll('.more-box #todoCard [data-todo]')).toHaveLength(2);
     expect($('.hero-glance')).toBeNull();
   });
 
@@ -225,17 +253,17 @@ describe('the top of Today', () => {
     expect(text('#firstTitle')).toBe('That was the day.');
   });
 
-  it('brings a first to-do onto the page by itself, out from under More', async () => {
+  it('brings a first to-do to the top by itself', async () => {
     const { S } = await boot();
     expect($('.more-box #todoCard')).not.toBeNull();
-    expect($('.cols #todoCard')).toBeNull();
     const day = S.todayKey();
     const box = $('#captureIn') as HTMLTextAreaElement;
     box.value = 'Pay rent today';
     box.dispatchEvent(new Event('input', { bubbles: true }));
     $('[data-act="capture-kind"][data-v="todo"]')!.click();
     box.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect($('.cols #todoCard [data-todo]')).not.toBeNull());
+    await vi.waitFor(() => expect(text('#firstTitle')).toBe('Pay rent.'));
+    expect($('.more-box #todoCard [data-todo]')).not.toBeNull();
     expect(S.todosFor(day).open).toHaveLength(1);
   });
 });

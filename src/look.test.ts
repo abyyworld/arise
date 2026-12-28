@@ -85,7 +85,7 @@ describe('the look', () => {
     expect(document.documentElement.dataset.theme).toBe('arise');
     expect(document.documentElement.dataset.mode).toBe('dark');
     expect(tab('coach')).toBe('Coach');
-    expect(document.querySelector('meta[name="theme-color"]')!.getAttribute('content')).toBe('#121110');
+    expect(document.querySelector('meta[name="theme-color"]')!.getAttribute('content')).toBe('#151b21');
   });
 
   it('has a background and less motion for this device, in the Arise look', async () => {
@@ -252,7 +252,7 @@ describe('before the first paint', () => {
       reset();
       localStorage.setItem('arise-look', v);
       new Function(boot)();
-      expect(seen()).toMatchObject({ theme: 'arise', mode: undefined, bar: '#f5f4f0' });
+      expect(seen()).toMatchObject({ theme: 'arise', mode: undefined, bar: '#eef0ec' });
     }
     reset();
     const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
@@ -260,7 +260,7 @@ describe('before the first paint', () => {
     });
     new Function(boot)();
     get.mockRestore();
-    expect(seen()).toMatchObject({ theme: 'arise', bar: '#f5f4f0' });
+    expect(seen()).toMatchObject({ theme: 'arise', bar: '#eef0ec' });
   });
 
   it("keeps the iPhone app's status bar readable when the look isn't the phone's", async () => {

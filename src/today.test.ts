@@ -174,7 +174,8 @@ describe('Today, top to bottom', () => {
     expect(S.state.goals[0].workouts).toBeUndefined();
     expect(text('#toast')).toBe("Added. It's on Today now.");
     expect($('.step-card')).toBeNull();
-    expect(text('#todo .qtitle')).toBe('Lights out on time');
+    expect(text('#questsCard .qtitle')).toBe('Lights out on time');
+    expect(text('#firstTitle')).toBe('Lights out on time.');
     expect(text('.lately .goal-line')).toBe('Growing first: Sleep'); // still what they want to grow
     expect(text('.game-line')).toBe('Level 1 · 0 XP · No streak yet'); // a quest is due now: a streak to keep
   });

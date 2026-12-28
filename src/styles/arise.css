@@ -964,8 +964,8 @@
 [data-statusbar]::before {
   content: ''; position: fixed; z-index: 200; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); pointer-events: none;
 }
-[data-statusbar='dark']::before { background: #121110; }
-[data-statusbar='light']::before { background: #f5f4f0; }
+[data-statusbar='dark']::before { background: #151b21; }
+[data-statusbar='light']::before { background: #eef0ec; }
 
 @media (prefers-reduced-motion: reduce) {
   .gring-fill, [data-theme='arise'] .switch::after { transition: none; }

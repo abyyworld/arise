@@ -121,9 +121,11 @@ describe('Your list', () => {
 });
 
 describe('Your list elsewhere', () => {
-  it('on Today: due soon on the page, not among the to-dos, first when it is close', async () => {
+  it('on Today: due soon in the list, not among the to-dos, first when it is close, and said once', async () => {
     const { S } = await boot({ ...T('Northwind', { area: 'apply', day: '2026-11-14' }), ...T('Far', { area: 'event', day: '2027-03-01' }), ...T('Milk', { day: '2026-11-13' }) }, 'today');
-    expect(names('.cols #listCard')).toEqual(['Northwind']);
+    expect(text('#first')).toContain('Northwind');
+    expect(names('.cols #listCard')).toEqual([]);
+    expect(names('.more-box #listCard')).toEqual(['Northwind']);
     expect([...document.querySelectorAll('#todoCard .qtitle')].map((x) => x.textContent)).toEqual(['Milk']);
     expect(text('#firstSay')).toContain('Northwind');
     expect(text('#needsCard')).toContain('Apply tomorrow');

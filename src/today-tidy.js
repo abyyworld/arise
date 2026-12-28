@@ -1,12 +1,14 @@
-// Today under the land, in the Arise look. One rule: what has something in it today is on the page,
-// the rest waits under More (more.js) by its name.
-//   On the page: the day and how they feel, what's due (the workout, quests, to-dos), trackers they
-//   pinned, and at most one message from Arise.
-//   Under More: everything else, and the things to start (a tracker, a goal).
+// Today under its list (first-ui.js), in the Arise look. One rule: what has something in it today
+// and isn't said in the list already is on the page, the rest waits under More (more.js) by its name.
+//   On the page: the day and how they feel, the workout, trackers they pinned, and at most one
+//   message from Arise.
+//   Under More: everything else (the to-dos and quests, all of them, to change), and the things to
+//   start (a tracker, a goal).
 // The cards are the same ones, only moved, so what they do still works. A card that fills in later
-// (a first to-do, yesterday once it's read) comes onto the page by itself.
+// (a pinned tracker, yesterday once it's read) comes onto the page by itself.
 
 import { moreBox, morePart } from './more.js';
+import { saidItems } from './first-ui.js';
 
 const has = (el, sel) => !!el?.querySelector(sel);
 const n = (el, sel) => el.querySelectorAll(sel).length;
@@ -20,9 +22,11 @@ const filled = (el) => !!el && !el.hidden && (el.matches('.panel, .quote, p') ||
 const PARTS = [
   { id: 'needs', name: 'Needs you', cards: ['#needsCard'], count: (el) => n(el, '.needs-list > *') },
   { id: 'plan', name: 'Your plan', cards: ['#aheadCards'], count: (el) => n(el, '.ahead-row') },
-  { id: 'due', name: 'Goals for today', cards: ['#todo'], col: 1, front: (el) => has(el, '.panel:not(.invite), .banner') },
-  { id: 'todos', name: 'To do', cards: ['#todoCard'], col: 1, front: (el) => has(el, '.qrow') },
-  { id: 'list', name: 'Your list', cards: ['#listCard'], col: 1, front: (el) => has(el, '.ls-row') },
+  { id: 'due', name: 'Your workout', cards: ['#todo'], col: 1, front: (el) => has(el, '.panel:not(.invite), .banner') },
+  // What's to do today is the list on the page already (first-ui.js): these have all of it, to change.
+  { id: 'todos', name: 'To do', cards: ['#todoCard'], count: (el) => n(el, '.qrow:not(.done)') },
+  { id: 'quests', name: 'Goals for today', cards: ['#questsCard'], col: 1, front: (el) => has(el, '.panel:not(.invite, .quests)'), count: (el) => n(el, '.qrow:not(.done)') },
+  { id: 'list', name: 'Your list', cards: ['#listCard'], col: 1, front: (el) => has(el, '.ls-row:not(.said)') },
   { id: 'money', name: 'Money and groceries', cards: ['#everydayCard'], count: (el) => n(el, '.money-row, .qrow:not(.done)') },
   { id: 'track', name: 'Trackers and meals', many: true, cards: ['#trackersCard', '#mealsCard'], col: 0, front: (el) => has(el, '.tk-today') },
   { id: 'arise', name: 'From Arise', many: true, cards: ['#reviewCard', '#briefCard', '#peopleToday', '#lifeRecap', '.st-today', '#sysmsg', '#askCard'] },
@@ -71,6 +75,8 @@ export function tidyToday(app) {
   }
 
   const settle = (first = false) => {
+    const said = saidItems();
+    for (const r of app.querySelectorAll('#listCard [data-ls]')) r.classList.toggle('said', said.has(r.dataset.ls));
     for (const p of PARTS) {
       const row = rowOf(p);
       const cards = cardsOf(p);

@@ -1,0 +1,169 @@
+/* Today in the Arise look (first-ui.js, table/table.ts): the painting of a table, the words over it,
+   and the list on paper it turns into as you scroll.
+
+   As written here it's a plain page: the words over a still picture, then the list under it. That's
+   what less motion gets, and a device that can't paint. body[data-table='live'] (at the end) makes
+   it one trip: the picture stays put, the list waits under it, and the words are the top of both.
+   Blue (--next) only ever means the next thing to do. */
+
+[data-theme='arise'] body[data-view='today'] { overflow-x: clip; }
+[data-theme='arise'] body[data-view='today'] #app { max-width: none; padding: 0 var(--edge) 72px; }
+[data-theme='arise'] { --write-h: 54px; --foot: calc(50px + max(8px, var(--safe-b))); --big: min(21.6vw, 11.4svh, 160px); }
+
+.table { position: relative; margin: 0 calc(-1 * var(--edge)); }
+.table-top { position: relative; z-index: 3; height: 100svh; padding: calc(max(var(--safe-t), 14px) + 8px) var(--edge) 0; color: var(--words, var(--text)); pointer-events: none; }
+.table-top button { pointer-events: auto; }
+.table-stage { position: absolute; z-index: 2; inset: 0 0 auto; width: 100%; height: 100vh; height: 100lvh; pointer-events: none; overflow: hidden; }
+.table-paint { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 260ms ease-out; }
+.table-paint.in { opacity: 1; }
+
+[data-theme='arise'] #app .table-when { margin: 0; font: 500 1rem/1.5 var(--font-ui); font-variant-numeric: tabular-nums; }
+.table .first-say { position: static; max-width: none; }
+.table-now { --room: 0.943; display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(var(--big) * 1.86 + 3.6rem); min-width: 0; }
+[data-theme='arise'] #app .table .first-title { margin: 0 0 0 -0.045em; padding-bottom: 0.06em; font: 780 var(--big)/0.92 var(--font-ui); letter-spacing: -0.05em; text-wrap: wrap; overflow-wrap: anywhere; }
+[data-theme='arise'] #app .table .first-title.air { line-height: 1.12; letter-spacing: -0.02em; }
+[data-theme='arise'] #app .table .first-why {
+  margin: 4px 0 0; max-width: 34em; font: 380 1.24rem/1.34 var(--font-ui); font-variation-settings: 'CRSV' 1, 'slnt' -10; letter-spacing: -0.005em; text-wrap: wrap;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.table .first-do { flex-wrap: wrap; gap: 6px 20px; margin: 14px 0 0; }
+[data-theme='arise'] #app .table .first-do button { min-height: 54px; padding: 0; border-radius: 3px; color: inherit; font: 550 1.02rem/1.2 var(--font-ui); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; white-space: nowrap; }
+[data-theme='arise'] #app .table .first-do .first-go:focus-visible { outline-color: var(--words, var(--text)); }
+[data-theme='arise'] #app .table .first-do .first-go { margin: 0; padding: 0 clamp(20px, 7vw, 30px); background: var(--next); color: var(--on-next); font-weight: 680; font-size: 1.18rem; text-decoration: none; }
+.table .first-do :is(.first-more, .first-late) { opacity: var(--fade, 1); }
+.table :focus-visible { outline: 3px solid currentcolor; outline-offset: 4px; border-radius: 2px; }
+.table-list h2:focus-visible { outline: none; }
+.table-big { position: absolute; right: calc(var(--edge) - 4px); width: 126px; height: 112px; visibility: hidden; object-fit: contain; object-position: 100% 100%; }
+
+/* ---------- the list on paper */
+
+.table-list { position: relative; padding: 20px var(--edge) 14px; }
+[data-theme='arise'] #app .table-list h2 { margin: 0; padding: 18px 0 8px; border-bottom: 1.5px solid var(--text); font: 380 1.24rem/1.34 var(--font-ui); font-variation-settings: 'CRSV' 1, 'slnt' -10; letter-spacing: -0.005em; color: var(--text); }
+.table-list ul { list-style: none; margin: 0; padding: 0; }
+[data-theme='arise'] #app .t-none { margin: 0; padding: 14px 0; max-width: 26em; color: var(--text-2); }
+.t-row, .t-all { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; }
+.t-row { min-height: 80px; border-bottom: 1px solid var(--line); }
+.t-all { grid-column: 1 / -1; width: 100%; min-height: 80px; }
+.t-row button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.t-row .t-words { display: block; padding: 11px 0; min-height: 54px; align-self: stretch; align-content: center; }
+.t-box { position: relative; display: block; width: 54px; height: 54px; }
+.t-box :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.t-box svg { overflow: visible; }
+.t-box path { fill: none; stroke: var(--text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.t-box .v { stroke: var(--bg); stroke-width: 9; opacity: 0; }
+.t-box .v + .v { stroke: var(--text); stroke-width: 4.4; }
+.t-row.done .v { opacity: 1; }
+.t-row strong { display: block; font: 640 1.12rem/1.18 var(--font-ui); letter-spacing: -0.014em; color: var(--text); overflow-wrap: anywhere; }
+[data-theme='arise'] body[data-view='today'] #app .t-row small { display: block; margin-top: 2px; font-size: 0.94rem; line-height: 1.3; color: var(--text-2); overflow-wrap: anywhere; }
+.t-row em { font: 780 1.6rem/1 var(--font-ui); letter-spacing: -0.045em; white-space: nowrap; color: var(--text); font-variant-numeric: tabular-nums; }
+.t-row.done strong { font-weight: 450; color: var(--text-2); }
+[data-theme='arise'] #app .t-more { min-height: 56px; padding: 0; border: 0; background: none; color: var(--text); font: 550 1.02rem/1.2 var(--font-ui); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; cursor: pointer; }
+@media (hover: hover) {
+  .t-row button:hover path:first-child { stroke-width: 2.8; }
+  .t-row button.t-words:hover strong { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+  .table .first-do button:not(.first-go):hover, .t-more:hover { text-decoration-thickness: 3px !important; }
+}
+
+/* ---------- Write anything: one line over the menu, or in the bar on a laptop; it opens into the
+   whole box once it's used */
+
+[data-theme='arise'] #app .table .capture {
+  position: fixed; z-index: 21; left: 0; right: 0; bottom: max(var(--foot), var(--keys, 0px)); margin: 0; padding: 0 var(--edge);
+  border: 0; border-radius: 0; background: var(--bg); box-shadow: none;
+}
+.table .capture form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; border-bottom: 1.5px solid var(--text); }
+.table .capture textarea { height: var(--write-h); min-height: 0; padding: 15px 0 0; border: 0; border-radius: 0; background: none; color: var(--text); font: 400 1.06rem/1.35 var(--font-ui); resize: none; }
+.table .capture textarea::placeholder { color: var(--text-2); opacity: 1; }
+[data-theme='arise'] #app .table .capture textarea:focus { outline: none; box-shadow: none; }
+.table .capture .capture-row { margin: 0; }
+.table .capture:not(.open) :is(.capture-what, .capture-kinds, .capture-file, #captureGo) { display: none; }
+[data-theme='arise'] #app .table .capture .voice :is(button, .btn) { background: none; }
+[data-theme='arise'] #app .table .capture .capture-what { color: var(--text-2); }
+.table .capture.open form { grid-template-columns: minmax(0, 1fr); padding: 6px 0 14px; border-top: 1.5px solid var(--text); }
+.table .capture.open textarea { height: 92px; }
+.table .capture.open .capture-row { margin-top: 10px; }
+.table { padding-bottom: 0; }
+
+/* ---------- a device that can't paint */
+
+.table-stage:has(.table-plain) { height: 100svh; }
+.table-plain { display: block; width: 100%; height: calc(100% - var(--foot) - var(--write-h)); overflow: visible; }
+.tp-sky { fill: #cfe4ea; } .tp-cloud { fill: #fbfaf3; } .tp-far { fill: #8fa3c4; } .tp-hill { fill: #7fae5c; }
+.tp-cloth { fill: #b8483a; } .tp-stripe { fill: #eccb98; } .tp-jug { fill: #f2f1ea; }
+.tp-box, .tp-line { fill: none; stroke: #1c39e0; stroke-width: 0.5; stroke-linejoin: round; } .tp-box { fill: #eef0ec; }
+.free :is(.tp-box, .tp-line) { display: none; }
+.night .tp-sky { fill: #1c2c4c; } .night .tp-cloud { fill: #2b3f63; } .night .tp-far { fill: #16233d; } .night .tp-hill { fill: #14241f; }
+.night .tp-cloth { fill: #5b2822; } .night .tp-stripe { fill: #8a7350; } .night .tp-jug { fill: #a9a99f; }
+.night :is(.tp-box, .tp-line) { stroke: #a3b3ff; } .night .tp-box { fill: #151b21; }
+
+/* ---------- the trip */
+
+[data-theme='arise'] body[data-table='live'] .table { display: grid; grid-template-columns: minmax(0, 1fr); min-height: var(--first-h, 200vh); }
+body[data-table='live'] :is(.table-top, .table-stage, .table-list) { grid-area: 1 / 1; align-self: start; position: sticky; top: 0; }
+body[data-table='live'] .table-stage { inset: 0 auto auto; }
+body[data-table='live'] .table-top { height: var(--tall, 100vh); }
+body[data-table='live'] .table-list { z-index: 1; margin-bottom: var(--rest, 0px); padding-top: var(--list-top, 50vh); transform-origin: 20px var(--list-top, 50vh); }
+[data-theme='arise'] body[data-table='live'][data-view='today'] #app > .cols { margin-top: calc(32px + var(--under, 0px)); }
+/* The rest of the page waits for the paper: until then it would show through the picture. */
+[data-theme='arise'] body[data-table='live'][data-view='today'] #app > :is(.cols, .more-box) { transition: opacity 220ms ease-out; }
+[data-theme='arise'] body[data-table='live'][data-view='today'].at-table #app > :is(.cols, .more-box) { opacity: 0; pointer-events: none; transition-duration: 0s; }
+body[data-table='live'] .on-paper .first-do :is(.first-more, .first-late) { visibility: hidden; }
+
+/* Under the list, the rest of Today: as calm as the list. */
+[data-theme='arise'] body[data-view='today'] .cols .said { display: none; }
+@media (max-width: 959px) { [data-theme='arise'] body[data-view='today'] #app { padding-bottom: calc(var(--write-h) + 28px); } }
+
+@media (min-width: 960px) {
+  [data-theme='arise'] { --bar: 76px; --foot: 0px; --big: min(8.8vw, 15.2vh, 190px); }
+  .table-top { padding-top: calc(var(--bar) + 5.4vh); }
+  [data-theme='arise'] #app .table-when { font-size: 1.1rem; }
+  .table-now { --room: 1; width: min(50vw - 104px, calc(var(--big) * 6)); min-height: calc(var(--big) * 1.86 + 4.8rem); }
+  [data-theme='arise'] #app .table .first-why { margin-top: 10px; font-size: 1.6rem; line-height: 1.28; }
+  .table .first-do { margin-top: 24px; gap: 8px 30px; }
+  [data-theme='arise'] #app .table .first-do button { min-height: 62px; font-size: 1.16rem; }
+  [data-theme='arise'] #app .table .first-do .first-go { padding: 0 44px; font-size: 1.28rem; }
+  .table .first-do :is(.first-more, .first-late), body[data-table='live'] .on-paper .first-do :is(.first-late) { opacity: 1; visibility: visible; }
+  .table .first-do .first-more { opacity: var(--fade, 1); }
+  .table-big { right: auto; left: calc(var(--edge) - 6px); width: min(27vw, 400px); height: min(33vh, 300px); object-position: 0 0; }
+  .table-list { padding: 40px var(--edge) 24px; max-width: 900px; }
+  body[data-table='live'] .table-list { max-width: none; padding: var(--list-top, 20vh) var(--edge) 24px 50vw; transform-origin: 50vw 30vh; }
+  [data-theme='arise'] #app .table-list h2 { padding: 0 0 12px; font-size: 1.56rem; }
+  [data-theme='arise'] #app .table-list :is(ul, .t-more) + h2 { padding-top: 36px; }
+  .t-row, .t-all { grid-template-columns: 62px minmax(0, 1fr) auto; column-gap: 22px; }
+  .t-row, .t-all { min-height: 92px; }
+  .t-box { width: 62px; height: 62px; }
+  .t-row strong { font-size: 1.36rem; }
+  [data-theme='arise'] body[data-view='today'] #app .t-row small { font-size: 1rem; }
+  .t-row em { font-size: 2.1rem; }
+
+  [data-theme='arise'] #app .table .capture { inset: 14px auto auto calc(var(--edge) + 100px); width: min(26vw, 360px); padding: 0; }
+  .table .capture:not(.open) form { height: 46px; }
+  .table .capture:not(.open) textarea { height: 44px; padding-top: 10px; }
+  [data-theme='arise'] #app .table .capture.open { width: min(38vw, 480px); padding: 0 24px 8px; margin-left: -24px; box-shadow: var(--shadow-2); }
+  [data-theme='arise'] #app .table .capture.open { top: 0; }
+  .table .capture.open form { padding-top: 10px; border-top: 0; border-bottom: 0; }
+  /* Nothing beside the day's own cards: they stand beside each other. */
+  [data-theme='arise'] body[data-view='today'] #app > .cols.one { grid-template-columns: minmax(0, 1fr); }
+  [data-theme='arise'] body[data-view='today'] .cols.one > .col:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 72px; align-items: start; }
+  .table-plain { width: 56%; margin-left: 44%; height: 100%; }
+}
+/* A laptop's window is often shorter: the words still end above the table. */
+@media (min-width: 960px) and (max-height: 840px) {
+  [data-theme='arise'] { --big: min(8.8vw, 13vh); }
+  .table-top { padding-top: calc(var(--bar) + 2.4vh); }
+  .table-now { min-height: calc(var(--big) * 1.86 + 3rem); }
+  [data-theme='arise'] #app .table .first-why { margin-top: 4px; font-size: 1.36rem; }
+  .table .first-do { margin-top: 14px; }
+  [data-theme='arise'] #app .table .first-do button { min-height: 54px; }
+}
+/* A phone on its side: no room for a table, so only the words and the list, on paper. */
+@media (max-width: 959px) and (max-height: 480px) and (min-aspect-ratio: 3/2) {
+  [data-theme='arise'] { --big: 17svh; }
+  .table-stage, .table-big { visibility: hidden; }
+  .table-top { height: auto; }
+  .table-now { min-height: calc(var(--big) + 3rem); }
+  .table .first-do { margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .table-paint, [data-theme='arise'] body[data-table] #app > .cols { transition: none !important; } }
+[data-motion='less'] :is(.table-paint, .cols) { transition: none !important; }
