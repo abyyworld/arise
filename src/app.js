@@ -2056,6 +2056,12 @@ document.addEventListener('click', async (e) => {
       ADV.setOn(!ADV.isOn());
       render();
       break;
+    case 'home': // the name in the corner
+      if (e.metaKey || e.ctrlKey || e.shiftKey) break; // a new tab or window, like any link
+      e.preventDefault();
+      closeSheet();
+      go('today');
+      break;
     case 'nav':
       closeSheet();
       ADV.openFor(d.to);
@@ -2713,7 +2719,7 @@ function buildNav() {
     ['coach', w('coachTab'), isSystem() ? 'system' : 'chat'],
     ['settings', 'Settings', 'settings'],
   ].filter(([v]) => TABS.isShown(v));
-  $('#tabs').innerHTML = `<div class="brand"><span class="brand-mark">${isSystem() ? '' : icon('arise')}Arise</span><span class="brand-sub">${w('brandSub')}</span></div>
+  $('#tabs').innerHTML = `<a class="brand" href="#today" data-act="home" aria-label="Arise, go to Today"><span class="brand-mark">${isSystem() ? '' : icon('arise')}Arise</span><span class="brand-sub">${w('brandSub')}</span></a>
     ${tabs.map(([v, label, ic]) => `<button data-act="nav" data-v="${v}">${icon(ic)}<span>${label}</span></button>`).join('')}`;
 }
 

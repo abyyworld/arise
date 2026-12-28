@@ -127,7 +127,9 @@ describe('the Calendar screen', () => {
     expect(standups).toEqual(['396px', '396px', '396px']);
     expect(whats('.cal-col[data-d="2026-11-13"]')).toEqual(['Standup', 'Call mum']);
     click('[data-act="cal-move"][data-n="1"]');
-    expect(whats('.cal-ad')).toEqual(['Pay rent', 'Trip to Rome', 'Trip to Rome', 'Trip to Rome']);
+    // Over several days: one bar across them, not a copy on each.
+    expect(whats('.cal-ad')).toEqual(['Pay rent', 'Trip to Rome']);
+    expect($('.cal-ad [data-id="trip"]')!.parentElement!.style.gridColumn.replace(/\s/g, '')).toBe('4/7');
     expect(whats('.cal-col[data-d="2026-11-17"]')).toEqual(['Dentist']);
     // A day from the week.
     click('.cal-dh[data-d="2026-11-17"]');
@@ -141,6 +143,20 @@ describe('the Calendar screen', () => {
     expect(text('.cal-agenda-day')).toContain('Standup');
     // The view is kept for next time on this device.
     expect(JSON.parse(localStorage.getItem('arise-cal')!).view).toBe('list');
+  });
+
+  it('says once what goes on for days, and where they are with the time there', async () => {
+    await boot({ events: {
+      hacks: { id: 'hacks', title: 'Harbour Hacks', allDay: true, start: '2026-11-08', end: '2026-11-14', location: 'Online', color: 'blue', created: at, at },
+      stay: { id: 'stay', title: 'In Uzbekistan (home)', allDay: true, start: '2026-11-08', end: '2026-11-20', color: 'blue', created: at, at },
+    } });
+    view('list');
+    expect($$('#calList [data-id="hacks"]')).toHaveLength(1);
+    expect(text('.cal-ongoing')).toMatch(/Ongoing.*Harbour Hacks.*Until.*14.*Online/s);
+    expect($$('#calList [data-id="stay"]')).toHaveLength(0);
+    expect(text('.cal-here')).toMatch(/Uzbekistan \d\d:\d\d.*until.*20/);
+    // A press still opens it, to change or cancel it.
+    expect($('.cal-here [data-act="cal-ev"][data-id="stay"]')).not.toBeNull();
   });
 
   it('two overlapping events sit side by side', async () => {

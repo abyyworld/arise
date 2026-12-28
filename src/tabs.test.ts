@@ -58,6 +58,16 @@ describe('the tab bar', () => {
     expect(lit()).toBe('progress');
   });
 
+  it('goes to Today from the name in the corner', async () => {
+    await boot('settings');
+    const name = document.querySelector<HTMLElement>('#tabs .brand')!;
+    expect(name.getAttribute('aria-label')).toBe('Arise, go to Today');
+    name.click();
+    await tick();
+    expect(lit()).toBe('today');
+    expect(location.hash).toBe('#today');
+  });
+
   it('puts a tab back from Settings, on this device', async () => {
     await boot('settings');
     const box = document.querySelector<HTMLInputElement>('[data-tab-shown="goals"]')!;
