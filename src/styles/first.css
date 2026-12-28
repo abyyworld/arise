@@ -52,6 +52,7 @@
 [data-theme='arise'] { --tabs-h: 54px; --tabs-gap: 0px; }
 [data-theme='arise'] #tabs button { flex: none; min-height: 46px; padding: 0 8px; border-radius: 6px; font: 400 min(0.9rem, 18px)/1 var(--font-ui); color: var(--text-2); }
 [data-theme='arise'] #tabs button .i { display: none; }
+@media (max-width: 359px) { [data-theme='arise'] #tabs button { padding: 0 4px; font-size: 0.8rem; } }
 [data-theme='arise'] #tabs button.on { color: var(--text); background: none; font-weight: 600; }
 @media (min-width: 960px) {
   [data-theme='arise'] body, [data-theme='arise'] body[data-view='workout'] { padding: 0; }

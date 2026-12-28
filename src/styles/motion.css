@@ -21,12 +21,15 @@
 [data-theme='arise'] .toggle-row:active { transform: scale(0.99); }
 
 /* ---------- the menu: a line slides to the screen you're on */
-[data-theme='arise'] #tabs { position: relative; }
+/* (The menu is fixed already, which is what the mark is placed in. Any other position takes it out
+   of its place at the foot of a phone, under the clock.) */
 [data-theme='arise'] #tabs .tab-mark {
   position: absolute; left: 0; bottom: 4px; height: 2px; width: 1px; border-radius: 2px; background: var(--text);
   transform-origin: 0 50%; pointer-events: none; opacity: 0;
   transition: transform 0.5s var(--spring), opacity 0.2s;
 }
+/* On a phone, above the bar an iPhone draws at the foot of the screen. */
+@media (max-width: 959px) { [data-theme='arise'] #tabs .tab-mark { bottom: calc(max(8px, var(--safe-b)) + 5px); } }
 [data-theme='arise'] #tabs .tab-mark.on { opacity: 1; }
 [data-theme='arise'] body[data-view='today']:not(.moved) #tabs .tab-mark { background: var(--text); }
 

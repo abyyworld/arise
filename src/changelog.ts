@@ -4,6 +4,10 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.48.1',
+    notes: ['On a phone, the menu is back at the foot of the screen. It had slipped up under the clock, where it couldn\'t be tapped. On a laptop it stays in view as you scroll.', 'The morning reminder now says what the day holds and which deadlines are near, and it comes with Arise closed. The words stay on your device, and it names nothing on your lock screen unless you turn on details.', 'If a browser refuses notifications, reminders still come while Arise is open, and Arise says what to change.'],
+  },
+  {
     version: '1.48.0',
     notes: [
       'Your list: one place for applications, posts, events, research, places to live and trials. It has its own tab, and what\'s due soon is on Today.',

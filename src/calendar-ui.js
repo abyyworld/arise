@@ -479,7 +479,9 @@ function remindersHTML() {
       ? 'They come with Arise closed too, while this browser is running. Open Arise once a week to keep them fresh.'
       : browserLinked()
         ? 'Only while Arise is open. <button data-act="bl-remind" data-on="1">Also when it’s closed</button>'
-        : 'Only while Arise is open. With the Arise browser extension or the phone app, also when it’s closed.'
+        : WR.openOnly()
+          ? `They come while Arise is open. ${esc(WR.openHelp())}`
+          : `Each at its time while Arise is open. With it closed, one message at ${esc(WR.settings().morning)} says what the day holds and which deadlines are near.`
   }</p>`;
 }
 export function paintReminders() {

@@ -10,6 +10,10 @@
 // next two weeks of texts in the device's cache, where the service worker finds them when a push
 // comes (lib/reminder-texts.ts).
 //
+// The morning message also says what's on that day and which deadlines are near (src/deadlines.ts,
+// hooked in with useDays): it's the only one that comes with Arise closed. A browser that can't get
+// pushes still reminds while Arise is open (openOnly).
+//
 // Whether they're on, and the times, belong to this device. They're kept in localStorage with
 // the server's id and token for it, never synced and never put in backups.
 
@@ -17,7 +21,7 @@ import * as S from './store';
 import * as R from './reminders.js';
 import { isNative } from './native.js';
 import { REMINDERS } from './reminders-config';
-import { clearTexts, writeTexts, type Texts } from './lib/reminder-texts';
+import { clearTexts, writeTexts, type Line, type Texts } from './lib/reminder-texts';
 
 const KEY = 'arise-push';
 const TEXT_DAYS = 14;
@@ -35,6 +39,7 @@ interface Device {
   token?: string;
   sent?: string; // the schedule the server has (see signature)
   done?: string; // the last day the server was told is done
+  openOnly?: boolean; // turned on, but this browser refused pushes: reminders come while Arise is open
   gone: { id: string; token: string }[]; // records turned off the server hasn't said it deleted (see forget)
 }
 
@@ -79,6 +84,7 @@ function load(): Device {
     token: str(d.token),
     sent: str(d.sent),
     done: str(d.done),
+    openOnly: d.openOnly === true,
     gone: Array.isArray(d.gone) ? d.gone.filter((g) => str(g?.id) && str(g?.token)).map(({ id, token }) => ({ id, token })) : [],
   };
 }
@@ -90,11 +96,21 @@ function store(d: Device) {
 }
 
 export const isOn = () => !!load().token;
+// On, but only while Arise is open.
+export const openOnly = () => {
+  const d = load();
+  return !d.token && !!d.openOnly;
+};
+// How to have them with it closed too.
+export function openHelp(): string {
+  if ((navigator as { brave?: unknown }).brave) return 'To get them with Arise closed too, open brave://settings/privacy, turn on “Use Google services for push messaging”, restart Brave and open Arise again.';
+  return "This browser couldn't set up the ones for when Arise is closed. Another browser, or Arise on your phone, can.";
+}
 
 export function settings() {
   const d = load();
   return {
-    on: !!d.token,
+    on: !!d.token || !!d.openOnly,
     morning: d.morning,
     evening: d.evening,
     eveningAt: d.eveningAt,
@@ -109,11 +125,36 @@ export function settings() {
 
 // ---------- what the server and the service worker get
 
+// What each day holds, in words, from the Calendar and Your list (src/deadlines.ts).
+let daySource: (days: readonly string[]) => Record<string, Line> = () => ({});
+export function useDays(fn: typeof daySource) {
+  daySource = fn;
+}
+// The quests' lines, with what the day holds first. With only that, the evening says what tomorrow
+// holds, or the day's own again.
+function daysWithDue(n: number, today: string) {
+  const list = R.days(n, today) as { date: string; done: boolean; morning: Line | null; evening: Line | null }[];
+  let due: Record<string, Line> = {};
+  try {
+    due = daySource([...list.map((d) => d.date), S.addDays(today, n)]);
+  } catch {}
+  return list.map((d) => {
+    const own = due[d.date];
+    if (!own) return d;
+    const next = due[S.addDays(d.date, 1)];
+    return {
+      ...d,
+      morning: d.morning ? { title: own.title, body: `${own.body} ${d.morning.title}` } : own,
+      evening: d.evening || (next ? { title: 'Tomorrow', body: `${next.title}. ${next.body}` } : own),
+    };
+  });
+}
+
 // The schedule: this device's time zone and times, and the weekdays with anything to remind
 // about in the coming week (today counts while it isn't done).
 export function schedule(d = load(), today = S.todayKey()) {
   const days = new Set<number>();
-  for (const day of R.days(8, today)) if (day.morning) days.add(S.parseKey(day.date).getDay());
+  for (const day of daysWithDue(8, today)) if (day.morning) days.add(S.parseKey(day.date).getDay());
   return {
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     morning: d.morning,
@@ -130,7 +171,7 @@ export function schedule(d = load(), today = S.todayKey()) {
 // journal's (plain words, unless the Player chose to show details in notifications).
 export function texts(today = S.todayKey()): Texts {
   const out: Texts = { days: {}, journal: {} };
-  for (const d of R.days(TEXT_DAYS, today)) out.days[d.date] = { done: d.done, morning: d.morning, evening: d.evening };
+  for (const d of daysWithDue(TEXT_DAYS, today)) out.days[d.date] = { done: d.done, morning: d.morning, evening: d.evening };
   for (const d of R.journalDays(TEXT_DAYS, today)) out.journal![d.date] = { recap: { title: d.recap.title, body: d.recap.body }, checkin: { title: d.checkin.title, body: d.checkin.body } };
   return out;
 }
@@ -138,7 +179,7 @@ export function texts(today = S.todayKey()): Texts {
 // An error whose message is written for the Player. A browser's own ("Registration failed - push
 // service error") isn't, so they get BROWSER_FAILED instead.
 class Plain extends Error {}
-const BROWSER_FAILED = "This browser couldn't set up notifications. Try another browser, or use the calendar below.";
+const BROWSER_FAILED = 'Reminders are on while Arise is open.';
 
 class ServerError extends Plain {
   constructor(
@@ -194,7 +235,7 @@ async function signUp(d: Device, sub: PushSubscription) {
   const s = schedule(d);
   const { id, token } = await call('subscribe', { subscription: sub.toJSON(), ...s });
   // Onto what's stored now, as the times can change meanwhile (sync sends them next).
-  store({ ...load(), id, token, sent: signature(s, sub.endpoint), done: '' });
+  store({ ...load(), id, token, sent: signature(s, sub.endpoint), done: '', openOnly: false });
 }
 
 // Deletes the server's records of this device that were turned off, now or before (offline, say).
@@ -258,7 +299,10 @@ export async function turnOn(): Promise<Outcome> {
         lastTexts = '';
         await Promise.allSettled([unsubscribeBrowser(), typeof caches === 'undefined' ? null : clearTexts()]);
       }
-      return { result: 'error' as const, message: err instanceof Plain ? err.message : BROWSER_FAILED };
+      if (err instanceof Plain) return { result: 'error' as const, message: err.message };
+      // The browser itself refused: the ones that come while Arise is open need no push.
+      if (!isOn()) store({ ...load(), openOnly: true });
+      return { result: 'error' as const, message: `${BROWSER_FAILED} ${openHelp()}` };
     }
   });
 }
@@ -362,7 +406,7 @@ export function initWebReminders() {
   // reminders stop too, like the phone apps' (their switch is part of the data). Another
   // account's data taking its place keeps them, as there.
   S.onReset((keepsDevice) => {
-    if (!keepsDevice && isOn()) void turnOff();
+    if (!keepsDevice && (isOn() || openOnly())) void turnOff();
   });
   S.onSave(() => refresh());
   // What the journal says changed: the texts the service worker shows follow.
@@ -374,4 +418,6 @@ export function initWebReminders() {
     } else refresh(0); // a new day, or a new time zone
   });
   refresh(0);
+  // The browser may let it now (a switch turned on in its settings, say).
+  if (openOnly() && permission() === 'granted') void turnOn();
 }

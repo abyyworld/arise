@@ -258,6 +258,34 @@ export function deadlineText(r: DeadlineReminder, details: boolean): { title: st
   return { title: d.title, body: `${wordsFor(d, today, false)}.${d.next ? ` Next: ${d.next}.` : ''}${left > 1 ? ` ${leftWords(left)}.` : ''}` };
 }
 
+// ---------- one message for a whole day
+//
+// For the web app's morning reminder, the one that comes with Arise closed (web-reminders.ts):
+// what's on that day, and the deadlines 7, 3 and 1 days off. Null when there's nothing to say.
+
+export interface DayThing {
+  title: string;
+  time?: string; // '' or none: all day
+}
+export function dayText(list: readonly Deadline[], events: readonly DayThing[], day: string, details: boolean): { title: string; body: string } | null {
+  const plain = (t: string) => t.replace(/^DEADLINE\b[:\s]*(?=\S)/, '');
+  const due = list.filter((d) => !d.late && [0, ...BEFORE_DAYS].includes(daysFrom(day, d.day))).sort((a, b) => a.at - b.at);
+  const now = due.filter((d) => d.day === day);
+  const n = due.length + events.length;
+  if (!n) return null;
+  if (!details) {
+    const count = (k: number, one: string, many: string) => (k ? [`${k} ${k === 1 ? one : many}`] : []);
+    const words = [...count(now.length, 'deadline today', 'deadlines today'), ...count(events.length, 'thing on your calendar', 'things on your calendar'), ...count(due.length - now.length, 'deadline coming up', 'deadlines coming up')];
+    return { title: words[0], body: `${words.length > 1 ? `Also ${words.slice(1).join(' and ')}. ` : ''}Open Arise to see ${n === 1 ? 'it' : 'them'}.` };
+  }
+  const lines = [
+    ...now.map((d) => `${plain(d.title)}: ${wordsFor(d, day, false).toLowerCase()}`),
+    ...events.map((e) => (e.time ? `${e.time} ${e.title}` : e.title)),
+    ...due.filter((d) => d.day !== day).map((d) => `${plain(d.title)}: ${dayWords(d.day, day)}`),
+  ];
+  return { title: lines[0], body: lines.length > 1 ? `${lines.slice(1, 5).join('. ')}.${lines.length > 5 ? ` And ${lines.length - 5} more.` : ''}` : 'Open Arise to see it.' };
+}
+
 // ---------- reminders for what's in other calendars
 
 // `min` minutes before one with a time; a whole-day one the evening before at 19:00 (one that
