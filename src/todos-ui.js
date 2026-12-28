@@ -35,7 +35,7 @@ export function row(t, today, { showDay = true } = {}) {
     <button class="qcheck" data-act="todo-tick" data-id="${esc(t.id)}" aria-pressed="${done}" aria-label="${esc(t.title)}: ${done ? 'done' : 'not done yet'}">${icon('check')}</button>
     <button class="qbody todo-open" data-act="todo-edit" data-id="${esc(t.id)}" aria-label="Change ${esc(t.title)}">
       <span class="qtitle">${esc(t.title)}</span>
-      ${meta.length ? `<span class="qmeta${late ? ' late' : ''}">${esc(meta.join(' · '))}</span>` : ''}
+      ${meta.length ? `<span class="qmeta${late ? ' late' : ''}${!showDay && meta.length === 1 && t.time ? ' at' : ''}">${esc(meta.join(' · '))}</span>` : ''}
     </button>
     <button class="icon-btn small" data-act="todo-del" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}">${icon('close')}</button>
   </li>`;

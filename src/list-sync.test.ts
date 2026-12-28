@@ -73,7 +73,7 @@ afterEach(() => {
 async function pair() {
   const a = await device('laptop');
   a.S.addItem({ id: 'fund', title: 'Juniper fund', area: 'apply', day: '2027-01-14', next: 'Ask for a reference', url: 'https://example.com/juniper', notes: 'hidden notes' });
-  a.S.addItem({ id: 'acme', title: 'Acme data centre', area: 'trial', stage: 'waiting' });
+  a.S.addItem({ id: 'acme', title: 'Acme Library', area: 'trial', stage: 'waiting' });
   await a.SYNC.submit('up', { email: 'me@example.com', password: PW, password2: PW });
   const b = await device('phone');
   await b.SYNC.submit('in', { id: 'me@example.com', password: PW });
@@ -100,13 +100,13 @@ describe('your list and sync', () => {
     await on(a, async () => {
       a.S.removeTodo('fund');
       await a.SYNC.syncNow();
-      expect(titles(a.S)).toEqual(['Acme data centre', 'Harbour hackathon']);
+      expect(titles(a.S)).toEqual(['Acme Library', 'Harbour hackathon']);
       expect(a.S.state.todos.acme.stage).toBe('doing');
       expect(a.S.state.dismissed).toHaveProperty('find:imp-x');
     });
     await on(b, async () => {
       await b.SYNC.syncNow();
-      expect(titles(b.S)).toEqual(['Acme data centre', 'Harbour hackathon']);
+      expect(titles(b.S)).toEqual(['Acme Library', 'Harbour hackathon']);
     });
   });
 });

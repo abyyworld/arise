@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Today under the land (today-tidy.js): what has something in it today is on the page, the rest
+// Today under its list (today-tidy.js): what has something in it today is on the page, the rest
 // waits under More by its name, Arise says one thing at a time, and things to start are buttons that
 // do what their cards did.
 
@@ -17,26 +17,29 @@ function page({ left = '', right = '', land = true } = {}) {
 }
 const todo = (rows: string) => `<section class="panel" id="todoCard"><ul>${rows}</ul></section>`;
 const ROW = '<li class="qrow">Pay rent</li>';
+const work = (rows: string) => `<div id="todo">${rows}</div>`;
+const WORKOUT = '<section class="panel quest">Push day</section>';
 
 describe('Today, only what has something in it', () => {
-  it('keeps the day and the to-dos on the page, and the rest by name under More', () => {
+  it('keeps the day and the workout on the page, and the rest by name under More, the to-dos too: the list above says them', () => {
     page({
       left: '<section class="panel" id="sysmsg"></section><section class="panel" id="everydayCard"><ul><li class="money-row"></li><li class="money-row"></li></ul></section><div id="mealsCard"></div>',
-      right: `<div id="needsCard"></div><div id="todo"></div>${todo(ROW)}`,
+      right: `<div id="needsCard"></div>${work(WORKOUT)}${todo(ROW)}`,
     });
-    expect([...$('.cols')!.querySelectorAll('.panel')].map((p) => p.id)).toEqual(['dayCard', 'todoCard']);
+    expect([...$('.cols')!.querySelectorAll('.panel')].map((p) => p.id)).toEqual(['dayCard', '']);
+    expect($('.cols #todo .quest')).not.toBeNull();
     // Empty ones (meals, needs you) aren't named at all; one with things in it says how many.
-    expect(names()).toEqual(['Money and groceries2', 'From Arise']);
+    expect(names()).toEqual(['To do1', 'Money and groceries2', 'From Arise']);
     expect(($('.more-box') as HTMLDetailsElement).open).toBe(false);
   });
 
   it('brings a card onto the page when it gets something, and gives the day the whole width until then', async () => {
-    page({ right: todo('') });
-    expect($('.more-box #todoCard')).not.toBeNull();
+    page({ right: work('') });
+    expect($('.more-box #todo')).not.toBeNull();
     expect($('.cols')!.classList.contains('one')).toBe(true);
-    $('#todoCard')!.outerHTML = todo(ROW); // its module draws it again
+    $('#todo')!.outerHTML = work(WORKOUT); // its module draws it again
     await tick();
-    expect($('.cols #todoCard .qrow')).not.toBeNull();
+    expect($('.cols #todo .quest')).not.toBeNull();
     expect(names()).toEqual([]);
     expect($('.cols')!.classList.contains('one')).toBe(false);
   });

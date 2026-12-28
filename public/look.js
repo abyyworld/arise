@@ -16,7 +16,7 @@
     dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   } catch (e) {}
   var scheme = look === 'system' || look === 'dark' || (look === 'auto' && dark) ? 'dark' : 'light';
-  var color = look === 'system' ? '#040507' : scheme === 'dark' ? '#121110' : '#f5f4f0';
+  var color = look === 'system' ? '#040507' : scheme === 'dark' ? '#151b21' : '#eef0ec';
   var head = document.head;
   var add = function (name, content) {
     var m = document.createElement('meta');

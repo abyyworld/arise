@@ -228,6 +228,7 @@ function render() {
     else b.removeAttribute('aria-current');
   }
   VIEWS[view]();
+  if (view !== 'today' || isSystem()) FIRST.leaveFirst(); // the painting on Today gives back what it used
   join(app, view); // people, world and map; goals and trackers (joined.js)
   MOTION.arrived(view, app); // the menu's line, and a new screen's headline rising (motion.js)
   updateTimers();
@@ -235,8 +236,8 @@ function render() {
 
 // ---------- today
 
-// The Arise look starts with one thing to do next over the land of their last two weeks, and the box
-// to write in (first-ui.js). Under it, the day on the left (what Arise saw, how they feel if they
+// The Arise look starts with one thing to do next over a painting of a table by a window, the box to
+// write in, and the list on paper (first-ui.js). Under it, the day on the left (what Arise saw, how they feel if they
 // want to say, yesterday, the coach's message, a question, and what they keep track of) and what's to
 // do on the right (what needs them, the plan, the workout and quests, to-dos), then You lately, a
 // small line of level and streak, and what matters to them or the quote of the day. Only what has
@@ -249,7 +250,7 @@ function renderToday() {
   const day = [dayCard(k), ...(isSystem() ? [] : [lookHint()]), resumeBanner(), LIFE.recapSlot(), SYS.systemMessageCard(), EVERYDAY.briefCard(), EVERYDAY.reviewCard()];
   const things = [NEEDSUI.todayCard(), ...AHEAD.todayCards()];
   const asks = [PEOPLE.todayCard(), EVERYDAY.questionCard(), STUDY.todayCard()];
-  const todos = [`<div id="todo">${todo(k)}</div>`, TODOS.todoCard(k), LISTUI.todayCard()];
+  const todos = [`<div id="todo">${isSystem() ? todo(k) : training(k)}</div>`, isSystem() ? '' : `<div id="questsCard">${GOALS.questsCard(k)}</div>`, TODOS.todoCard(k), LISTUI.todayCard()];
   const keeps = [TRACKUI.todayCard(k), MEALS.mealsCard(), EVERYDAY.everydayCard(), journalNotifyCard(), installBanner()];
   const top = [FOCUSUI.bar(), PAUSEUI.todayCard()];
   // The Arise look: the day on the left, what to do on the right. The System look: everything in
@@ -285,14 +286,15 @@ function renderToday() {
 
 // What's still to do today: with the workout plan, its card first (with football at the bottom
 // for people who play), then the easy-week and weigh-in banners, then the quests.
-function todo(k) {
-  if (!S.workoutsOn()) return GOALS.questsCard(k);
+const todo = (k) => training(k) + GOALS.questsCard(k);
+function training(k) {
+  if (!S.workoutsOn()) return '';
   const planned = S.plannedFor(k);
   const sug = S.suggestedFor(k);
   const done = S.sessionsOn(k);
   const fb = S.state.football.length || S.state.profile?.obstacles?.includes('Sport or training') ? footballRow(k, planned, sug) : '';
   const card = done.length ? questDoneCard(done, fb) : sug === 'rest' ? restCard(k, fb) : questCard(sug, sug !== planned, fb);
-  return [card, easyBanner(k), weighInBanner(k), GOALS.questsCard(k)].join('');
+  return [card, easyBanner(k), weighInBanner(k)].join('');
 }
 
 // ---------- the day so far
@@ -391,7 +393,7 @@ function dayCard(k) {
       </div>`
     : '';
   return `<section class="panel glance day" id="dayCard">
-    <h2 class="day-date">${esc(fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
+    <h2 class="day-name">Today so far</h2>
     <div class="glance-top">
       ${ring}
       <div class="glance-body">

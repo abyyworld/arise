@@ -9,9 +9,11 @@ import { cleanUrl } from './lib/events';
 import { AREAS, AREA_IDS, STAGES, grouped, items, parseItem, stageName, stageOf, step, verbOf } from './lib/tracked';
 import * as IMP from './list-import-ui.js';
 import { onFinds } from './list-watch';
+import { saidItems } from './first-ui.js';
 import { moreBox } from './more.js';
 import { glide } from './motion.js';
 import { closeSheet, esc, icon, openSheet, toast } from './ui.js';
+import { isSystem } from './words';
 import './styles/list.css';
 
 export const VIEW = 'list';
@@ -36,10 +38,10 @@ function whenHTML(t) {
 
 const stageSelect = (t) => `<select class="ls-stage" data-ls-stage="${esc(t.id)}" aria-label="Where ${esc(t.title)} stands">${STAGES.map((s) => `<option value="${s}"${s === stageOf(t) ? ' selected' : ''}>${esc(stageName(t, s))}</option>`).join('')}</select>`;
 
-export function row(t, today = S.todayKey(), { showArea = true } = {}) {
+export function row(t, today = S.todayKey(), { showArea = true, next = false } = {}) {
   const said = t.done ? '' : dateWords(t, today);
   const line = [showArea ? AREAS[t.area].name : '', showArea ? lower(said) : said].filter(Boolean).join(', ');
-  return `<li class="ls-row${t.done ? ' done' : ''}" data-ls="${esc(t.id)}">
+  return `<li class="ls-row${t.done ? ' done' : ''}${next ? ' next' : ''}" data-ls="${esc(t.id)}">
     ${whenHTML(t)}
     <button class="ls-open" data-act="ls-open" data-id="${esc(t.id)}"><b>${esc(t.title)}</b>${line ? `<span>${esc(line)}</span>` : ''}${t.next && !t.done ? `<span class="ls-next">Next: ${esc(t.next)}</span>` : ''}</button>
     ${stageSelect(t)}
@@ -48,7 +50,11 @@ export function row(t, today = S.todayKey(), { showArea = true } = {}) {
 
 // ---------- the screen
 
-const group = (name, list) => (list.length ? `<section class="ls-group"><h2>${name}</h2><ul class="ls-rows">${list.map((t) => row(t, undefined, { showArea: !area })).join('')}</ul></section>` : '');
+// `next`: the id of the next one to do, its days in blue.
+const group = (name, list, next = '') => (list.length ? `<section class="ls-group"><h2>${name}</h2><ul class="ls-rows">${list.map((t) => row(t, undefined, { showArea: !area, next: t.id === next })).join('')}</ul></section>` : '');
+
+// The same one Today puts first, or the soonest.
+const nextOf = (dated) => [...saidItems()].find((id) => dated.some((t) => t.id === id)) ?? dated[0]?.id;
 
 function bodyHTML() {
   const all = items(S.state.todos);
@@ -61,13 +67,16 @@ function bodyHTML() {
   const chips = used.length > 1 ? `<nav class="seg ls-areas" aria-label="Area"><button data-act="ls-area" data-v=""${area ? '' : ' class="on" aria-current="true"'}>All</button>${used.map((a) => `<button data-act="ls-area" data-v="${a}"${a === area ? ' class="on" aria-current="true"' : ''}>${esc(AREAS[a].name)}</button>`).join('')}</nav>` : '';
   const open = g.dated.length + g.open.length + g.waiting.length;
   return `${chips}
-    ${open ? group('With a date', g.dated) + group('No date yet', g.open) + group('Waiting to hear', g.waiting) : '<p class="muted">Nothing open here.</p>'}
+    ${open ? group('With a date', g.dated, nextOf(g.dated)) + group('No date yet', g.open) + group('Waiting to hear', g.waiting) : '<p class="muted">Nothing open here.</p>'}
     ${g.finished.length ? moreBox('list', `<ul class="ls-rows">${g.finished.slice(0, 50).map((t) => row(t, undefined, { showArea: !area })).join('')}</ul>`, `Finished (${g.finished.length})`) : ''}`;
 }
 
 export function renderList(app) {
   picked = null;
   if (area && !items(S.state.todos).some((t) => t.area === area)) area = null;
+  const from = (inner) => `<div class="ls-from">${inner}</div>`;
+  const finds = `<span id="lsFinds">${IMP.findsLine()}</span>`;
+  const file = '<button class="link" type="button" data-act="li-open">Add from a file</button>'; // after the list in the Arise look
   app.innerHTML = `<header class="page-head"><div><h1 class="display">Your list</h1></div></header>
     <form class="ls-add" data-form="ls-add">
       <label class="sr-only" for="lsIn">Add something to your list</label>
@@ -76,8 +85,9 @@ export function renderList(app) {
       <p class="muted small" id="lsWhat" aria-live="polite"></p>
       <div class="chips" id="lsPick" role="group" aria-label="Area" hidden></div>
     </form>
-    <div class="ls-from"><span id="lsFinds">${IMP.findsLine()}</span><button class="link" type="button" data-act="li-open">Add from a file</button></div>
-    <div id="lsBody">${bodyHTML()}</div>`;
+    ${isSystem() ? from(finds + file) : from(finds)}
+    <div id="lsBody">${bodyHTML()}</div>
+    ${isSystem() ? '' : from(file)}`;
 }
 
 // ---------- on Today: what's due in the next two weeks

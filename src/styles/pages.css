@@ -1,31 +1,88 @@
-/* The new look on every screen but Today's top (first.css): plain snow, one left edge, no boxes.
-   Space and a thin line hold things together. Then Days, Me, Calendar and Coach. The System look
+/* The new look on every screen but Today's top (first.css): calm paper, one left edge, no boxes.
+   Space and a thin line hold things together, in the sizes of Today's list (first.css). Then
+   Days, Calendar, Me and Coach, and the sheets and first-run screens. The System look
    isn't touched. */
 
-/* ---------- every screen */
+/* ---------- the parts every screen, sheet and first-run screen is made of (sizes: first.css) */
 
-[data-theme='arise'] #app .panel {
-  padding: 26px 0 30px; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+[data-theme='arise'] #app { padding-left: var(--edge); padding-right: var(--edge); }
+[data-theme='arise'] #app .panel, [data-theme='arise'] #sheet .panel {
+  padding: 0 0 52px; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 [data-theme='arise'] #app .panel .panel { padding: 14px 0 0; }
-[data-theme='arise'] #app .panel-title { font: 560 1.25rem/1.25 var(--font-ui); letter-spacing: -0.02em; color: var(--text); }
-[data-theme='arise'] #app .panel-title > .i { display: none; }
-[data-theme='arise'] #app :is(.kicker, .label, .k) { font: 600 0.92rem/1.35 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-2); }
-[data-theme='arise'] #app .page-head { margin-bottom: 40px; padding: 0; }
-[data-theme='arise'] #app .page-head .kicker { display: none; }
-[data-theme='arise'] #app .page-head h1.display { font: 560 clamp(2.6rem, 5vw, 4.4rem)/1 var(--font-ui); letter-spacing: -0.045em; }
 [data-theme='arise'] #app > .cols, [data-theme='arise'] #app .cols { gap: 0 72px; }
 [data-theme='arise'] #app .col { gap: 0; align-content: start; }
-[data-theme='arise'] #app .btn.ghost { background: none; border: 0; border-radius: 0; padding-left: 0; padding-right: 0; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
-[data-theme='arise'] #app .btn.ghost .i { display: none; }
-[data-theme='arise'] #app .btn.ghost + .btn.ghost { margin-left: 12px; }
-@media (hover: hover) { [data-theme='arise'] #app .btn.ghost:hover { text-decoration-color: currentcolor; } }
-[data-theme='arise'] #app .seg { display: inline-flex; gap: 22px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-[data-theme='arise'] #app .seg button { flex: none; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text-2); font: 400 1rem/1 var(--font-ui); position: relative; }
-[data-theme='arise'] #app .seg button.on { background: none; box-shadow: none; color: var(--text); font-weight: 600; }
-[data-theme='arise'] #app .seg button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; background: var(--text); transform: scaleX(0); transform-origin: 0 50%; transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
-[data-theme='arise'] #app .seg button.on::after { transform: none; }
-[data-theme='arise'] #app :is(.small, small) { font-size: 0.92rem; }
+
+/* The top: a line of small words (where you are, the way back), the name, then one button. */
+[data-theme='arise'] #app .page-head { display: flex; flex-flow: row wrap; align-items: baseline; gap: 14px 24px; margin: 0 0 36px; padding: 44px 0 0; }
+[data-theme='arise'] #app .page-head > div:not(.head-btns) { flex: 1 1 100%; min-width: 0; }
+[data-theme='arise'] #app .page-head .kicker { display: none; }
+[data-theme='arise'] #app .page-head h1.display { margin: 0 0 0 -0.045em; font: var(--t-title); letter-spacing: -0.05em; overflow-wrap: anywhere; }
+[data-theme='arise'] #app .page-head > :is(.btn.ghost, .icon-btn) { order: -1; margin: 0; min-height: 44px; }
+[data-theme='arise'] #app .page-head:has(> :is(.btn.ghost, .icon-btn)) { padding-top: 0; gap: 0 24px; }
+[data-theme='arise'] #app .page-head > .icon-btn { margin-left: -12px; }
+[data-theme='arise'] #app .page-head > .btn.primary { margin-top: 6px; }
+@media (min-width: 960px) { [data-theme='arise'] #app .page-head { margin-bottom: 48px; padding-top: 0; } }
+
+/* A part's name, slanted over a line of ink, like After this on Today. */
+[data-theme='arise'] :is(#app, #sheet) .panel-title, [data-theme='arise'] #app :is(.ls-group h2, .cal-first-t) {
+  align-items: baseline; margin: 0 0 14px; padding: 0 0 8px; border-bottom: var(--rule); font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text);
+}
+[data-theme='arise'] :is(#app, #sheet) .panel-title > .i { display: none; }
+[data-theme='arise'] :is(#app, #sheet) .panel-title :is(button, a, .muted, .tag, .badge) { font-variation-settings: normal; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.kicker, .label, .k, legend, h3.sub, .sub) { font: 500 1rem/1.4 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-2); }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.small, small) { font-size: 0.94rem; line-height: 1.4; }
+
+/* One solid button; every other choice is underlined words. */
+[data-theme='arise'] .btn { border-radius: 3px; font: var(--t-act); letter-spacing: -0.01em; }
+[data-theme='arise'] .btn.primary { min-height: 54px; padding: 0 26px; background: var(--text); color: var(--bg); font-weight: 660; box-shadow: none; }
+[data-theme='arise'] .btn.small.primary { min-height: 48px; padding: 0 20px; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.btn:not(.primary, .tk-plus), .link) {
+  min-height: 44px; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; color: var(--text); font: var(--t-act); letter-spacing: 0;
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-decoration-color: var(--line-strong); text-underline-offset: 5px;
+}
+[data-theme='arise'] :is(#app, #sheet, #onboard) .btn.block:not(.primary) { width: fit-content; justify-content: flex-start; text-align: left; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) p .link { min-height: 0; font-size: inherit; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.btn:not(.primary), .link) .i:not(.voice *) { display: none; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.btn.danger:not(.primary), .link.danger) { color: var(--danger); text-decoration-color: currentcolor; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) .row { gap: 4px 22px; align-items: center; }
+@media (hover: hover) { [data-theme='arise'] :is(#app, #sheet, #onboard) :is(.btn:not(.primary), .link):not(:disabled):hover { background: none; filter: none; text-decoration-color: currentcolor; } }
+[data-theme='arise'] .icon-btn { background: none; color: var(--text); }
+/* 44 px to press, as far as a finger is concerned. */
+[data-theme='arise'] :is(#app, #sheet, #onboard) .icon-btn.small { width: 44px; height: 44px; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(summary, .qbody) { min-height: 44px; }
+[data-theme='arise'] #app .page-head > .icon-btn:first-child { margin-left: -13px; } /* the arrow itself on the page's edge */
+
+/* What you write on is a line, as in Write anything. */
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'], .reps), select, textarea):not(.table *, .chat-input *, .life-search *, .qamount *, .set *, .ls-stage) {
+  width: 100%; min-height: 48px; padding: 11px 0; border: 0; border-bottom: var(--rule); border-radius: 0; background-color: transparent; box-shadow: none; color: var(--text); font: 400 1.06rem/1.4 var(--font-ui); letter-spacing: -0.005em;
+}
+[data-theme='arise'] :is(#app, #sheet, #onboard) select:not(.ls-stage) { padding-right: 34px !important; background-position: calc(100% - 9px) 50%, calc(100% - 4px) 50%; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(input, select, textarea)::placeholder { color: var(--muted); opacity: 1; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'], .reps), select, textarea):not(.table *, .chat-input *, .ls-stage):focus { outline: none; box-shadow: 0 2px 0 0 var(--text); }
+[data-theme='arise'] :is(#app, #sheet, #onboard) .field { gap: 0; margin-bottom: 18px; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) .field .k { color: var(--text-2); }
+
+/* Choices in a row: words, the chosen one with a line of ink under it. */
+[data-theme='arise'] :is(#app, #sheet) .seg { display: inline-flex; max-width: 100%; gap: 0 24px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+[data-theme='arise'] :is(#app, #sheet) .seg button { flex: none; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text-2); font: 400 1.02rem/1 var(--font-ui); position: relative; }
+[data-theme='arise'] :is(#app, #sheet) .seg button.on { background: none; box-shadow: none; color: var(--text); font-weight: 640; }
+[data-theme='arise'] :is(#app, #sheet) .seg button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; background: var(--text); transform: scaleX(0); transform-origin: 0 50%; transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+[data-theme='arise'] :is(#app, #sheet) .seg button.on::after { transform: none; }
+[data-theme='arise'] .chip { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 3px; background: none; box-shadow: inset 0 0 0 1px var(--line-strong); font: 500 1rem/1.25 var(--font-ui); }
+[data-theme='arise'] .chip.on { background: var(--text); color: var(--bg); box-shadow: none; font-weight: 600; }
+
+/* Things in a list: a line between them, never a box round each. */
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.people-list, .people-dates, .people-found, .people-hidden ul, .pm-list, .pm-visits, .mn-list, .tk-list, .tk-entries, .tk-items, .ahead-list, .ahead-warns, .dec-list, .dec-opts, .file-list, .changes, .ob-points, .ob-connect, .engines, .fact-list) { gap: 0; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.people-row, .people-found li, .people-hidden li, .people-dates li, .pm-row, .pm-visits li, .mn-row, .tk-list li, .tk-entries li, .tk-items li, .ahead-row, .ahead-w, .dec-opt, .dec-row, .file-row, .folder-row, .plan-row, .engine, .way, .hub-sec .engines > .panel, .changes li, .ob-points li, .ob-conn, .ob-connect > .panel, .fact) {
+  min-height: 56px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none;
+}
+[data-theme='arise'] :is(#app, #sheet) .tk-open { padding: 0; border: 0; border-radius: 0; }
+[data-theme='arise'] :is(#app, #sheet) :is(.people-row, .pm-row, .mn-row, .tk-open, .file-row-text, .folder-row) > b, [data-theme='arise'] :is(#app, #sheet) :is(.dec-q, .dec-name, .ahead-title) { font: var(--t-name); letter-spacing: -0.014em; }
+[data-theme='arise'] :is(#app, #sheet, #onboard) :is(.engine.on, .way:has(input:checked), .plan-row.on, .people-row.due, .dec-opt.picked, .ahead-row.hard) { padding-left: 14px; box-shadow: inset 3px 0 0 var(--text); }
+[data-theme='arise'] :is(#app, #sheet) :is(.measure, .body-stats > div, .share-stats > div, .stat, .life-cell, .qedit, .ai-reply, .alert, .pv-workout, .tile, .file-suggest, .files-naming, .setup-item) { padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+[data-theme='arise'] :is(#app, #sheet) :is(.measure, .tile, .stat, .body-stats > div, .share-stats > div) :is(b, .v) { font: var(--t-day); letter-spacing: -0.045em; }
+[data-theme='arise'] :is(.tag, .badge, .pill, .chip-less, .tag-sys) { padding: 0; border: 0; border-radius: 0; background: none; font: 500 0.94rem/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-2); }
 #ridgeName { position: fixed; left: 0; top: 0; z-index: 5; padding: 6px 10px; border-radius: 6px; background: #10222e; color: #f4f8fa; font: 560 0.95rem/1 Geologica, system-ui, sans-serif; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 120ms ease-out; }
 #ridgeName.on { opacity: 1; }
 
@@ -38,26 +95,26 @@
   [data-theme='arise'] #app .days-cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
 }
 [data-theme='arise'] body[data-view='days'] { overflow-x: clip; }
-[data-theme='arise'] body[data-view='days'] #app { padding-left: var(--edge); padding-right: var(--edge); }
-.first.days { height: 86vh; height: 86svh; min-height: 560px; margin-bottom: 8px; }
+.first.days { height: 86vh; height: 86svh; min-height: 560px; margin-bottom: 0; }
+[data-theme='arise'] .first.days .first-title { font: var(--t-title); letter-spacing: -0.05em; }
 .first.days .first-say { top: 100px; max-width: 1000px; }
 .first.days .first-why { max-width: 50em; margin-top: 14px; font-size: clamp(1.05rem, 1.35vw, 1.2rem); min-height: 2.7em; }
 .first.days .first-do { margin-top: 18px; }
+.first.days .land { height: calc(100% - 2px); } /* its last line never shows on a height that isn't whole */
 @media (max-width: 959px) {
   [data-theme='arise'] body[data-view='days'] #app { padding-top: 0; }
-  .first.days { height: 80svh; min-height: 560px; }
+  .first.days { height: 78svh; min-height: 540px; margin-bottom: -28px; }
   .first.days .first-say { top: calc(var(--safe-t) + 44px); }
 }
-[data-theme='arise'] #app .days-read, [data-theme='arise'] #app .days-find { border-top: 0; }
 [data-theme='arise'] #app .days-read .life-panes { margin: 0 0 22px; }
 [data-theme='arise'] #app #lifeDay.said .journal-intro { display: none; }
 [data-theme='arise'] #app .journal-intro { font: 400 clamp(1.2rem, 1.6vw, 1.4rem)/1.5 var(--font-ui); letter-spacing: -0.01em; }
-[data-theme='arise'] #app .journal-part { padding-top: 22px; margin-top: 8px; }
-[data-theme='arise'] #app .journal-part-name { font: 560 1.25rem/1.2 var(--font-ui); letter-spacing: -0.02em; color: var(--text); }
-[data-theme='arise'] #app .journal-lines li { padding: 5px 0; font-size: 1.06rem; }
-[data-theme='arise'] #app .journal-lines time { font-size: 1rem; color: var(--text-2); }
+[data-theme='arise'] #app .journal-part { padding-top: 0; margin-top: 18px; border-top: 0; }
+[data-theme='arise'] #app .journal-part-name { padding-bottom: 8px; border-bottom: var(--rule); font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
+[data-theme='arise'] #app .journal-lines li { padding: 7px 0; font-size: 1.06rem; line-height: 1.4; }
+[data-theme='arise'] #app .journal-lines time { font: 640 1.06rem/1.4 var(--font-ui); letter-spacing: -0.02em; color: var(--text); }
 [data-theme='arise'] #app .journal-own { padding: 0; border: 0; border-radius: 0; background: none; }
-[data-theme='arise'] #app .journal-own-k { color: var(--text-2); font: 600 0.92rem/1.35 var(--font-ui); letter-spacing: 0; text-transform: none; }
+[data-theme='arise'] #app .journal-own-k { color: var(--text-2); font: 500 1rem/1.4 var(--font-ui); letter-spacing: 0; text-transform: none; }
 [data-theme='arise'] #app .journal-own p:not(.journal-own-k) { font-size: 1.2rem; line-height: 1.45; }
 [data-theme='arise'] #app .journal-ask { display: none; } /* the button on the land asks already */
 [data-theme='arise'] #app .life-search { gap: 0; border-bottom: 1.5px solid var(--text); }
@@ -65,7 +122,7 @@
 [data-theme='arise'] #app .life-search input::placeholder { color: var(--text-2); opacity: 1; }
 [data-theme='arise'] #app .life-search .send { background: none; color: var(--text); border: 0; box-shadow: none; }
 [data-theme='arise'] #app .days-date { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0 0 26px; }
-[data-theme='arise'] #app .days-date input { min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; background: none; color: var(--text); font: 400 1rem/1 var(--font-ui); }
+[data-theme='arise'] #app .days-date input { width: auto; }
 [data-theme='arise'] #app .days-links { list-style: none; margin: 0; padding: 0; }
 [data-theme='arise'] #app .days-links li + li { border-top: 1px solid var(--line); }
 [data-theme='arise'] #app .days-links button { display: grid; gap: 4px; width: 100%; padding: 16px 0; border: 0; background: none; text-align: left; color: var(--text); font: 400 1rem/1.3 var(--font-ui); cursor: pointer; }
@@ -73,8 +130,8 @@
 [data-theme='arise'] #app .days-links small { color: var(--text-2); font-size: 0.95rem; }
 @media (hover: hover) { [data-theme='arise'] #app .days-links button:hover b { text-decoration: underline; text-underline-offset: 5px; } }
 [data-theme='arise'] #app #lifeCal { padding-bottom: 14px; }
-[data-theme='arise'] #app #lifeCal .cal-title { flex: 1 1 0; font: 560 1.25rem/1.2 var(--font-ui); letter-spacing: -0.02em; }
-[data-theme='arise'] #app #lifeCal .cal-day { border: 0; border-radius: 4px; box-shadow: none; }
+[data-theme='arise'] #app #lifeCal .cal-title { flex: 1 1 0; font: var(--t-name); font-size: 1.36rem; letter-spacing: -0.02em; }
+[data-theme='arise'] #app #lifeCal .cal-day { min-height: 44px; border: 0; border-radius: 4px; box-shadow: none; }
 [data-theme='arise'] #app #lifeCal .cal-day.today .cal-n { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--now); color: #10222e; }
 
 @media (prefers-reduced-motion: reduce) { [data-theme='arise'] #app .seg button::after, #ridgeName { transition: none; } }
@@ -82,38 +139,36 @@
 
 /* ---------- Calendar */
 
-[data-theme='arise'] .cal-top { display: grid; gap: 36px 72px; padding: 8px 0 44px; }
+[data-theme='arise'] .cal-top { display: grid; gap: 40px 72px; padding: 0 0 52px; }
 @media (min-width: 900px) { [data-theme='arise'] .cal-top:has(.cal-first) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
 [data-theme='arise'] #calFirst:empty { display: none; }
-[data-theme='arise'] .cal-say { margin: 0; max-width: 18em; font: 560 clamp(2.5rem, 5.4vw, 5rem)/1 var(--font-ui); letter-spacing: -0.045em; text-wrap: balance; overflow-wrap: anywhere; }
-[data-theme='arise'] .cal-say.long { font-size: clamp(2rem, 3.8vw, 3.4rem); line-height: 1.06; }
-[data-theme='arise'] .cal-here { margin: 0 0 20px; }
+[data-theme='arise'] #app .cal-say { margin: 0 0 0 -0.045em; max-width: 14em; font: var(--t-say); letter-spacing: -0.05em; text-wrap: balance; overflow-wrap: anywhere; }
+[data-theme='arise'] #app .cal-say.long { font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem); line-height: 1.03; }
+[data-theme='arise'] .cal-here { margin: 0; }
 [data-theme='arise'] .cal-here button { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-height: 44px; padding: 0; border: 0; background: none; font: 400 1.05rem/1.4 var(--font-ui); color: var(--text-2); cursor: pointer; text-align: left; }
 [data-theme='arise'] .cal-here b { font-weight: 560; color: var(--text); }
 [data-theme='arise'] .cal-here time { font-variant-numeric: tabular-nums; color: var(--text); }
-[data-theme='arise'] .cal-what small { font-size: 0.95rem; color: var(--text-2); }
-[data-theme='arise'] .cal-then { margin: 18px 0 0; max-width: 46em; min-height: 1.5em; font-size: clamp(1.05rem, 1.35vw, 1.2rem); line-height: 1.5; color: var(--text); }
+[data-theme='arise'] .cal-what small { font: var(--t-small); letter-spacing: 0; color: var(--text-2); }
+[data-theme='arise'] :is(.cal-then, .me-top .cal-then) { margin: 12px 0 0; max-width: 34em; font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
 [data-theme='arise'] .cal-top .first-do { margin-top: 22px; }
-[data-theme='arise'] .cal-first-t { margin: 0; font: 560 1.25rem/1.2 var(--font-ui); letter-spacing: -0.02em; }
-[data-theme='arise'] .cal-first { list-style: none; margin: 10px 0 0; padding: 0; }
-[data-theme='arise'] .cal-first li { display: grid; grid-template-columns: 2.1em auto 1fr auto; align-items: baseline; gap: 0 10px; padding: 12px 0; border-top: 1px solid var(--line); }
-[data-theme='arise'] .cal-first li > b { grid-column: span 1; font: 560 2rem/1 var(--font-ui); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-[data-theme='arise'] .cal-first li > small { width: 2.6em; color: var(--text-2); font-size: 0.95rem; }
-[data-theme='arise'] .cal-first li > b:has(+ .cal-first-w) { grid-column: span 2; font-size: 1.25rem; letter-spacing: -0.02em; width: 5.6rem; }
-[data-theme='arise'] .cal-first-w { display: grid; gap: 4px; font-size: 1.1rem; min-width: 0; overflow-wrap: anywhere; }
-[data-theme='arise'] .cal-first-w small { color: var(--text-2); font-size: 0.95rem; }
-[data-theme='arise'] .cal-first button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: 400 1rem/1 var(--font-ui); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 6px; cursor: pointer; }
+[data-theme='arise'] .cal-first { list-style: none; margin: -14px 0 0; padding: 0; }
+/* What it is on the left, its day big on the right with Done under it: the same row as Your list. */
+[data-theme='arise'] .cal-first li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 0 6px; padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
+[data-theme='arise'] .cal-first-w { grid-area: 1 / 1 / 3 / 2; display: grid; gap: 3px; min-width: 0; padding-right: 10px; font: var(--t-name); letter-spacing: -0.014em; overflow-wrap: anywhere; }
+[data-theme='arise'] .cal-first-w small { color: var(--text-2); font: var(--t-small); letter-spacing: 0; }
+[data-theme='arise'] .cal-first li > b { grid-area: 1 / 2; font: var(--t-day); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-theme='arise'] .cal-first li > b:has(+ .cal-first-w) { grid-column: 2 / 4; justify-self: end; }
+[data-theme='arise'] .cal-first li > small { grid-area: 1 / 3; color: var(--text-2); font: var(--t-small); }
+[data-theme='arise'] .cal-first li > button { grid-area: 2 / 2 / 3 / 4; justify-self: end; }
+[data-theme='arise'] .cal-first button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: var(--t-act); text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1.5px; text-underline-offset: 5px; cursor: pointer; }
 
-[data-theme='arise'] body[data-view='calendar'] #app { max-width: none; padding-left: var(--edge); padding-right: var(--edge); }
-[data-theme='arise'] #app .cal-bar .btn.ghost { font-weight: 400; font-size: 1rem; }
-[data-theme='arise'] #app .cal-bar { align-items: baseline; margin: 0; padding: 18px 0 6px; border-top: 1.5px solid var(--text); gap: 6px 28px; }
-[data-theme='arise'] #app .cal-bar .cal-title { flex: 1 1 8em; font: 560 clamp(1.5rem, 2.4vw, 2rem)/1.1 var(--font-ui); letter-spacing: -0.035em; }
+[data-theme='arise'] #app .cal-bar { align-items: baseline; margin: 0; padding: 0 0 14px; gap: 6px 28px; }
+[data-theme='arise'] #app .cal-bar .cal-title { flex: 1 1 8em; font: 780 clamp(1.9rem, 1.5rem + 1.4vw, 2.7rem)/1.05 var(--font-ui); letter-spacing: -0.045em; }
 [data-theme='arise'] #app .cal-bar .btn.primary { display: none; } /* New event is at the top */
 [data-theme='arise'] #app .cal-nav .icon-btn { background: none; color: var(--text); }
 [data-theme='arise'] #app .cal-filters { gap: 4px 22px; flex-wrap: wrap; overflow: visible; padding: 0 0 22px; }
 [data-theme='arise'] #app .cal-chip { min-height: 36px; padding: 0; border: 0; border-radius: 0; font-size: 0.95rem; color: var(--text-2); }
 [data-theme='arise'] #app .cal-sw { width: 3px; height: 15px; border-radius: 0; }
-[data-theme='arise'] #calBody > .panel, [data-theme='arise'] #calBody .cols .panel { border-top: 0; padding-top: 0; }
 
 [data-theme='arise'] .cal-month-grid { gap: 0; }
 [data-theme='arise'] .cal-month-grid .cal-name { padding: 0 0 10px; text-align: center; font: 400 0.92rem/1 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-2); }
@@ -145,10 +200,11 @@
 [data-theme='arise'] .cal-mini.long.go time { color: transparent; }
 [data-theme='arise'] .cal-more { padding: 0; margin-left: 15px; width: auto; font: 400 0.875rem/1.4 var(--font-ui); color: var(--text-2); }
 
-[data-theme='arise'] #calDay .panel-title { font-size: 1.5rem; letter-spacing: -0.035em; }
-[data-theme='arise'] .cal-item { min-height: 44px; padding: 10px 0 10px 12px; border: 0; border-radius: 0; background: none; box-shadow: inset 2px 0 0 var(--ev, var(--text)); color: var(--text); font-size: 1.05rem; }
-[data-theme='arise'] .cal-when { font-size: 1rem; color: var(--text-2); min-width: 3.2em; }
-[data-theme='arise'] .cal-list { gap: 8px; }
+[data-theme='arise'] .cal-item { align-items: center; gap: 14px; min-height: 60px; padding: 8px 0 8px 14px; border: 0; border-radius: 0; background: none; box-shadow: inset 3px 0 0 var(--ev, var(--text)); color: var(--text); }
+[data-theme='arise'] .cal-what { flex: 1 1 0; font: var(--t-name); letter-spacing: -0.014em; }
+[data-theme='arise'] .cal-when { order: 2; font: var(--t-day); font-size: 1.36rem; letter-spacing: -0.045em; color: var(--text); }
+[data-theme='arise'] .cal-when.all { font: var(--t-small); letter-spacing: 0; color: var(--text-2); }
+[data-theme='arise'] .cal-list { gap: 10px; margin: 0 0 14px; }
 @media (hover: hover) { [data-theme='arise'] .cal-item:hover .cal-what { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } }
 
 [data-theme='arise'] .cal-time { padding: 0; }
@@ -159,15 +215,16 @@
 [data-theme='arise'] .cal-hours-grid { grid-template-columns: 56px repeat(var(--days), minmax(0, 1fr)); }
 [data-theme='arise'] .cal-hl { right: auto; left: 0; }
 [data-theme='arise'] .cal-col.today { background: color-mix(in srgb, var(--text) 4%, transparent); }
-[data-theme='arise'] .cal-ad .cal-item, [data-theme='arise'] .cal-block .cal-item { min-height: 0; padding: 4px 8px 4px 10px; border-radius: 3px; background: color-mix(in srgb, var(--ev) 17%, var(--bg)); box-shadow: inset 3px 0 0 var(--ev); font-size: 0.92rem; line-height: 1.25; }
-[data-theme='arise'] .cal-block .cal-when { font-size: 0.875rem; min-width: 0; color: var(--text-2); }
+[data-theme='arise'] :is(.cal-ad, .cal-block) .cal-item { align-items: baseline; min-height: 0; padding: 4px 8px 4px 10px; border-radius: 3px; background: color-mix(in srgb, var(--ev) 17%, var(--bg)); box-shadow: inset 3px 0 0 var(--ev); line-height: 1.25; }
+[data-theme='arise'] :is(.cal-ad, .cal-block) .cal-what { flex: 0 1 auto; font: 560 0.92rem/1.25 var(--font-ui); letter-spacing: 0; }
+[data-theme='arise'] .cal-block .cal-when { font: 400 0.875rem/1.25 var(--font-ui); letter-spacing: 0; min-width: 0; color: var(--text-2); }
 [data-theme='arise'] .cal-now { height: 0; border-top: 2px solid var(--text); }
 [data-theme='arise'] .cal-now::before { content: ''; position: absolute; left: -7px; top: -8px; width: 14px; height: 14px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 2px var(--text); }
 [data-theme='arise'] .cal-agenda-day { display: grid; grid-template-columns: minmax(7em, 15em) 1fr; gap: 0 32px; padding: 18px 0; border-top: 1px solid var(--line); }
 [data-theme='arise'] .cal-agenda-day + .cal-agenda-day { margin: 0; }
 [data-theme='arise'] .cal-agenda-day h3 { padding-top: 8px; }
-[data-theme='arise'] .cal-ongoing h3.label { font: 560 1.15rem/1.3 var(--font-ui); letter-spacing: -0.02em; color: var(--text); }
-[data-theme='arise'] .cal-agenda-day h3 .link { font: 560 1.15rem/1.3 var(--font-ui); letter-spacing: -0.02em; color: var(--text); text-align: left; text-decoration: none; }
+[data-theme='arise'] #app .cal-ongoing h3.label { font: var(--t-name); letter-spacing: -0.02em; color: var(--text); }
+[data-theme='arise'] #app .cal-agenda-day h3 .link { font: var(--t-name); letter-spacing: -0.02em; text-align: left; text-decoration: none; }
 [data-theme='arise'] .cal-agenda-day .cal-list { margin: 0; }
 @media (max-width: 620px) { [data-theme='arise'] .cal-agenda-day { grid-template-columns: 1fr; } }
 @media (max-width: 620px) {
@@ -209,17 +266,16 @@
 
 /* ---------- Me */
 
-[data-theme='arise'] body[data-view='progress'] #app { max-width: none; padding-left: var(--edge); padding-right: var(--edge); }
 [data-theme='arise'] body[data-view='progress'] #app > .page-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-[data-theme='arise'] .me-top { padding: 8px 0 20px; }
-[data-theme='arise'] .me-say { margin: 0; max-width: 15em; font: 560 clamp(2.5rem, 5.4vw, 5rem)/1 var(--font-ui); letter-spacing: -0.045em; text-wrap: balance; }
+[data-theme='arise'] .me-top { padding: 0 0 20px; }
+[data-theme='arise'] #app .me-say { margin: 0 0 0 -0.045em; max-width: 14em; font: var(--t-say); letter-spacing: -0.05em; text-wrap: balance; }
 [data-theme='arise'] #app #youWeek { margin-top: 48px; padding: 0 0 8px; border-top: 0; }
 [data-theme='arise'] #app #youWeek .panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [data-theme='arise'] #app #youWeek .week-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 52px 48px; align-items: start; margin: 0; }
 [data-theme='arise'] #app #youWeek .week-stats > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0; border: 0; background: none; text-align: left; min-width: 0; }
-[data-theme='arise'] #app #youWeek .week-stats .k { color: var(--text); font: 400 1rem/1.2 var(--font-ui); }
-[data-theme='arise'] #app #youWeek .week-stats b { font: 560 clamp(1.7rem, 2.5vw, 2.4rem)/1.05 var(--font-ui); letter-spacing: -0.04em; color: var(--text); font-variant-numeric: tabular-nums; }
-[data-theme='arise'] #app #youWeek .week-stats b small { font-size: 0.5em; letter-spacing: -0.01em; color: var(--text); }
+[data-theme='arise'] #app #youWeek .week-stats .k { color: var(--text); font: 400 1.02rem/1.2 var(--font-ui); }
+[data-theme='arise'] #app #youWeek .week-stats b { font: 780 clamp(1.8rem, 1.45rem + 1.3vw, 2.6rem)/1.05 var(--font-ui); letter-spacing: -0.045em; color: var(--text); font-variant-numeric: tabular-nums; }
+[data-theme='arise'] #app #youWeek .week-stats b small { font-size: 0.5em; font-weight: 640; letter-spacing: -0.01em; color: var(--text); }
 [data-theme='arise'] #app #youWeek .week-stats .s { color: var(--text-2); font-size: 0.95rem; line-height: 1.35; }
 [data-theme='arise'] #app #youWeek > p { margin-top: 26px; font-size: 0.95rem; color: var(--text-2); }
 .ridge-key { margin: 0 0 28px; font-size: 0.95rem; color: var(--text-2); }
@@ -232,9 +288,11 @@
 @media (max-width: 620px) { [data-theme='arise'] #app .life-areas .area-head .k { min-width: 8.4em; } [data-theme='arise'] #app #youWeek .week-stats { grid-template-columns: 1fr 1fr; gap: 36px 24px; } .ridge { height: 56px; } }
 
 [data-theme='arise'] #app .about-you .panel-title { display: none; }
-[data-theme='arise'] #app .about-you .about-name { font: 560 clamp(1.7rem, 2.6vw, 2.4rem)/1.05 var(--font-ui); letter-spacing: -0.04em; margin-bottom: 16px; }
+[data-theme='arise'] #app #aboutYou { padding-bottom: 36px; }
+[data-theme='arise'] #app .me-game { margin: 18px 0 0; text-align: left; }
+[data-theme='arise'] #app .about-you .about-name { font: var(--t-name); font-size: 1.36rem; letter-spacing: -0.02em; margin-bottom: 14px; }
 [data-theme='arise'] #app .about-facts { padding: 0; list-style: none; gap: 8px; font-size: 1.1rem; line-height: 1.45; }
-[data-theme='arise'] #app .life-areas .area-head .k { min-width: 10em; font-size: 1.1rem; font-weight: 560; color: var(--text); }
+[data-theme='arise'] #app .life-areas .area-head .k { min-width: 10em; font: var(--t-name); letter-spacing: -0.014em; color: var(--text); }
 [data-theme='arise'] #app .life-rows.life-areas li { padding: 14px 0; }
 [data-theme='arise'] #app .area-trend { font-size: 0.95rem; font-weight: 400; color: var(--text-2); }
 [data-theme='arise'] #app .area-trend.down { color: var(--text); font-weight: 560; }
@@ -244,68 +302,56 @@
 [data-theme='arise'] #app .noticed-list { gap: 18px; font-size: 1.1rem; line-height: 1.45; }
 [data-theme='arise'] #app .log-list li { padding: 12px 0; }
 
-/* The ways to other places: a name, what it is, and the word that opens it. */
-[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel { padding: 20px 0 22px; }
-[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel .panel-title { margin: 0 0 6px; font-size: 1.15rem; }
-[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel p { margin: 0 0 6px; font-size: 1rem; line-height: 1.45; }
-[data-theme='arise'] body[data-view='progress'] #app .col:last-child .panel .row { gap: 22px; }
-[data-theme='arise'] body[data-view='progress'] #app .col:last-child .btn.small { min-height: 44px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; color: var(--text); font: 400 1rem/1 var(--font-ui); text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
-[data-theme='arise'] body[data-view='progress'] #app .col:last-child .btn .i { display: none; }
-@media (hover: hover) { [data-theme='arise'] body[data-view='progress'] #app .col:last-child .btn.small:hover { text-decoration-color: currentcolor; } }
-
 /* ---------- Coach: a page to think on, not a chat window */
 
-[data-theme='arise'] body[data-view='coach'] #app { max-width: none; padding-left: var(--edge); padding-right: var(--edge); }
-[data-theme='arise'] body[data-view='coach'] #app > .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin: 0 0 30px; }
-[data-theme='arise'] body[data-view='coach'] #app .page-head > div:first-child { display: block; }
-[data-theme='arise'] body[data-view='coach'] #app .page-head .kicker { display: block; margin: 0; font-weight: 400; font-size: 1rem; }
+[data-theme='arise'] body[data-view='coach'] #app > .page-head { flex-wrap: nowrap; justify-content: space-between; margin: 0; padding: 0; }
+[data-theme='arise'] body[data-view='coach'] #app .page-head > div:first-child { flex: 0 1 auto; }
+[data-theme='arise'] body[data-view='coach'] #app .page-head .kicker { display: block; margin: 0; }
 [data-theme='arise'] body[data-view='coach'] #app .page-head h1.display { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [data-theme='arise'] body[data-view='coach'] #app .head-btns { display: flex; gap: 24px; }
-[data-theme='arise'] body[data-view='coach'] #app .head-btns .btn { margin: 0; font-weight: 400; font-size: 1rem; }
 [data-theme='arise'] body[data-view='coach'] #app > .banner:not(.resume) { display: none; } /* Today says this */
-[data-theme='arise'] .coach-say { margin: 0; font: 560 clamp(2.8rem, 6.4vw, 6rem)/0.98 var(--font-ui); letter-spacing: -0.05em; text-wrap: balance; color: var(--text); }
+[data-theme='arise'] #app .coach-say { margin: 0 0 0 -0.045em; font: var(--t-say); letter-spacing: -0.05em; text-wrap: balance; color: var(--text); }
 [data-theme='arise'] #app .chat { padding: 0; border: 0; overflow: visible; }
 [data-theme='arise'] #app .chat .sys-line { display: none; }
-[data-theme='arise'] #app .chat-name { padding: 0 0 22px; border: 0; font: 560 clamp(1.5rem, 2.4vw, 2rem)/1.15 var(--font-ui); letter-spacing: -0.035em; white-space: normal; }
+[data-theme='arise'] #app .chat-name { padding: 0 0 22px; border: 0; font: var(--t-aside); font-variation-settings: var(--slant); white-space: normal; }
 [data-theme='arise'] #app .chat-name.auto { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); } /* the first question says it */
 [data-theme='arise'] #app .chat-log { display: block; min-height: 0; max-height: none; padding: 0; overflow: visible; }
 [data-theme='arise'] #app .chat-empty { margin: 0; padding: 0; color: var(--text); }
-[data-theme='arise'] #app .chat-empty p:not(.sys-line) { max-width: 48em; margin: 20px 0 0; color: var(--text-2); font-size: 1.05rem; line-height: 1.5; }
+[data-theme='arise'] #app .chat-empty p:not(.sys-line) { max-width: 34em; margin: 12px 0 0; font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
 [data-theme='arise'] #app .chat-empty .btn[data-act='ai-how'] { display: none; } /* the first question below */
 [data-theme='arise'] #app .msg { display: block; }
 [data-theme='arise'] #app .bubble { max-width: 44em; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: 1.12rem; line-height: 1.6; letter-spacing: -0.005em; }
 [data-theme='arise'] #app .msg.user { margin: 44px 0 14px; padding-top: 26px; border-top: 1px solid var(--line); }
 [data-theme='arise'] #app .msg.user:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-[data-theme='arise'] #app .msg.user .bubble { max-width: 34em; background: none; color: var(--text); font-size: 1.35rem; font-weight: 560; line-height: 1.35; letter-spacing: -0.02em; }
+[data-theme='arise'] #app .msg.user .bubble { max-width: 34em; background: none; color: var(--text); font: 780 clamp(1.5rem, 1.3rem + 0.9vw, 2rem)/1.15 var(--font-ui); letter-spacing: -0.04em; }
 [data-theme='arise'] #app .msg.ai.err .bubble { background: none; color: var(--danger); }
 [data-theme='arise'] #app .bubble :is(ul, ol) { padding-left: 1.2em; margin: 0 0 12px; }
 [data-theme='arise'] #app .bubble p { margin: 0 0 14px; }
-[data-theme='arise'] #app .chat-input { position: sticky; bottom: 0; z-index: 2; align-items: center; margin-top: 30px; padding: 0; border-top: 1.5px solid var(--text); background: var(--bg); }
-[data-theme='arise'] #app .chat-input textarea { min-height: 76px; padding: 24px 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); font: 400 clamp(1.15rem, 1.7vw, 1.45rem)/1.3 var(--font-ui); letter-spacing: -0.015em; }
+[data-theme='arise'] #app .chat-input { position: sticky; bottom: 0; z-index: 2; align-items: center; margin-top: 30px; padding: 0; border-top: 0; border-bottom: var(--rule); background: var(--bg); }
+[data-theme='arise'] #app .chat-input textarea { min-height: 62px; padding: 19px 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); font: 400 1.16rem/1.35 var(--font-ui); letter-spacing: -0.01em; }
 [data-theme='arise'] #app .chat-input textarea::placeholder { color: var(--text-2); opacity: 1; }
-[data-theme='arise'] #app .chat-input .icon-btn { width: 52px; height: 52px; border-radius: var(--radius); }
+[data-theme='arise'] #app .chat-input textarea:disabled { min-height: 76px; }
+[data-theme='arise'] #app .chat-input .icon-btn { width: 48px; height: 48px; border-radius: 3px; }
 [data-theme='arise'] #app .chat-input .send { background: var(--text); color: var(--bg); }
 [data-theme='arise'] #app .chat-input .stop { background: none; color: var(--text); }
-@media (max-width: 959px) { [data-theme='arise'] #app .chat-input { bottom: calc(max(8px, var(--safe-b)) + 50px); } }
-[data-theme='arise'] #app .fresh .chat-input:has(textarea:disabled) { display: none; } /* the AI is off: the button above turns it on */
-[data-theme='arise'] #app .chat-empty p:not(.sys-line) ~ p .link { display: inline-flex; align-items: center; min-height: 52px; margin-top: 14px; padding: 0 22px; border-radius: var(--radius); background: var(--text); color: var(--bg); font: 560 1.05rem/1 var(--font-ui); text-decoration: none; }
+@media (max-width: 959px) { [data-theme='arise'] #app .chat-input { bottom: var(--foot); } }
+[data-theme='arise'] #app .fresh:has(.chat-input textarea:disabled) :is(.chat-input, .panel:has(> .quick)) { display: none; } /* the AI is off: the button above turns it on */
+[data-theme='arise'] #app .chat-empty p:not(.sys-line) ~ p { font: 400 1rem/1.4 var(--font-ui); color: var(--text-2); }
+[data-theme='arise'] #app .chat-empty p:not(.sys-line) ~ p .link { display: flex; align-items: center; width: fit-content; min-height: 54px; margin-top: 14px; padding: 0 20px; border-radius: 3px; background: var(--text); color: var(--bg); font: 640 1rem/1.2 var(--font-ui); text-decoration: none; }
 [data-theme='arise'] #app .coach-cols .quick { display: grid; gap: 0; }
-[data-theme='arise'] #app .quick-btn { min-height: 48px; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; font: 400 1.08rem/1.35 var(--font-ui); }
-[data-theme='arise'] #app .quick-btn:first-child { border-top: 0; }
+[data-theme='arise'] #app .quick-btn { min-height: 60px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; font: var(--t-name); letter-spacing: -0.014em; }
 [data-theme='arise'] #app .quick-btn .tag { display: none; }
 [data-theme='arise'] #app .quick.few .quick-btn:nth-child(n + 7) { display: none; }
-[data-theme='arise'] #app .coach-more { min-height: 44px; padding: 0; color: var(--text-2); font-size: 1rem; }
 @media (hover: hover) { [data-theme='arise'] #app .quick-btn:not(:disabled):hover { background: none; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; } }
 @media (min-width: 960px) {
   [data-theme='arise'] body[data-view='coach'] #app .coach-cols { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 0 88px; }
   [data-theme='arise'] body[data-view='coach'] #app .coach-cols.fresh { grid-template-columns: 1fr; gap: 56px; }
   [data-theme='arise'] #app .coach-cols.fresh .col:last-child { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 56px; }
-  [data-theme='arise'] #app .coach-cols.fresh .col:last-child > .panel:first-child { grid-column: 1 / -1; border-top: 0; padding-top: 0; }
+  [data-theme='arise'] #app .coach-cols.fresh .col:last-child > .panel:has(> .quick) { grid-column: 1 / -1; }
   [data-theme='arise'] #app .coach-cols.fresh .quick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 56px; }
-  [data-theme='arise'] #app .coach-cols.fresh .quick-btn:nth-child(-n + 3) { border-top: 0; }
   [data-theme='arise'] #app .coach-cols.fresh .small-print { grid-column: 1 / -1; }
 }
-[data-theme='arise'] #app .coach-cols .btn.small.primary { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text); font: 400 1rem/1 var(--font-ui); text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
+[data-theme='arise'] #app .coach-cols .col:last-child .btn.primary { min-height: 44px; padding: 0; background: none; color: var(--text); font: var(--t-act); text-decoration: underline; text-decoration-thickness: 1.5px; text-decoration-color: var(--line-strong); text-underline-offset: 5px; }
 [data-theme='arise'] #app .coach-cols .small-print p { max-width: 60em; color: var(--text-2); }
 
 /* ---------- the other screens: the same left edge as the menu, lines no longer than they read well */
@@ -316,9 +362,6 @@
   [data-theme='arise'] #app .panel :is(p, .field, textarea, .log-text) { max-width: 46em; }
   [data-theme='arise'] body:not([data-view='calendar'], [data-view='today'], [data-view='coach']) #app > .panel { max-width: 1100px; }
 }
-[data-theme='arise'] #app .life-back-head { gap: 8px; }
-[data-theme='arise'] #app .life-back-head > .icon-btn { margin-left: -10px; background: none; }
-[data-theme='arise'] #app .page-head .btn.ghost { font-weight: 400; font-size: 1rem; }
 
 /* Connect: steps as words, the guide without the orange. */
 [data-theme='arise'] #app .wiz { gap: 64px; }
@@ -343,21 +386,42 @@
 [data-theme='arise'] #app .wiz-art-icon { width: 34%; border-radius: 0; background: none; box-shadow: none; color: var(--text); }
 @media (max-width: 820px) { [data-theme='arise'] #app .wiz { gap: 24px; } [data-theme='arise'] #app .wiz-rail { gap: 22px; } [data-theme='arise'] #app .wiz-rail .wiz-step + .wiz-step { border-top: 0; } }
 
-/* Today on a phone: what needs you, the plan and to-dos first, then the day and the rest. */
-@media (max-width: 959px) { [data-theme='arise'] #app .cols.has-hero > .col:last-child { order: -1; } }
 
 /* ---------- sheets: a plain page over the one you were on */
 
-[data-theme='arise'] #sheet .sheet-panel { border: 0; border-radius: var(--radius); background: var(--bg); box-shadow: 0 24px 80px rgb(16 34 46 / 0.35); backdrop-filter: none; -webkit-backdrop-filter: none; }
-[data-theme='arise'] #sheet .sheet-title, [data-theme='arise'] #sheet h2.display { font: 560 clamp(1.8rem, 4vw, 2.4rem)/1.08 var(--font-ui); letter-spacing: -0.04em; margin-bottom: 22px; }
-[data-theme='arise'] #sheet :is(.kicker, .label, .k, legend) { font: 600 0.95rem/1.35 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-2); }
-[data-theme='arise'] #sheet .seg { display: inline-flex; gap: 22px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-[data-theme='arise'] #sheet .seg button { flex: none; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text-2); font: 400 1rem/1 var(--font-ui); }
-[data-theme='arise'] #sheet .seg button.on { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
-[data-theme='arise'] #sheet :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']), select, textarea) { border-radius: 4px; }
-[data-theme='arise'] #sheet .btn.ghost { border: 0; background: none; padding-left: 0; padding-right: 0; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 6px; }
-[data-theme='arise'] #sheet .ev-form textarea { padding: 12px 14px; border: 1px solid var(--line-strong); background: var(--card); color: var(--text); font: 400 1rem/1.45 var(--font-ui); }
-[data-theme='arise'] #sheet .btn.danger { border: 0; background: none; padding: 0; margin-left: 14px; }
+[data-theme='arise'] .sheet-backdrop { background: rgb(16 34 46 / 0.42); backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-theme='arise'] #sheet .sheet-panel, .sheet-ghost .sheet-panel { padding-left: var(--edge); padding-right: var(--edge); border: 0; border-radius: var(--radius) var(--radius) 0 0; background: var(--bg); box-shadow: 0 24px 80px rgb(16 34 46 / 0.35); }
+@media (min-width: 760px) { [data-theme='arise'] #sheet .sheet-panel, .sheet-ghost .sheet-panel { padding: 40px 44px 44px; border-radius: var(--radius); } }
+[data-theme='arise'] #sheet .sheet-title, [data-theme='arise'] #sheet h2.display { margin: 4px 48px 16px -0.045em; font: 780 clamp(2.05rem, 1.7rem + 1.7vw, 2.7rem)/1.02 var(--font-ui); letter-spacing: -0.05em; overflow-wrap: anywhere; }
+[data-theme='arise'] #sheet .kicker { margin-right: 48px; }
+[data-theme='arise'] #sheet .changes { list-style: none; margin: 0 0 14px; padding: 0; }
+[data-theme='arise'] #sheet fieldset { min-width: 0; }
+[data-theme='arise'] #sheet .btn.primary { margin-right: 6px; }
+[data-theme='arise'] .ev-day { min-height: 44px; padding: 6px 12px; border-radius: 3px; font-size: 1rem; }
+
+/* ---------- the first-run screens, and signing in from them: the same paper, one question a page */
+
+[data-theme='arise'] #onboard { align-items: flex-start; padding: calc(var(--safe-t) + 28px) var(--edge) calc(var(--safe-b) + 24px); background: var(--bg); }
+[data-theme='arise'] .ob-panel.panel { max-width: 620px; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+@media (min-width: 640px) { [data-theme='arise'] .ob-panel.panel { padding: 9vh 0 0; } }
+[data-theme='arise'] #onboard .ob-body { gap: 12px; }
+[data-theme='arise'] #onboard .ob-body :is(p, .center) { margin: 0; justify-self: start; text-align: left; }
+[data-theme='arise'] #onboard .display:is(.ob-hero, .ob-q) { margin: 0 0 6px -0.045em; font: var(--t-say); letter-spacing: -0.05em; text-align: left; text-shadow: none; text-wrap: balance; }
+[data-theme='arise'] #onboard h1.display.ob-hero { font: var(--t-title); }
+[data-theme='arise'] #onboard .ob-body .ob-lead { max-width: 24em; font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
+[data-theme='arise'] #onboard :is(.ob-points, .changes) { list-style: none; display: grid; margin: 14px 0; padding: 0; border-top: var(--rule); color: var(--text-2); }
+[data-theme='arise'] #onboard .ob-points .i { display: none; }
+[data-theme='arise'] #onboard .ob-points span { display: grid; gap: 3px; font-size: 1rem; line-height: 1.4; }
+[data-theme='arise'] #onboard .ob-points b { font: var(--t-name); letter-spacing: -0.014em; color: var(--text); }
+[data-theme='arise'] #onboard .changes b { color: var(--text); }
+[data-theme='arise'] .ob-conn .code-box { font-size: 0.82rem; }
+[data-theme='arise'] .ob-bar { height: 3px; margin-bottom: 30px; border-radius: 0; background: var(--track); }
+[data-theme='arise'] .ob-bar i { border-radius: 0; background: var(--accent); box-shadow: none; transition: width 0.4s cubic-bezier(0.3, 0.7, 0.4, 1); }
+/* The way on first, then Back in words. */
+[data-theme='arise'] .ob-actions { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 26px; margin-top: 28px; }
+[data-theme='arise'] .ob-actions > span:first-child:empty { display: none; }
+[data-theme='arise'] .ob-actions .btn.primary { flex: none; margin: 0; }
+[data-theme='arise'] #onboard .ob-skip { display: block; justify-self: start; margin: 10px 0 0; }
 
 /* The look picker draws the looks as they are now: a ridge, a nearer one, and the yellow dot. */
 [data-theme] .look-swatch:not(.look-system) { border-radius: 4px; box-shadow: none; background: linear-gradient(#7ea5c3, #eaf0f3 75%); }
@@ -373,30 +437,28 @@
 [data-theme] .look-swatch:not(.look-system) i:nth-child(3) { left: 74%; right: auto; top: 33px; width: 9px; height: 9px; border-radius: 50%; background: #ffc42e; transform: translateX(-50%); box-shadow: 0 0 0 1.5px #10222e; }
 [data-theme='arise'] #app .look-opt { border-radius: 6px; background: none; padding: 6px; }
 
-/* Second choices are underlined words, not grey boxes; the plan's links sit under its name on a phone. */
-[data-theme='arise'] #app .btn:not(.primary, .danger, .icon-btn, .tk-plus) { border: 0; background: none; box-shadow: none; padding-left: 0; padding-right: 0; min-height: 44px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 6px; }
+/* The plan's links sit under its name on a phone. */
 @media (max-width: 599px) {
   [data-theme='arise'] .ahead .panel-title { flex-wrap: wrap; }
   [data-theme='arise'] .ahead .panel-title .ahead-week { flex-basis: 100%; margin-left: 0; }
 }
-
-/* Tags and badges are words in their colour, and a choice in a list is a line, not a box. */
-[data-theme='arise'] :is(.tag, .badge, .chip-less) { padding: 0; border: 0; border-radius: 0; background: none; font: 500 0.9rem/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; }
-[data-theme='arise'] :is(.tag.gold, .badge.gold) { background: none; color: var(--text-2); }
-[data-theme='arise'] .tag.status.on { background: none; }
-[data-theme='arise'] #app :is(.engine, .way), [data-theme='arise'] #app .hub-sec .engines > .panel { padding: 16px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
-[data-theme='arise'] #app .engines { gap: 0; }
-[data-theme='arise'] #app :is(.engine.on, .way:has(input:checked)) { padding-left: 16px; box-shadow: inset 3px 0 0 var(--text); }
-[data-theme='arise'] :is(.engine, .way) small { font-size: 0.94rem; }
-[data-theme='arise'] .tag.less { background: none; }
-[data-theme='arise'] #app .btn.danger { border: 0; background: none; padding-left: 0; padding-right: 0; text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 6px; color: var(--danger); }
-[data-theme='arise'] .learn-more { padding: 0; border-radius: 0; background: none; color: var(--text); font: 500 0.94rem/1.3 var(--font-ui); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 6px; }
-[data-theme='arise'] .learn-more:hover { background: none; filter: none; text-decoration-color: currentColor; }
+@media (max-width: 959px) {
+  [data-theme='arise'] #app .coach-cols:not(.fresh) > .col:first-child { padding-bottom: 52px; }
+  [data-theme='arise'] :is(.cal-ad, .cal-block) .cal-what { font-size: 0.8rem; }
+}
 @media (max-width: 959px) { [data-theme='arise'] body[data-view='coach'] #app .coach-cols.fresh { gap: 40px 0; } }
+/* The day's to-dos: the time on the right, like its events. */
+[data-theme='arise'] #calDay .ls-when { display: none; } /* it's this day's list */
+[data-theme='arise'] #calDay .ls-stage { grid-area: 1 / 2; margin-top: -8px; }
+@media (min-width: 960px) and (hover: hover) { [data-theme='arise'] #calDay .qrow { position: relative; } [data-theme='arise'] #calDay .qrow > .icon-btn { position: absolute; right: -48px; } }
+[data-theme='arise'] #calDay .qrow { min-height: 60px; }
+[data-theme='arise'] #calDay .qtitle { font: var(--t-name); letter-spacing: -0.014em; }
+[data-theme='arise'] #calDay .qbody:has(.qmeta.at) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+[data-theme='arise'] #calDay .qmeta.at { font: var(--t-day); font-size: 1.36rem; letter-spacing: -0.045em; color: var(--text); }
 [data-theme='arise'] #calRemind { display: contents; }
 [data-theme='arise'] #calRemind p { flex-basis: 100%; margin: 0; max-width: 46ch; color: var(--text-2); font-size: 0.95rem; line-height: 1.4; }
 [data-theme='arise'] #calRemind p button { min-height: 44px; padding: 0; font-size: inherit; text-decoration: underline; text-underline-offset: 5px; }
-[data-theme='arise'] .cal-first-all { min-height: 44px; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--text); font: 500 1rem/1 var(--font-ui); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 6px; cursor: pointer; }
+[data-theme='arise'] .cal-first-all { min-height: 48px; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--text); font: var(--t-act); text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1.5px; text-underline-offset: 5px; cursor: pointer; }
 
 /* Me: the day you're pointing at on a number's land (ridge-read.js). */
 [data-theme='arise'] .week-stats > div { position: relative; }

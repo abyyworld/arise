@@ -13,7 +13,7 @@ import type { Look } from './lib/validate';
 
 export const LOOK_KEY = 'arise-look';
 // The colour of the browser's bar and the iPhone's status bar area for each look.
-export const BAR_COLOR = { light: '#f5f4f0', dark: '#121110', system: '#040507' } as const;
+export const BAR_COLOR = { light: '#eef0ec', dark: '#151b21', system: '#040507' } as const;
 
 export type Theme = 'arise' | 'system';
 export const isLook = (v: unknown): v is Look => v === 'auto' || v === 'light' || v === 'dark' || v === 'system';

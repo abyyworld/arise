@@ -1,6 +1,6 @@
 // The land on a page: its words, the line of the day it stands before, and the hand on it (a drag
-// or the arrow keys walk through the days, a tap on a ridge goes there). Used by Today
-// (first-ui.js) and Days (days-ui.js), one at a time: the screen that is open is the `place`.
+// or the arrow keys walk through the days, a tap on a ridge goes there). Used by Days
+// (days-ui.js), which is the `place`; Today (first-ui.js) borrows only how its words change.
 
 import * as S from './store';
 import { logEvents } from './ahead';
@@ -123,15 +123,11 @@ function run(el, points, duration) {
   );
 }
 
-// Something was finished: one ring of light from Now.
-export function ring() {
-  if (!still()) $('.now-dot > i')?.animate?.([{ transform: 'scale(1)', opacity: 0.9 }, { transform: 'scale(9)', opacity: 0 }], { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)' });
-}
-
 // ---------- the words
 
-// Puts new words in `el`. Only new words move; a small change under the same words doesn't.
-export function sayIn(el, html) {
+// Puts new words in `el`. Only new words move (`how`, given the element and a copy of how it was); a
+// small change under the same words doesn't.
+export function sayIn(el, html, how = swap) {
   if (el.dataset.was === html) return;
   const had = el.contains(document.activeElement) && (document.activeElement.dataset.act || '');
   const act = had && `${document.activeElement.dataset.act}|${document.activeElement.textContent}`;
@@ -139,7 +135,7 @@ export function sayIn(el, html) {
   const same = was && $('.first-title', was)?.textContent;
   el.innerHTML = html;
   el.dataset.was = html;
-  if (was && same !== $('.first-title', el)?.textContent) swap(el, was);
+  if (was && same !== $('.first-title', el)?.textContent) how(el, was);
   if (had !== false) ([...el.querySelectorAll('button:not(:disabled)')].find((b) => `${b.dataset.act}|${b.textContent}` === act) || $('.first-go', el))?.focus({ preventScroll: true });
 }
 
