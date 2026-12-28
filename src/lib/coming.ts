@@ -40,7 +40,8 @@ function dayWord(day: string, today: string): string {
 }
 
 // `say` is the headline, `then` the line under it. `items` are those of today and the days after.
-export function coming(items: readonly Coming[], now: number): { say: string; then: string } {
+// `todos: false` leaves today's to-dos out of the line, for a page that lists them under it.
+export function coming(items: readonly Coming[], now: number, { todos = true } = {}): { say: string; then: string } {
   const today = keyOf(now);
   const timed = items.filter((i) => !i.allDay).sort((a, b) => a.start - b.start);
   const running = timed.filter((i) => i.start <= now && i.end > now).sort((a, b) => a.end - b.end)[0];
@@ -66,7 +67,8 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
     return `${word[0].toUpperCase()}${word.slice(1)}: ${first}${n > 1 ? `, and ${things(n - 1)} more` : ''}.`.replace(/(\d+) things? more/, '$1 more');
   };
   const names = (list: Coming[]) => `${list.slice(0, 2).map((i) => short(i.title)).join(list.length > 2 ? ', ' : ' and ')}${list.length > 2 ? ` and ${list.length - 2} more` : ''}.`;
-  const all = [whole.length ? `All day: ${names(whole)}` : '', long.length ? `Ongoing: ${names(long)}` : '', todo.length ? `To do: ${names(todo)}` : ''].filter(Boolean).join(' ');
+  const toDo = todos && todo.length ? `To do: ${names(todo)}` : '';
+  const all = [whole.length ? `All day: ${names(whole)}` : '', long.length ? `Ongoing: ${names(long)}` : '', toDo].filter(Boolean).join(' ');
   const join = (...parts: string[]) => parts.filter(Boolean).join(' ');
 
   if (running) return { say: `${short(running.title)}, until ${clock(running.end)}.`, then: join(next ? `Then ${at(next)}.` : 'Nothing after it today.', next ? '' : after(), all) };
@@ -75,7 +77,7 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
     const then = left[1] ? `Then ${at(left[1])}${rest > 0 ? `, and ${rest} more` : ''}.` : join('Nothing after it today.', after());
     return { say: `${at(next)}.`, then: join(then, all) };
   }
-  if (whole.length) return { say: `${short(whole[0].title)}, all day.`, then: join(whole[1] ? `Also ${short(whole[1].title)}.` : '', long.length ? `Ongoing: ${names(long)}` : '', todo.length ? `To do: ${names(todo)}` : '', after()) };
+  if (whole.length) return { say: `${short(whole[0].title)}, all day.`, then: join(whole[1] ? `Also ${short(whole[1].title)}.` : '', long.length ? `Ongoing: ${names(long)}` : '', toDo, after()) };
   if (todo.length) return { say: `${short(todo[0].title)}, today.`, then: join(todo[1] ? `Also ${names(todo.slice(1))}` : '', long.length ? `Ongoing: ${names(long)}` : '', after()) };
   const until = (day: string) => dayWord(day, today).replace(/^on /, '');
   if (long.length) return { say: `${short(long[0].title)}, until ${long[0].lastDay === today ? 'tonight' : until(long[0].lastDay)}.`, then: join(long[1] ? `Also ${names(long.slice(1))}` : '', after()) };

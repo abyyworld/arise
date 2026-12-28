@@ -34,6 +34,7 @@ describe('what the Calendar says first', () => {
     expect(coming([post], now)).toEqual({ say: 'Post the form, today.', then: '' });
     expect(coming([post, day], now)).toEqual({ say: 'Day off, all day.', then: 'To do: Post the form.' });
     expect(coming([post, timed('Call', 18, 12)], now).then).toBe('Nothing after it today. To do: Post the form.');
+    expect(coming([post, timed('Call', 18, 12)], now, { todos: false }).then).toBe('Nothing after it today.');
   });
   it('says so when nothing is coming', () => {
     expect(coming([], now)).toEqual({ say: 'Nothing coming up.', then: 'The next two weeks are free.' });

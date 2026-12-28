@@ -225,7 +225,7 @@ function hereHTML(items) {
 }
 function sayHTML() {
   const items = soonItems();
-  const { say, then } = coming(items, Date.now());
+  const { say, then } = coming(items, Date.now(), { todos: false }); // they're in Do first and the day's list
   return `${hereHTML(items)}<p class="cal-say${say.length > 34 ? ' long' : ''}">${esc(say)}</p><p class="cal-then">${esc(then)}</p>`;
 }
 
@@ -243,7 +243,7 @@ function itemButton(i, { cls = 'cal-item', showWhen = true, until = showWhen } =
   const own = i.src === 'own' ? S.state.events[i.id] : null;
   const off = PLANUI.tagOf(own); // a plan with someone, called off
   const label = `${i.title}, ${whenText(i)}${i.src === 'todo' ? (i.todo?.area ? ', on your list' : ', to-do') : ''}${i.done ? ', done' : ''}${off ? `, ${off.toLowerCase()}` : i.no ? ', not going' : PLANUI.isShared(own) ? ', shared' : ''}`;
-  return `<button class="${cls} c-${esc(i.color)}${i.done ? ' done' : ''}${off || i.no ? ' cancelled' : ''}" ${actOf(i)} aria-label="${esc(label)}">${showWhen ? `<span class="cal-when">${esc(i.allDay ? 'All day' : clock(i.start))}</span> ` : ''}<span class="cal-what">${esc(i.title)}${until && isLong(i) ? `<small>${esc([`Until ${lastText(i)}`, placeOf(i)].filter(Boolean).join(', '))}</small>` : ''}</span></button>`;
+  return `<button class="${cls} c-${esc(i.color)}${i.done ? ' done' : ''}${off || i.no ? ' cancelled' : ''}" ${actOf(i)} aria-label="${esc(label)}">${showWhen ? `<span class="cal-when${i.allDay ? ' all' : ''}">${esc(i.allDay ? 'All day' : clock(i.start))}</span> ` : ''}<span class="cal-what">${esc(i.title)}${until && isLong(i) ? `<small>${esc([`Until ${lastText(i)}`, placeOf(i)].filter(Boolean).join(', '))}</small>` : ''}</span></button>`;
 }
 
 const placeOf = (i) => String(i.location || i.ev?.meta?.location || '').split('\n')[0].slice(0, 60);
