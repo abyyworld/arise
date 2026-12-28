@@ -101,7 +101,7 @@ describe('the Coach tab', () => {
   it('welcomes any question in an empty chat', async () => {
     await boot('coach');
     expect(text('.chat-empty p:not(.sys-line)')).toBe(
-      "Ask me anything: your goals, your days or what's on your mind. I look at the whole picture: what Arise sees in your days (sleep, movement, focus, people), your goals, quests and workouts, and your life log as far as your privacy settings let this AI read it.",
+      'Ask me anything. I look at your days and your goals, as far as your privacy settings let this AI read them.',
     );
   });
 

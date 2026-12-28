@@ -969,7 +969,7 @@ export function renderCoach(root) {
           <div class="chat-log" id="chatLog">
             ${
               empty
-                ? `<div class="chat-empty">${isSystem() ? '' : `<h2 class="coach-say">${hasKey ? 'What’s on your mind?' : 'Someone to think with.'}</h2>`}<p class="sys-line">${w('coachTag')}</p><p>Ask me anything: your goals, your days or what's on your mind. I look at the whole picture: what Arise sees in your days (sleep, movement, focus, people), your goals, quests and workouts, and your life log as far as your privacy settings let this AI read it.</p>${hasKey ? `<button class="btn small ghost" data-act="ai-how" ${chatState.busy ? 'disabled' : ''}>${icon('chat')} Ask how I'm doing</button>` : connectHint('The coach needs its AI turned on.')}</div>`
+                ? `<div class="chat-empty">${isSystem() ? '' : `<h2 class="coach-say">${hasKey ? 'What’s on your mind?' : 'Someone to think with.'}</h2>`}<p class="sys-line">${w('coachTag')}</p><p>${isSystem() ? "Ask me anything: your goals, your days or what's on your mind. I look at the whole picture: what Arise sees in your days (sleep, movement, focus, people), your goals, quests and workouts, and your life log as far as your privacy settings let this AI read it." : 'Ask me anything. I look at your days and your goals, as far as your privacy settings let this AI read them.'}</p>${hasKey ? `<button class="btn small ghost" data-act="ai-how" ${chatState.busy ? 'disabled' : ''}>${icon('chat')} Ask how I'm doing</button>` : connectHint('The coach needs its AI turned on.')}</div>`
                 : msgs + live
             }
           </div>
