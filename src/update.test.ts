@@ -2,7 +2,7 @@
 // "What's new" after an update, including the move from 2.x to 1.0, and the chip for a new
 // Android or iPhone app.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('virtual:pwa-register', () => ({ registerSW: () => () => {} }));
 
@@ -106,5 +106,75 @@ describe('a version that needs a new iPhone app', () => {
     } finally {
       vi.doUnmock('./native-update');
     }
+  });
+});
+
+describe('a device that asks before it updates', () => {
+  const latest = { commit: 'c'.repeat(40), version: '9.9.9' };
+  async function phone(download = vi.fn(async () => {})) {
+    vi.doMock('./native-update', () => ({
+      supported: () => true,
+      isNative: () => true,
+      isAndroid: () => false,
+      confirmStarted: async () => {},
+      check: async () => ({ latest, needsInstall: false }),
+      download,
+      apply: async () => {},
+      apkUrl: () => '',
+      newAppReady: () => false,
+    }));
+    vi.resetModules();
+    const U = await import('./update');
+    U.initUpdates({ busy: () => ['workout'], whatsNew: () => {} });
+    await settle();
+    return { U, download };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const press = (t: string) => [...document.querySelectorAll<HTMLElement>('#offerChip button')].find((b) => b.textContent === t)!.click();
+  beforeEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '';
+  });
+  afterEach(() => vi.doUnmock('./native-update'));
+
+  it('downloads by itself unless its owner turned that off', async () => {
+    const { U, download } = await phone();
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(U.updateStatus.status).toBe('ready');
+    expect(U.updatesPanel((t) => t)).toContain('aria-pressed="true"');
+  });
+
+  it('downloads nothing until Update is tapped', async () => {
+    localStorage.setItem('arise-updates', 'ask');
+    const { U, download } = await phone();
+    expect(download).not.toHaveBeenCalled();
+    expect(U.updateStatus.status).toBe('offered');
+    expect(U.updatesPanel((t) => t)).toContain('9.9.9');
+    press('Update');
+    await settle();
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(U.updateStatus.status).toBe('ready');
+    expect(document.getElementById('offerChip')).toBeNull();
+  });
+
+  it("No thanks isn't asked again for that version, but Settings still has it", async () => {
+    localStorage.setItem('arise-updates', 'ask');
+    const first = await phone();
+    press('No thanks');
+    expect(document.getElementById('offerChip')).toBeNull();
+    expect(first.download).not.toHaveBeenCalled();
+    const { U, download } = await phone();
+    expect(document.getElementById('offerChip')).toBeNull();
+    expect(U.updatesPanel((t) => t)).toContain('data-act="update-take"');
+    await U.takeOffered();
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it('turning it back on brings the update by itself', async () => {
+    localStorage.setItem('arise-updates', 'ask');
+    const { U, download } = await phone();
+    await U.toggleAuto();
+    expect(localStorage.getItem('arise-updates')).toBeNull();
+    expect(download).toHaveBeenCalledTimes(1);
   });
 });

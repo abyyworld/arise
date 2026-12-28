@@ -31,7 +31,7 @@ import * as ANDROID from './life/android-ui';
 import { setKey as forgetAIKey, connectAccount, initAI } from './ai.js';
 import * as PLAN from './plan';
 import { planRowHTML } from './plan-ui.js';
-import { initUpdates, VERSION, COMMIT, updatesPanel, checkNow, applyNow, getNewApp } from './update';
+import { initUpdates, VERSION, COMMIT, updatesPanel, checkNow, applyNow, getNewApp, takeOffered, toggleAuto } from './update';
 import { PRIVACY_URL } from './lib/pages';
 import * as LIFE from './life/screens.js';
 import { initIngest } from './life/ingest';
@@ -2320,6 +2320,12 @@ document.addEventListener('click', async (e) => {
       if (confirm(msg) && (signedIn || confirm('Are you sure? Save a backup first if you might want it.'))) await eraseDevice(signedIn);
       break;
     }
+    case 'update-auto':
+      toggleAuto();
+      break;
+    case 'update-take':
+      takeOffered();
+      break;
     case 'update-check':
       checkNow();
       break;

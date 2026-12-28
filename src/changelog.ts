@@ -12,7 +12,9 @@ export const CHANGES: { version: string; notes: string[] }[] = [
       'Add from a file: pick your notes or a spreadsheet and see what Arise found before anything is added. It leaves out what\'s past, what you already have, and anything that looks private.',
       'Or let Arise look at a file on your GitHub every day. New finds wait for you to keep or drop.',
       'Connect your phone or laptop: scan a code on the device where you\'re signed in, check the number, and the other one is in with nothing typed. In Settings, Account.',
-      'Signing in with Google now says which password it wants, and has a way on if you forgot it.',
+      'Fixed: pressing Continue with Google once could make your right password stop working on your other devices. If that happened to you, sign in with Google and type your Arise password, and it works everywhere again.',
+      'Signing in with Google now says which password it wants, and has a way on if you forgot it. Every password box has a Show button.',
+      'Every device still updates by itself. If you\'d rather be asked, turn off Update by itself in Settings, App updates, on that device.',
     ],
   },
   {

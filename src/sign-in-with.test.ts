@@ -21,7 +21,7 @@ vi.mock('./signin-google', () => ({
     const t = popup.next;
     popup.next = '';
     if (!t) throw new Error('cancelled');
-    return `google:${t}`;
+    return t.startsWith('jwt:') ? `h.${btoa(JSON.stringify({ email: t.slice(4) }))}.s` : `google:${t}`;
   },
   pickUpGoogle: () => null,
 }));
@@ -170,6 +170,74 @@ describe('signing in with Google', () => {
     await c.SYNC.submit('in', { id: GMAIL, password: 'a brand new password' });
     expect(c.SYNC.status.error).toBe('');
     expect(c.SYNC.status.user).toMatchObject({ id: GMAIL });
+  });
+
+  it("pressing Google never takes the email login away from an account that's there: the right password keeps working everywhere", async () => {
+    const a = await device('laptop');
+    a.S.importData({ sessions: [session('s1')] });
+    await a.SYNC.submit('up', { email: GMAIL, password: PW, password2: PW });
+    await a.SYNC.handleAction('sync-code-done');
+    await a.SYNC.syncNow();
+    const before = login(GMAIL).password;
+
+    // Pressed, then a wrong password, then cancelled: nothing changed on the account.
+    const b = await device('phone');
+    popup.next = `jwt:${GMAIL}`;
+    await b.SYNC.handleAction('sync-with', button('google'));
+    expect(b.SYNC.status.with).toMatchObject({ fresh: false, user: { id: GMAIL } });
+    expect(b.SYNC.panel()).toContain("It isn't your Google password");
+    await b.SYNC.submit('with', { password: 'not the password' });
+    expect(b.SYNC.status.error).toBe("That password isn't right.");
+    expect(b.SYNC.status.with).not.toBeNull();
+    await b.SYNC.handleAction('sync-with-cancel');
+    expect(b.SYNC.status.with).toBeNull();
+    expect(login(GMAIL)).toMatchObject({ password: before });
+    expect(login(GMAIL).ids).toBeUndefined();
+
+    // With the right one it's open, Google signs in too from now on, and the email login stays.
+    popup.next = `jwt:${GMAIL}`;
+    await b.SYNC.handleAction('sync-with', button('google'));
+    await b.SYNC.submit('with', { password: PW });
+    expect(b.SYNC.status.error).toBe('');
+    expect(b.S.state.sessions.map((s) => s.id)).toEqual(['s1']);
+    expect(login(GMAIL)).toMatchObject({ password: before, ids: { 'google.com': GMAIL } });
+    const c = await device('tablet');
+    await c.SYNC.submit('in', { id: GMAIL, password: PW });
+    expect(c.SYNC.status.error).toBe('');
+  });
+
+  it('an account whose email login Google took before is put right through Google, with the same password', async () => {
+    const a = await device('laptop');
+    await a.SYNC.submit('up', { email: GMAIL, password: PW, password2: PW });
+    await a.SYNC.handleAction('sync-code-done');
+    Object.assign(login(GMAIL), { password: '', ids: { 'google.com': GMAIL } });
+
+    const b = await device('phone');
+    await b.SYNC.submit('in', { id: GMAIL, password: PW });
+    expect(b.SYNC.status.error).toMatch(/Wrong email/);
+    popup.next = `jwt:${GMAIL}`;
+    await b.SYNC.handleAction('sync-with', button('google'));
+    expect(b.SYNC.panel()).not.toContain('sync-with-through');
+    await b.SYNC.submit('with', { password: PW });
+    expect(b.SYNC.panel()).toContain('sync-with-through');
+    await b.SYNC.handleAction('sync-with-through');
+    await b.SYNC.submit('with', { password: PW });
+    expect(b.SYNC.status.error).toBe('');
+    const c = await device('tablet');
+    await c.SYNC.submit('in', { id: GMAIL, password: PW });
+    expect(c.SYNC.status.error).toBe('');
+  });
+
+  it('a password pasted with a space around it, or with its accents typed the other way, still opens the account', async () => {
+    const a = await device('laptop');
+    await a.SYNC.submit('up', { email: GMAIL, password: 'motdepasse caf\u00e9 long', password2: 'motdepasse caf\u00e9 long' });
+    await a.SYNC.handleAction('sync-code-done');
+    const b = await device('phone');
+    await b.SYNC.submit('in', { id: GMAIL, password: ' motdepasse cafe\u0301 long ' });
+    expect(b.SYNC.status.error).toBe('');
+    const c = await device('tablet');
+    await c.SYNC.submit('in', { id: GMAIL, password: 'Motdepasse caf\u00e9 long' });
+    expect(c.SYNC.status.error).toMatch(/Wrong email/);
   });
 
   it('cancelling signs out, and a closed pop-up says so plainly', async () => {

@@ -66,6 +66,7 @@ Arise updates itself on every device: the website, the installed app on a phone 
 - **It downloads in the background** while you keep using it.
 - **It switches over at a safe moment:** when you open or leave the app. Never in the middle of a workout, while you're typing, or while the AI coach is answering.
 - **Want it now?** Tap **Update ready · Restart** at the top when it appears. Or go to Settings, **App updates**: it shows which version you have, **Check for updates** looks for a new one, and **Update now** switches to it straight away.
+- **Rather be asked?** Turn off **Update by itself** in Settings, **App updates**. It counts for that device only. Nothing is downloaded then: Arise says there's a new version, and you tap **Update** or **No thanks**. A device that isn't updated misses security fixes, and its syncing can stop until it is.
 - **After an update**, **What's new** says what changed.
 
 The iPhone app (Arise.ipa) updates itself. If yours is an early one (Settings has no **App updates** section), install the latest Arise.ipa once, the same way as before, and your data stays. Now and then an update needs a newer iPhone app: when it adds a native feature (a new kind of notification, say) or moves to a newer Capacitor. **App updates** then asks you to install the latest Arise.ipa again; until then you keep the version you have. A new Arise.ipa takes up to half an hour longer to build than the website.

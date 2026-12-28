@@ -408,6 +408,24 @@ const hasPasswordLogin = () => (auth?.currentUser?.providerData || []).some((x) 
 
 // Signs in to Firebase with the ID token. `fresh`: no Arise account behind this login yet (make
 // one with makeWith).
+// Whose token it is, before Firebase sees it. An email that has an Arise account already is
+// opened with its Arise password, never by handing Firebase the token first: Google vouches for
+// the email, so Firebase would take the account's email login away at once (it never checked that
+// email itself), and the right password would be refused on every other device until someone
+// unlocked it here. Null: no account with that email, or this device can't tell.
+export async function accountOf(idToken: string): Promise<User | null> {
+  let email = '';
+  try {
+    const part = idToken.split('.')[1] || '';
+    email = C.normalizeId(String(JSON.parse(new TextDecoder().decode(C.fromB64url(part))).email || ''));
+  } catch {}
+  const rec = email ? await readRecovery(email).catch(() => null) : null;
+  return rec?.uid ? { uid: rec.uid, email, id: idOf(email) } : null;
+}
+// After the Arise password opened the account: Google signs in to it too from now on. Linking
+// from inside keeps the email login. (Linked already: nothing to do.)
+export const linkAfter = (p: Provider, idToken: string) => link(p, idToken).catch(() => {});
+
 export async function signInWith(p: Provider, idToken: string): Promise<{ user: User; fresh: boolean }> {
   const cred = await fb!.signInWithCredential(auth!, credentialOf(p, idToken));
   const user = userOf(cred.user);
@@ -426,17 +444,28 @@ export async function makeWith(user: User, password: string): Promise<Result> {
   const current = auth!.currentUser;
   if (current?.uid !== user.uid) throw new AccountError('signed-out', 'You were signed out on this device. Sign in again, then try again.');
   if (await readKeys(user.uid)) throw new AccountError('exists', 'This account was set up on another device meanwhile. Type its Arise password instead.');
-  if (!hasPasswordLogin()) await fb!.linkWithCredential(current, fb!.EmailAuthProvider.credential(user.email, master.auth));
+  if (!hasPasswordLogin()) await giveLogin(user, master.auth);
   return { user, setup: await createKeys(user, master) };
 }
 
 // An account that has its keys: the Arise password opens them here. Puts the email login back if
 // Firebase took it away (see above): the same derived value, so nothing else changes.
+// The email login, for an account Google signed in to. Linking can be refused because the email is
+// in use, by this very account: then setting its password does the same.
+async function giveLogin(user: User, password: string) {
+  const current = auth!.currentUser!;
+  try {
+    await fb!.linkWithCredential(current, fb!.EmailAuthProvider.credential(user.email, password));
+  } catch {
+    await fb!.updatePassword(current, password);
+  }
+}
+
 export async function unlockWith(user: User, password: string): Promise<Result> {
   const result = await unlock(user, password);
   if (!hasPasswordLogin() && auth!.currentUser?.uid === user.uid) {
     const master = await C.deriveMaster(password, user.id);
-    await fb!.linkWithCredential(auth!.currentUser, fb!.EmailAuthProvider.credential(user.email, master.auth)).catch(() => {});
+    await giveLogin(user, master.auth).catch(() => {});
   }
   return result;
 }
@@ -459,7 +488,7 @@ export async function recoverWith(user: User, recoveryCode: string, newPassword:
   }
   const master = await C.deriveMaster(newPassword, user.id);
   if (hasPasswordLogin()) await fb!.updatePassword(current, master.auth);
-  else await fb!.linkWithCredential(current, fb!.EmailAuthProvider.credential(user.email, master.auth));
+  else await giveLogin(user, master.auth);
   const emailOff = await rewrap(user, keys, dk, master, rk);
   return emailOff ? { user, emailOff } : { user };
 }
@@ -620,7 +649,25 @@ const NOTHING: Knows = { codeOnly: () => false, ownKey: async () => false };
 export const CODE_ONLY =
   "That password didn't work. This device knows your account as one with a recovery code, so it never uses a password set from a reset email. If you set one, use Forgot password? with your recovery code, or sign in on another device first. If you didn't, someone who got into your email may have.";
 
+// The same password can arrive as other bytes: a space pasted along with it, or an accented letter
+// that another keyboard makes in two parts. Only when it was refused as it is.
 export async function signIn(id: string, password: string, knows: Knows = NOTHING): Promise<Result> {
+  const [first, ...others] = new Set([password, password.trim(), password.trim().normalize('NFC'), password.trim().normalize('NFD')]);
+  try {
+    return await signInAs(id, first, knows);
+  } catch (err) {
+    if (!isWrongPassword(err)) throw err;
+    for (const p of others) {
+      try {
+        return await signInAs(id, p, knows);
+      } catch (e) {
+        if (!isWrongPassword(e)) throw e;
+      }
+    }
+    throw err;
+  }
+}
+async function signInAs(id: string, password: string, knows: Knows): Promise<Result> {
   const email = loginEmail(id);
   const master = await C.deriveMaster(password, id);
   let cred;

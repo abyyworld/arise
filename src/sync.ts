@@ -23,6 +23,7 @@ import { SHARE_OFF } from './lib/share';
 import { holdsOwnData as lifeLogHoldsData } from './life/log';
 import { mustSignOut } from './lib/session-cut';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
+import { asksFirst } from './lib/update-choice';
 import * as GSI from './signin-google';
 import * as PK from './passkey';
 import * as LINK from './link-device';
@@ -148,7 +149,7 @@ export const status = {
   // Connecting another device (link-device.ts): on the one signed in, and on the new one.
   link: null as null | { step: 'password' | 'making' | 'sending' } | { step: 'code'; code: string } | { step: 'number'; name: string; number: string },
   join: null as null | { step: 'type'; code?: string } | { step: 'number'; number: string },
-  with: null as null | { p: A.Provider; user: A.User; fresh: boolean; forgot?: boolean },
+  with: null as null | { p: A.Provider; user: A.User; fresh: boolean; forgot?: boolean; token?: string; refused?: boolean },
 };
 
 const readMeta = (): Meta => {
@@ -436,7 +437,11 @@ async function run() {
   }
   if ((remote?.schema || 0) > SCHEMA) {
     hooks.checkForUpdate();
-    throw new Error('Your data was saved by a newer version of Arise. This app is updating; sync starts again after that.');
+    throw new Error(
+      asksFirst()
+        ? 'Your data was saved by a newer version of Arise. Update this device to sync again: Settings, App updates.'
+        : 'Your data was saved by a newer version of Arise. This app is updating; sync starts again after that.',
+    );
   }
   const startHash = currentHash();
   // Sync info from before 2.0, or from before the shape of the data last changed, has a
@@ -862,8 +867,13 @@ async function startWith(p: A.Provider, idToken: string) {
   }
   startDeciding();
   try {
-    const r = await A.signInWith(p, idToken);
-    status.with = { p, ...r };
+    // An account with that email: its Arise password first (see A.accountOf). Google's token waits.
+    const has = await A.accountOf(idToken);
+    if (has) {
+      status.with = { p, user: has, fresh: false, token: idToken };
+      return;
+    }
+    status.with = { p, ...(await A.signInWith(p, idToken)) };
   } catch (err) {
     doneDeciding();
     throw err;
@@ -913,14 +923,25 @@ async function finishWith(values: Values) {
       await afterSignUp(result, h);
     } else {
       if (w.forgot && v('password') !== v('password2')) throw new A.AccountError('mismatch', "The two passwords don't match.");
-      const result = w.forgot ? await A.recoverWith(w.user, v('code'), v('password')) : await A.unlockWith(w.user, v('password'));
+      const result = w.token
+        ? w.forgot
+          ? await A.recover({ id: w.user.id, recoveryCode: v('code'), newPassword: v('password') })
+          : await A.signIn(w.user.id, v('password'), knows)
+        : w.forgot
+          ? await A.recoverWith(w.user, v('code'), v('password'))
+          : await A.unlockWith(w.user, v('password'));
+      if (w.token) await A.linkAfter(w.p, w.token);
       status.with = null;
       await afterSignIn(result, h);
     }
     doneDeciding();
   } catch (err) {
     status.error = A.friendly(err);
-    if (!A.currentUid() || A.currentUid() !== w.user.uid) {
+    if (w.token && !A.currentUid()) {
+      // Still at the password, with nothing changed on the account.
+      if (A.isWrongPassword(err)) status.error = "That password isn't right.";
+      status.with = { ...w, refused: true };
+    } else if (!A.currentUid() || A.currentUid() !== w.user.uid) {
       status.with = null;
       doneDeciding();
     }
@@ -941,6 +962,10 @@ const withButtons = (verb: string) => {
 // No password and no code: the plain truth, and what to do instead.
 const NO_WAY_IN = `<p class="small">No password and no recovery code? Then nobody can open that account's cloud copy, not even us. What's on this device is still here: make a new account with another email, or with no email, and it goes into that one.</p>`;
 
+// Refused, and they're sure of it: the way on through Google.
+const through = (w: NonNullable<typeof status.with>) =>
+  w.token && w.refused ? `<p class="small">Sure it's right? <button class="link small" data-act="sync-with-through">Open the account through ${A.PROVIDER_NAME[w.p]}</button>, then type it once more.</p>` : '';
+
 function withPanel(err: string, busy: boolean) {
   const w = status.with!;
   const name = A.PROVIDER_NAME[w.p];
@@ -954,6 +979,7 @@ function withPanel(err: string, busy: boolean) {
       ${err}
       <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : 'Set new password'}</button>
     </form>
+    ${through(w)}
     ${NO_WAY_IN}
     <div class="row"><button class="link small" data-act="sync-with-forgot">Back to my password</button><button class="link small" data-act="sync-with-new">Create a new account</button><button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
   }
@@ -973,6 +999,7 @@ function withPanel(err: string, busy: boolean) {
       ${err}
       <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'Encrypting…' : w.fresh ? 'Create account' : 'Unlock'}</button>
     </form>
+    ${through(w)}
     <div class="row">${w.fresh ? '' : '<button class="link small" data-act="sync-with-forgot">Forgot your Arise password?</button>'}<button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
 }
 
@@ -1597,7 +1624,9 @@ function waysHTML() {
 }
 
 const field = (name: string, label: string, type: string, extra = '') =>
-  `<label class="field"><span class="k">${label}</span><input name="${name}" type="${type}" ${extra} spellcheck="false" autocapitalize="off"></label>`;
+  type === 'password'
+    ? `<label class="field"><span class="k">${label}</span><span class="pw"><input name="${name}" type="password" ${extra} spellcheck="false" autocapitalize="off" autocorrect="off"><button class="link small" type="button" data-act="sync-peek" aria-label="Show or hide ${label.toLowerCase()}">Show</button></span></label>`
+    : `<label class="field"><span class="k">${label}</span><input name="${name}" type="${type}" ${extra} spellcheck="false" autocapitalize="off"></label>`;
 
 function ago(t?: number) {
   if (!t) return 'not yet';
@@ -1872,6 +1901,23 @@ export async function handleAction(act: string, el?: HTMLElement): Promise<boole
         status.form = 'up';
         status.error = '';
         break;
+      // The account's email login is gone (Google took it before 1.48, or it was deleted): Google
+      // opens it, then the password unlocks it, or makes it again.
+      case 'sync-with-through': {
+        const w = status.with;
+        if (!w?.token) return true;
+        status.error = '';
+        status.with = { p: w.p, ...(await A.signInWith(w.p, w.token)) };
+        break;
+      }
+      case 'sync-peek': {
+        const input = el?.parentElement?.querySelector('input');
+        if (!input || !el) return true;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        el.textContent = show ? 'Hide' : 'Show';
+        return true; // nothing is drawn again, so what's typed stays
+      }
       case 'sync-with-forgot':
         if (status.with) status.with = { ...status.with, forgot: !status.with.forgot };
         status.error = '';
