@@ -151,6 +151,14 @@ describe('a scene on its page', () => {
       await until(() => did.painted.length === n + 2);
     }
     expect(did.on).toBe(1);
+    // Today's table sits down next: nothing of the scene's size stays on the canvas.
+    const { canvas, sit } = await import('./studio');
+    expect(canvas!.style.height).toBe('360px');
+    const today = { look: 'today', where: 0, ready() {}, draw: () => false, gone() {}, lost() {}, cannot() {} };
+    sit(document.getElementById('sceneStage')!, today);
+    expect(canvas!.style.height).toBe('');
+    page();
+    host.mount(b, { n: 'a' });
     expect(did.looks.at(-1)).toBe('look 2');
     await until(() => did.live.size === 2);
     document.body.innerHTML = '<div id="app"></div>';

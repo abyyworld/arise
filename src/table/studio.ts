@@ -40,6 +40,7 @@ export function sit(stage: HTMLElement, who: Page) {
     last?.gone();
     canvas.classList.remove('in');
     canvas.width = canvas.width; // wiped
+    canvas.style.height = ''; // each page says its own
   }
   page = who;
   if (canvas) {
