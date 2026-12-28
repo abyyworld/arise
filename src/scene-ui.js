@@ -6,7 +6,7 @@ import { isSystem } from './words';
 import { esc } from './ui.js';
 import './styles/scene.css';
 
-const SCENES = {
+export const SCENES = {
   list: () => import('./table/shelf'),
   calendar: () => import('./table/road'),
   days: () => import('./land/ridges'),

@@ -76,3 +76,13 @@ Each screen opens with one sentence that says how things are, then the thing its
 - **The other screens are the paper without the painting.** List, Calendar, Me, Coach, Settings, the sheets and the first-run screens share Today's list: the name on the left, the day or time big on the right, a thin line between two. No scene on them, so they read easily.
 - **Ink instead of an accent colour** for buttons and marks, so blue and yellow keep their one meaning each.
 - **Said once here too.** The Calendar's sentence leaves out today's to-dos, since Do first and the day list them. The coach's quick questions wait until its AI is on.
+
+## A painting on every page (1.50, 28 December 2026)
+
+- **The owner:** "it only got that cool animation in the front page, the tiny part, not on others". So the line above, "No scene on them, so they read easily", no longer holds for the pages in the menu and Coach. The reading part is still plain paper.
+- **One house, not six themes.** The same room, light, brushes and paper as Today. A page's picture says what the page is for: a shelf for the list, the road for the Calendar, a chair for Me, a second cup for the coach, a key for Settings.
+- **Real where it can be.** The shelf holds the person's next things, the road has their days, the hills are their hours. Me, Coach and Settings only have the light of the hour, because a picture that seems to say something about a person and doesn't would be worse than none.
+- **Days is painted, not a live land.** The land of 1.43 moved in depth and looked like another app next to Today. Now each day is one painted ridge that stands at its distance. Walking back moves them, the marks and the tap on a ridge work as before, and it's one drawing program instead of two.
+- **Settings has a small one**, and Coach a smaller one once there are words in the chat. What people come for has to be close.
+- **One canvas for all of them**, moved from page to page, so there's never more than one on the graphics chip. A page gets painted in small steps after its words are up.
+- **Not done:** first run and signing in stay on plain paper.

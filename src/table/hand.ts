@@ -104,7 +104,7 @@ export async function steps<T>(painter: Painter, gen: Generator<void, T, void>, 
     while (on() && sync && !gl.isContextLost() && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - from < 2000);
     gl.deleteSync(sync);
     if (gl.isContextLost()) return null;
-    pace = performance.now() - from < 22 ? Math.min(6, pace + 1) : 1;
+    pace = performance.now() - from < 22 ? Math.min(12, pace + 2) : Math.max(1, pace >> 1);
   }
 }
 

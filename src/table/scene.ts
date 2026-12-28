@@ -148,10 +148,10 @@ async function paint(all: boolean): Promise<void> {
 
 // Night over a light page (or the other way round): the words change colour with what's behind them,
 // so both wait until the words have scrolled away. 0 when the words are the same on both.
-const waits = () => (F && F.at.night !== pageDark() ? clamp((F.at.words - 40) / (F.at.H * TRIP), 0.2, 0.72) : 0);
+const waits = () => (F && F.at.night !== pageDark() ? clamp((F.at.words - 40) / (F.at.H * TRIP), 0.2, 0.82) : 0);
 const behind = () => {
   const w = waits();
-  return low() || cannot || !F ? 0 : smooth(0, 0.7, laid) * (flat() ? 1 : 1 - (w ? smooth(w - 0.04, w + 0.12, p) : smooth(0.12, 0.5, p)));
+  return low() || cannot || !F ? 0 : smooth(0, 0.7, laid) * (flat() ? 1 : 1 - (w ? smooth(w, w + 0.14, p) : smooth(0.12, 0.5, p)));
 };
 function colours() {
   const el = $('scene');

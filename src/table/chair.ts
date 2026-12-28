@@ -5,7 +5,7 @@
 import type { Uniforms } from './engine';
 import { BRUSH, clamp, smooth } from './hand';
 import { OBJECT } from './objects';
-import { big, furniture, FURNITURE, LAMP_HIGH, PATCH, plaster, type Put, roomEnv, standing, thingLayer, wallLayer } from './room';
+import { big, furniture, FURNITURE, LAMP_HIGH, PATCH, plaster, type Put, roomEnv, standing, thingLayer, under, wallLayer } from './room';
 import type { At, Plan, Scene } from './scene';
 import { stillLife, THING, withThings } from './shaders';
 
@@ -32,7 +32,7 @@ function compose(at: At): Plan {
     { o: OBJECT.plant, at: [middle - gap * 1.04, 0.12, 0.3], half: 0.26, top: 0.62, brush: BRUSH[3], leaves: [0.42, 0.86], comes: 0.9 },
   ];
   const env: Uniforms = { ...roomEnv(at, cam, WALL_Z, middle), ...standing(put) };
-  env.uPatch = [middle - (wide ? 0.25 : 0.05), 0.36, wide ? 0.86 : 0.52, wide ? 1.15 : 0.98];
+  env.uPatch = [middle - (wide ? 0.25 : 0.05), 0.36, wide ? 0.86 : 0.52, under(at, cam, WALL_Z, 0.36, wide ? 1.15 : 0.98)];
   env.uLamp = [put[0].at[0], LAMP_HIGH, put[0].at[1], 1];
   env.uLampC = (env.uLampC as number[]).map((v) => v * (wide ? 1.5 : 2));
   const wall = sh + ((0.09 - cy) * f) / (cz - WALL_Z), X = A * 1.12;

@@ -4,7 +4,7 @@
 import type { Uniforms } from './engine';
 import { clamp, smooth } from './hand';
 import { OBJECT } from './objects';
-import { big, furniture, FURNITURE, PATCH, plaster, type Put, roomEnv, standing, thingLayer, wallLayer } from './room';
+import { big, furniture, FURNITURE, PATCH, plaster, type Put, roomEnv, standing, thingLayer, under, wallLayer } from './room';
 import type { At, Plan, Scene } from './scene';
 import { CLOTH, stillLife, THING, withThings } from './shaders';
 
@@ -22,7 +22,7 @@ function compose(at: At): Plan {
     { o: OBJECT.cup, at: [middle + 0.05, 0.2, -0.4], half: 0.14, top: 0.16, leaves: [0.6, 1], comes: 1 },
   ];
   const env: Uniforms = { ...roomEnv(at, cam, WALL_Z, middle), ...standing([chair, ...cups]) };
-  env.uPatch = [middle - (wide ? 0.32 : 0.1), 0.06, wide ? 0.8 : 0.52, wide ? 1.05 : 0.9];
+  env.uPatch = [middle - (wide ? 0.32 : 0.1), 0.06, wide ? 0.8 : 0.52, under(at, cam, WALL_Z, 0.06, wide ? 1.05 : 0.9)];
   env.uLamp = [middle + (wide ? 0.62 : 0.5), 0.75, 0.3, 1];
   env.uLampC = (env.uLampC as number[]).map((v) => v * (wide ? 2.6 : 3));
   const far = sh - (cy * f) / (cz - EDGE);

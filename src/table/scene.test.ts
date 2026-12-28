@@ -93,6 +93,37 @@ describe('the road', () => {
   });
 });
 
+describe('the rooms of Me, Coach and Settings', () => {
+  const places = { phone: at(), small: at({ W: 320, A: 320 / H }), laptop: wide(), broad: wide({ W: 2200, A: 5 }) };
+  const rooms = { me: () => import('./chair'), coach: () => import('./cups'), settings: () => import('./key') };
+  it('keep every thing on the page, and off the words on a laptop', async () => {
+    for (const load of Object.values(rooms)) {
+      const room = (await load()).default;
+      for (const [name, place] of Object.entries(places)) {
+        const things = room.compose(place, null).layers.filter((l) => l.o);
+        expect(things.length).toBeGreaterThanOrEqual(3);
+        for (const l of things) {
+          const middle = ((l.rect[0] + l.rect[2]) / 2 + place.A) * place.unit;
+          expect(middle, `${name} ${l.name}`).toBeGreaterThan(place.wide ? place.right : 0);
+          expect(middle, `${name} ${l.name}`).toBeLessThan(place.W);
+        }
+      }
+    }
+  });
+  it('light the lamp in the evening only', async () => {
+    const chair = (await import('./chair')).default, lamp = (hour: number, night: boolean) => (chair.compose(wide({ hour, night }), null).env.uLampC as number[])[0];
+    expect(lamp(12, false)).toBe(0);
+    expect(lamp(21, true)).toBeGreaterThan(0);
+  });
+  it('is a scene of its own for every page, with a flat picture for devices that can’t paint', async () => {
+    const { SCENES } = await import('../scene-ui.js'), { FLAT } = await import('./flat');
+    const all = await Promise.all(Object.entries(SCENES as Record<string, () => Promise<{ default: Scene }>>).map(async ([name, load]) => [name, (await load()).default] as const));
+    expect(all.map(([name]) => name)).toEqual(['list', 'calendar', 'days', 'me', 'coach', 'settings']);
+    expect(new Set(all.map(([, s]) => s.where)).size).toBe(all.length);
+    for (const [name, s] of all) expect(!!FLAT[name] || !!s.flat, name).toBe(true);
+  });
+});
+
 describe('a scene on its page', () => {
   let host: typeof import('./scene');
   const simple = (where: number): Scene<{ n: string }> => ({
@@ -114,7 +145,9 @@ describe('a scene on its page', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     document.body.innerHTML = '';
+    host.leave(); // so it doesn't listen on the next one's page
   });
 
   it('paints it once, and draws nothing more at rest', async () => {
@@ -166,6 +199,27 @@ describe('a scene on its page', () => {
     expect(did.live.size).toBe(0);
     await until(() => did.freed === 1);
     expect(document.querySelector('canvas')).toBeNull();
+  });
+  it('keeps the words and what is behind them alike: night over a light page waits for them to scroll away', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 16, 22) });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { top: 0, bottom: this.id === 'sceneWords' ? 200 : 360 } as DOMRect;
+    });
+    const words = () => document.getElementById('scene')!.style.getPropertyValue('--words');
+    host.mount(simple(1), { n: 'a' });
+    await until(() => did.last.length === 2 && did.last.every((l) => l.paint > 1));
+    await vi.waitFor(() => expect(words()).toBe('rgb(241 240 231)'), { timeout: 3000 }); // light on the night
+    const scroll = async (y: number) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise((r) => setTimeout(r, 600));
+    };
+    await scroll(120);
+    expect(words()).toBe('rgb(241 240 231)');
+    expect(did.last.every((l) => l.paint > 1)).toBe(true);
+    await scroll(280);
+    expect(words()).not.toBe('rgb(241 240 231)');
+    await scroll(0);
   });
   it('shows a flat picture where the device can’t paint', async () => {
     did.can = false;

@@ -21,7 +21,7 @@ export const plaster = (front = 0): string => `
   if(uKind==6){ /* the wall */
     float D=uCam.y-uWin.w;vec2 w=vec2(s.x*D/uCam.z,(s.y-uCam.w)*D/uCam.z+uCam.x);vec3 p=vec3(w,uWin.w);float n=fbm(w*vec2(3.,2.2));
     vec3 al=mix(S(166,194,172),S(196,214,186),n)*mix(vec3(1),vec3(.44,.59,.92),uNight);float id=1.;vec2 dir=normalize(vec2(.55,1.)*(vn(w*2.6)>.5?vec2(1):vec2(-1,1)));
-    float under=${front ? 'w.y<0.?smoothstep(-.34,0.,w.y):0.' : '0.'};vec3 L=(uRoom*1.25+uSkyA*.66+(.105+.12*uWide)*(1.-uNight))*(1.-.34*under);
+    float under=${front ? 'w.y<0.?smoothstep(-.34,0.,w.y):0.' : '0.'};vec3 L=(uRoom*1.25+uSkyA*.66+(.14+.085*uWide)*(1.-uNight))*(1.-.34*under);
     if(uSunC.r>.02){float g=glass(w);if(w.y<.0){float t=(-w.y)/uSun.y;if(uWin.w+uSun.z*t<${front.toFixed(3)})g=0.;}if(g>.01)g*=shadow(p+vec3(0,0,.003),uSun,26.,1.2);L+=uSunC*g*mix(.62,.52,uNight);if(g>.5)id=2.;}
     if(uLampC.r>.01){vec3 q=uLamp.xyz-p;float d=length(q);float sh=w.y<0.&&uLamp.y>0.?smoothstep(0.,.03,-w.y)*.8:0.;L+=uLampC*(q.z/d)/(d*d)*(1.-sh)*shadow(p+vec3(0,0,.003),q/d,9.,min(d,1.));}
     vec3 c=tone(al*L);if(id>1.5)dir=normalize(vec2(uSlant,1.));if(w.y<-.05)dir=normalize(vec2(1.,.12*sin(w.x*5.)));out2(flat3(c,9.,.45),1.,dir,id);return;}
@@ -90,6 +90,8 @@ export function thingLayer({ o, at, half, top, low = -0.14, brush = FINE, leaves
   const [x, z, turn] = at, D = cz - z, cx = (x * f) / D, r = (half * f) / D, yy = (v: number) => ((v - cy) * f) / D + sh;
   return { name: `thing${o}`, kind: 5, o, put: [x, z, turn, o], rect: [cx - r, yy(0) + (low * f) / D, cx + r, yy(top)], z, hold: true, hatch: night ? 0.27 : 0.6, rel: 0.18, over: 0.42, brush: brush.map((b) => [b[0] * S, ...b.slice(1)]), leaves, comes };
 }
+// How high the light on the wall may come on a phone: under the words, so no edge of it runs through them.
+export const under = (at: At, [cy, cz, f, sh]: Plan['cam'], wall: number, foot: number, high: number): number => (at.wide ? high : clamp(((at.y(at.words + 12) - sh) * (cz - wall)) / f + cy - foot, 0.3, high));
 // What casts a shadow, for the shaders.
 export const standing = (put: readonly Put[]): Uniforms => {
   const arr = new Float32Array(24);
