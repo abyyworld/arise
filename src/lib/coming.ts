@@ -1,5 +1,8 @@
 // What the Calendar says first: the next thing, and what follows it, in plain words. Worked out
-// here from what's on the calendar (no AI, nothing sent). Pure.
+// here from what's on the calendar (no AI, nothing sent). Pure. What goes on for days isn't "all day"
+// each day: it's ongoing, until its last day. Being somewhere (lib/stay.ts) is left to the Calendar.
+
+import { stayOf } from './stay';
 
 export interface Coming {
   title: string;
@@ -44,7 +47,8 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
   const ahead = timed.filter((i) => i.start > now);
   const left = ahead.filter((i) => i.day === today);
   const onToday = items.filter((i) => i.allDay && i.day <= today && i.lastDay >= today);
-  const whole = onToday.filter((i) => i.src !== 'todo');
+  const long = onToday.filter((i) => i.src !== 'todo' && i.lastDay > i.day && !stayOf(i)).sort((a, b) => (a.lastDay < b.lastDay ? -1 : a.lastDay > b.lastDay ? 1 : 0));
+  const whole = onToday.filter((i) => i.src !== 'todo' && i.lastDay === i.day);
   const todo = onToday.filter((i) => i.src === 'todo');
   const next = left[0];
   const at = (i: Coming) => {
@@ -62,7 +66,7 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
     return `${word[0].toUpperCase()}${word.slice(1)}: ${first}${n > 1 ? `, and ${things(n - 1)} more` : ''}.`.replace(/(\d+) things? more/, '$1 more');
   };
   const names = (list: Coming[]) => `${list.slice(0, 2).map((i) => short(i.title)).join(list.length > 2 ? ', ' : ' and ')}${list.length > 2 ? ` and ${list.length - 2} more` : ''}.`;
-  const all = [whole.length ? `All day: ${names(whole)}` : '', todo.length ? `To do: ${names(todo)}` : ''].filter(Boolean).join(' ');
+  const all = [whole.length ? `All day: ${names(whole)}` : '', long.length ? `Ongoing: ${names(long)}` : '', todo.length ? `To do: ${names(todo)}` : ''].filter(Boolean).join(' ');
   const join = (...parts: string[]) => parts.filter(Boolean).join(' ');
 
   if (running) return { say: `${short(running.title)}, until ${clock(running.end)}.`, then: join(next ? `Then ${at(next)}.` : 'Nothing after it today.', next ? '' : after(), all) };
@@ -71,8 +75,10 @@ export function coming(items: readonly Coming[], now: number): { say: string; th
     const then = left[1] ? `Then ${at(left[1])}${rest > 0 ? `, and ${rest} more` : ''}.` : join('Nothing after it today.', after());
     return { say: `${at(next)}.`, then: join(then, all) };
   }
-  if (whole.length) return { say: `${short(whole[0].title)}, all day.`, then: join(whole[1] ? `Also ${short(whole[1].title)}.` : '', todo.length ? `To do: ${names(todo)}` : '', after()) };
-  if (todo.length) return { say: `${short(todo[0].title)}, today.`, then: join(todo[1] ? `Also ${names(todo.slice(1))}` : '', after()) };
+  if (whole.length) return { say: `${short(whole[0].title)}, all day.`, then: join(whole[1] ? `Also ${short(whole[1].title)}.` : '', long.length ? `Ongoing: ${names(long)}` : '', todo.length ? `To do: ${names(todo)}` : '', after()) };
+  if (todo.length) return { say: `${short(todo[0].title)}, today.`, then: join(todo[1] ? `Also ${names(todo.slice(1))}` : '', long.length ? `Ongoing: ${names(long)}` : '', after()) };
+  const until = (day: string) => dayWord(day, today).replace(/^on /, '');
+  if (long.length) return { say: `${short(long[0].title)}, until ${long[0].lastDay === today ? 'tonight' : until(long[0].lastDay)}.`, then: join(long[1] ? `Also ${names(long.slice(1))}` : '', after()) };
   const had = timed.some((i) => i.day === today);
   if (later.length) return { say: had ? 'Nothing more today.' : 'Nothing on today.', then: after() };
   return { say: had ? 'Nothing more today.' : 'Nothing coming up.', then: 'The next two weeks are free.' };

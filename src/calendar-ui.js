@@ -26,6 +26,7 @@ import { onListChange, row as listRow } from './list-ui.js';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
 import * as PLANUI from './plans-ui.js';
 import { coming } from './lib/coming';
+import { stayOf, timeIn } from './lib/stay';
 import { isSystem } from './words';
 import { still } from './land/land';
 import * as DUE from './deadlines';
@@ -208,24 +209,44 @@ async function loadSoon() {
   const el = $('#calSay');
   if (el) el.innerHTML = sayHTML();
 }
+// Where they are for some days ("In Rome"), and the time there: once, instead of on every day.
+function hereHTML(items) {
+  const today = S.todayKey();
+  const now = Date.now();
+  return onDayOf(items, today)
+    .filter(stayOf)
+    .slice(0, 2)
+    .map((i) => {
+      const place = stayOf(i);
+      const time = timeIn(place, now);
+      return `<p class="cal-here"><button ${actOf(i)}><b>${esc(place)}</b>${time ? ` <time>${time}</time>` : ''}<span>until ${esc(lastText(i))}</span></button></p>`;
+    })
+    .join('');
+}
 function sayHTML() {
-  const { say, then } = coming(soonItems(), Date.now());
-  return `<p class="cal-say${say.length > 34 ? ' long' : ''}">${esc(say)}</p><p class="cal-then">${esc(then)}</p>`;
+  const items = soonItems();
+  const { say, then } = coming(items, Date.now());
+  return `${hereHTML(items)}<p class="cal-say${say.length > 34 ? ' long' : ''}">${esc(say)}</p><p class="cal-then">${esc(then)}</p>`;
 }
 
 // ---------- pieces
 
 const swatch = (color) => `<i class="cal-sw c-${esc(color)}" aria-hidden="true"></i>`;
+const isLong = (i) => i.allDay && i.src !== 'todo' && i.lastDay > i.day; // goes on for days
+const lastText = (i) => parse(i.lastDay).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' });
 const whenText = (i) => (i.allDay ? (i.lastDay !== i.day ? `Until ${dayText(i.lastDay)}` : 'All day') : i.end > i.start ? `${clock(i.start)} to ${clock(i.end)}` : clock(i.start));
 
+const actOf = (i) => (i.src === 'own' ? `data-act="cal-ev" data-id="${esc(i.id)}" data-key="${esc(i.key)}"` : i.src === 'todo' ? `data-act="${i.todo?.area ? 'ls-open' : 'todo-edit'}" data-id="${esc(i.id)}"` : `data-act="cal-linked" data-id="${esc(i.id)}"`);
+
 // One item as a button that opens it.
-function itemButton(i, { cls = 'cal-item', showWhen = true } = {}) {
-  const act = i.src === 'own' ? `data-act="cal-ev" data-id="${esc(i.id)}" data-key="${esc(i.key)}"` : i.src === 'todo' ? `data-act="${i.todo?.area ? 'ls-open' : 'todo-edit'}" data-id="${esc(i.id)}"` : `data-act="cal-linked" data-id="${esc(i.id)}"`;
+function itemButton(i, { cls = 'cal-item', showWhen = true, until = showWhen } = {}) {
   const own = i.src === 'own' ? S.state.events[i.id] : null;
   const off = PLANUI.tagOf(own); // a plan with someone, called off
   const label = `${i.title}, ${whenText(i)}${i.src === 'todo' ? (i.todo?.area ? ', on your list' : ', to-do') : ''}${i.done ? ', done' : ''}${off ? `, ${off.toLowerCase()}` : i.no ? ', not going' : PLANUI.isShared(own) ? ', shared' : ''}`;
-  return `<button class="${cls} c-${esc(i.color)}${i.done ? ' done' : ''}${off || i.no ? ' cancelled' : ''}" ${act} aria-label="${esc(label)}">${showWhen ? `<span class="cal-when">${esc(i.allDay ? 'All day' : clock(i.start))}</span> ` : ''}<span class="cal-what">${esc(i.title)}</span></button>`;
+  return `<button class="${cls} c-${esc(i.color)}${i.done ? ' done' : ''}${off || i.no ? ' cancelled' : ''}" ${actOf(i)} aria-label="${esc(label)}">${showWhen ? `<span class="cal-when">${esc(i.allDay ? 'All day' : clock(i.start))}</span> ` : ''}<span class="cal-what">${esc(i.title)}${until && isLong(i) ? `<small>${esc([`Until ${lastText(i)}`, placeOf(i)].filter(Boolean).join(', '))}</small>` : ''}</span></button>`;
 }
+
+const placeOf = (i) => String(i.location || i.ev?.meta?.location || '').split('\n')[0].slice(0, 60);
 
 function toolbar() {
   const [from, to] = range();
@@ -393,12 +414,15 @@ function hoursHTML(items, days) {
   const head = days
     .map((k) => `<button class="cal-dh${k === today ? ' today' : ''}" data-act="cal-open-day" data-d="${k}" aria-label="${esc(longDay(k))}"><span>${esc(parse(k).toLocaleDateString(undefined, { weekday: 'short' }))}</span><b>${parse(k).getDate()}</b></button>`)
     .join('');
-  const allDay = days
-    .map((k) => {
-      const list = onDayOf(items, k).filter((i) => i.allDay);
-      return `<div class="cal-ad" data-d="${k}">${list.map((i) => itemButton(i, { cls: 'cal-item', showWhen: false })).join('')}</div>`;
+  // Something over several days is one bar across them, not a copy on each.
+  const whole = items.filter((i) => i.allDay && i.day <= days.at(-1) && i.lastDay >= days[0]);
+  const allDay = `<div class="cal-ad">${whole
+    .map((i) => {
+      const a = i.day < days[0] ? 0 : days.indexOf(i.day);
+      const b = i.lastDay > days.at(-1) ? days.length - 1 : days.indexOf(i.lastDay);
+      return `<div style="grid-column:${a + 1}/${b + 2}">${itemButton(i, { cls: 'cal-item', showWhen: false })}</div>`;
     })
-    .join('');
+    .join('')}</div>`;
   const labels = Array.from({ length: 24 }, (_, h) => `<span class="cal-hl" style="top:${h * HOUR_PX}px">${pad(h)}:00</span>`).join('');
   const cols = days
     .map((k) => {
@@ -443,8 +467,12 @@ function hoursHTML(items, days) {
 function listHTML(items) {
   const [from, to] = range();
   const groups = [];
+  // What's going on for days already, once at the top. One that starts later is on its first day.
+  // (Where they are is said above the list, in the Arise look.)
+  const now = items.filter((i) => isLong(i) && i.day <= from && (isSystem() || !stayOf(i) || from !== S.todayKey())).sort((a, b) => (a.lastDay < b.lastDay ? -1 : a.lastDay > b.lastDay ? 1 : 0));
+  if (now.length) groups.push(`<section class="cal-agenda-day cal-ongoing"><h3 class="label">Ongoing</h3><ul class="cal-list">${now.map((i) => `<li>${itemButton(i, { showWhen: false, until: true })}</li>`).join('')}</ul></section>`);
   for (let k = from; k < to; k = addDays(k, 1)) {
-    const here = onDayOf(items, k);
+    const here = onDayOf(items, k).filter((i) => !isLong(i) || (i.day === k && k !== from));
     if (here.length) groups.push(`<section class="cal-agenda-day"><h3 class="label"><button class="link" data-act="cal-open-day" data-d="${k}">${esc(dayText(k))}</button>${k !== S.todayKey() && dayText(k).length < 10 ? ` <span class="muted">${esc(longDay(k))}</span>` : ''}</h3><ul class="cal-list">${here.map((i) => `<li>${itemButton(i)}</li>`).join('')}</ul></section>`);
   }
   return groups.length ? groups.join('') : '<p class="muted">Nothing in these 30 days.</p>';
@@ -479,7 +507,9 @@ function remindersHTML() {
       ? 'They come with Arise closed too, while this browser is running. Open Arise once a week to keep them fresh.'
       : browserLinked()
         ? 'Only while Arise is open. <button data-act="bl-remind" data-on="1">Also when it’s closed</button>'
-        : 'Only while Arise is open. With the Arise browser extension or the phone app, also when it’s closed.'
+        : WR.openOnly()
+          ? `They come while Arise is open. ${esc(WR.openHelp())}`
+          : `Each at its time while Arise is open. With it closed, one message at ${esc(WR.settings().morning)} says what the day holds and which deadlines are near.`
   }</p>`;
 }
 export function paintReminders() {
@@ -533,9 +563,26 @@ export function renderCalendar(root) {
     ${footHTML()}`;
   scrolled = '';
   afterPaint();
+  tick();
   void loadSoon();
   void loadLinked(); // again each time: new events may have come in since
   PLANUI.refresh(); // answers to your plans, and changes to others' (plans-ui.js)
+}
+
+// The time where they are keeps up with the clock.
+let ticking = null;
+function tick() {
+  clearTimeout(ticking);
+  if (!$('.cal-here time')) return;
+  ticking = setTimeout(() => {
+    const say = $('#calSay');
+    if (!say) return;
+    const box = globalThis.document.createElement('div');
+    box.innerHTML = hereHTML(soonItems());
+    const fresh = [...box.querySelectorAll('.cal-here time')];
+    say.querySelectorAll('.cal-here time').forEach((t, n) => fresh[n] && (t.textContent = fresh[n].textContent));
+    tick();
+  }, 60_000 - (Date.now() % 60_000) + 50);
 }
 
 function afterPaint() {

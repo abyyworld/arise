@@ -31,7 +31,7 @@ export function dueSoon(now = Date.now()) {
 }
 
 // Only with reminders on in Settings (and the browser's permission, which turning them on asks for).
-export const allowed = () => !isNative && WR.isOn() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+export const allowed = () => !isNative && (WR.isOn() || WR.openOnly()) && typeof Notification !== 'undefined' && Notification.permission === 'granted';
 
 // Your events' reminders due in the next day.
 export const eventsSoon = (now = Date.now()) => ownReminders(S.state.events, now, now + AHEAD, quietOf(S.state.settings));

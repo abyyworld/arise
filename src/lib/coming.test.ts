@@ -19,16 +19,20 @@ describe('what the Calendar says first', () => {
     expect(coming([timed('Exam', 21, 9)], now)).toEqual({ say: 'Nothing on today.', then: 'On Saturday: Exam at 09:00.' });
     expect(coming([timed('Exam', 27, 9)], now).then).toBe('On Friday 27 November: Exam at 09:00.');
   });
-  it('knows whole days, ones that started earlier too', () => {
-    expect(coming([whole('In Rome', 16, 20)], now)).toEqual({ say: 'In Rome, all day.', then: '' });
-    expect(coming([whole('In Rome', 16, 20), timed('Call', 18, 12)], now).then).toBe('Nothing after it today. All day: In Rome.');
+  it('knows whole days, and says once what goes on for several', () => {
+    expect(coming([whole('Day off', 18)], now)).toEqual({ say: 'Day off, all day.', then: '' });
+    expect(coming([whole('Harbour Hacks', 16, 20)], now)).toEqual({ say: 'Harbour Hacks, until Friday.', then: '' });
+    expect(coming([whole('Harbour Hacks', 16, 18)], now).say).toBe('Harbour Hacks, until tonight.');
+    expect(coming([whole('Harbour Hacks', 16, 20), timed('Call', 18, 12)], now).then).toBe('Nothing after it today. Ongoing: Harbour Hacks.');
+    // Being somewhere is said on its own line (stay.ts), not as a thing to do.
+    expect(coming([whole('In Rome', 16, 20), timed('Call', 18, 12)], now).then).toBe('Nothing after it today.');
   });
 
   it('calls a to-do of the day something to do, not all day', () => {
     const post = { ...whole('Post the form', 18, 18), src: 'todo' };
-    const day = whole('In Rome', 16, 20);
+    const day = whole('Day off', 18);
     expect(coming([post], now)).toEqual({ say: 'Post the form, today.', then: '' });
-    expect(coming([post, day], now)).toEqual({ say: 'In Rome, all day.', then: 'To do: Post the form.' });
+    expect(coming([post, day], now)).toEqual({ say: 'Day off, all day.', then: 'To do: Post the form.' });
     expect(coming([post, timed('Call', 18, 12)], now).then).toBe('Nothing after it today. To do: Post the form.');
   });
   it('says so when nothing is coming', () => {

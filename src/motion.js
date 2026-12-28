@@ -10,6 +10,7 @@ const canMove = () => typeof Element !== 'undefined' && typeof Element.prototype
 
 // ---------- the menu's line
 
+let sizes; // watches the menu's words
 export function markTab() {
   const tabs = document.getElementById('tabs');
   if (!tabs || !arise()) return;
@@ -24,6 +25,12 @@ export function markTab() {
     mark.className = 'tab-mark';
     mark.setAttribute('aria-hidden', 'true');
     tabs.append(mark);
+    // The words move when their font or the page's scrollbar arrives, or with larger text: the line follows.
+    sizes?.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      sizes = new ResizeObserver(() => markTab());
+      for (const el of [tabs, ...tabs.querySelectorAll('button')]) sizes.observe(el);
+    }
   }
   const t = tabs.getBoundingClientRect();
   const b = on.getBoundingClientRect();

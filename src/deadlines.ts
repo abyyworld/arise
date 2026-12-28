@@ -8,7 +8,7 @@
 
 import * as S from './store';
 import * as D from './lib/deadlines';
-import { reminderText } from './lib/events';
+import { occurrences, reminderText } from './lib/events';
 import { cleanAct, takeAct, type Act } from './lib/notify-acts';
 import { quietOf } from './lib/quiet';
 import * as L from './life/log';
@@ -16,6 +16,7 @@ import { hasLifeStore } from './life/store-port';
 import type { LifeEvent } from './life/types';
 import * as N from './native.js';
 import * as ALERTS from './todo-alerts.js';
+import * as WR from './web-reminders';
 
 const MIN = 60_000;
 const DAY_MS = 86_400_000;
@@ -131,6 +132,34 @@ export function calendarReminders(now: number, until: number): Planned[] {
   return out.sort((a, b) => a.at - b.at || a.tag.localeCompare(b.tag));
 }
 
+// What the web app's morning message says about each of these days (lib/deadlines.ts, dayText): it's
+// the one that comes with Arise closed. The words stay on the device. Not the maybes: only what
+// they're doing.
+export function dayLines(days: readonly string[], now = Date.now()): Record<string, { title: string; body: string }> {
+  if (!days.length) return {};
+  const start = (k: string) => S.parseKey(k).getTime();
+  const list = fullList(now);
+  const from = start(days[0]);
+  const to = start(S.addDays(days[days.length - 1], 1));
+  const by: Record<string, D.DayThing[]> = {};
+  const put = (at: number, title: string, allDay: boolean) => {
+    const d = new Date(at);
+    (by[S.keyOf(d)] ||= []).push({ title, ...(allDay ? {} : { time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }) });
+  };
+  const sure = (status?: string) => status !== 'no' && status !== 'maybe';
+  for (const o of occurrences(S.state.events, from, to)) {
+    const e = S.state.events[o.id];
+    if (o.start >= from && e && !e.by && sure(e.status)) put(o.start, o.title, !!o.allDay);
+  }
+  if (S.state.settings.calRemind >= 0) for (const l of live()) if (l.start >= from && l.start < to && sure(l.status) && !D.dueOf(l)) put(l.start, l.title, !!l.allDay);
+  const out: Record<string, { title: string; body: string }> = {};
+  for (const k of days) {
+    const text = D.dayText(list, by[k] || [], k, !!S.state.settings.notifyDetails);
+    if (text) out[k] = text;
+  }
+  return out;
+}
+
 // ---------- a tap on a notification's button (native.js, todo-alerts.js)
 
 // What it did, in a few words to show ('' when there's nothing to say), and what to open: an event
@@ -206,9 +235,13 @@ export function initDeadlines({ did }: { did: (d: Did) => void }) {
   }
   N.useCalendar(calendarReminders);
   ALERTS.useCalendar(calendarReminders);
+  WR.useDays(dayLines);
   onDeadlinesChange(() => {
     if (N.isNative) void N.syncNotifications();
-    else ALERTS.planAlerts();
+    else {
+      ALERTS.planAlerts();
+      WR.refresh();
+    }
   });
   setTimeout(() => void refresh({ maxAge: 0 }), 3500);
   L.onChange((c) => {

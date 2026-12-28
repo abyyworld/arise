@@ -694,6 +694,23 @@ describe('picking the model for the private and free AI', () => {
     expect(S.state.settings.privateModel).toBe('nomic-embed-text'); // nothing cleared
   });
 
+  it('tells DeepSeek and Kimi in the enclave to think, harder for a decision, and leaves the others alone', async () => {
+    const { S, AI } = await load({ signedIn: true });
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { method: string; body?: string }) => {
+      if (init.method === 'GET') return new Response(JSON.stringify({ data: ['llama3-3-70b', 'deepseek-v4-1-flash-1214', 'kimi-k3-1-pro'].map((id) => ({ id })) }));
+      sent.push(JSON.parse(init.body || '{}'));
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Do set 1 now.' }, finish_reason: 'stop' }] }));
+    });
+    await AI.chat('Hi');
+    S.state.settings.privateModel = 'deepseek-v4-1-flash-1214';
+    await AI.chat('Hi');
+    await AI.chat('Hi', { full: true });
+    S.state.settings.privateModel = 'kimi-k3-1-pro';
+    await AI.chat('Hi');
+    expect(sent.map((b) => b.chat_template_kwargs)).toEqual([undefined, { thinking: true, reasoning_effort: 'high' }, { thinking: true, reasoning_effort: 'xhigh' }, { reasoning_effort: 'high' }]);
+  });
+
   it("answers with the recommended model when the pick isn't found, and keeps the pick saved", async () => {
     const { S, AI } = await load({ signedIn: true });
     S.state.settings.privateModel = 'deepseek-r1-70b';

@@ -236,8 +236,28 @@ describe('turning it on', () => {
     const d = device();
     d.pushManager.subscribe.mockRejectedValueOnce(new DOMException('Registration failed - push service error', 'AbortError'));
     const { WR } = await load();
-    expect(await WR.turnOn()).toEqual({ result: 'error', message: "This browser couldn't set up notifications. Try another browser, or use the calendar below." });
+    expect(await WR.turnOn()).toEqual({ result: 'error', message: "Reminders are on while Arise is open. This browser couldn't set up the ones for when Arise is closed. Another browser, or Arise on your phone, can." });
     expect(WR.isOn()).toBe(false);
+    // The ones that come while Arise is open need no push, so they're on.
+    expect(WR.openOnly()).toBe(true);
+    expect(WR.settings().on).toBe(true);
+    expect(d.sent('subscribe')).toHaveLength(0);
+    // Once the browser can, everything is on.
+    expect(await WR.turnOn()).toEqual({ result: 'on' });
+    expect([WR.isOn(), WR.openOnly()]).toEqual([true, false]);
+    await WR.turnOff();
+    expect([WR.isOn(), WR.openOnly()]).toEqual([false, false]);
+  });
+
+  it('says which switch Brave needs, and turning them off again works', async () => {
+    const d = device();
+    Object.defineProperty(navigator, 'brave', { configurable: true, value: {} });
+    d.pushManager.subscribe.mockRejectedValue(new DOMException('Registration failed - push service error', 'AbortError'));
+    const { WR } = await load();
+    expect((await WR.turnOn()).message).toContain('brave://settings/privacy');
+    await WR.turnOff();
+    expect(WR.openOnly()).toBe(false);
+    delete (navigator as { brave?: unknown }).brave;
   });
 
   it("leaves nothing subscribed when the sign-up's answer is lost", async () => {
@@ -282,6 +302,22 @@ describe('the texts for the service worker', () => {
     });
     // Saturday has only Study left: the quest by name.
     expect(texts.days['2026-10-10'].morning!.title).toBe(R.morningLine('2026-10-10', 'Study'));
+  });
+
+  it('says what each day holds first, on days with no quests too, and the server only learns which weekdays', async () => {
+    const d = device();
+    const { S, WR } = await load();
+    S.saveGoal({ id: 'g1', title: 'Career', category: 'career', quests: [{ id: 'q1', title: 'Deep work', schedule: { kind: 'days', days: [0] }, created: '2026-10-01' }] });
+    WR.useDays(() => ({ '2026-10-10': { title: 'Harbour grant: due today', body: 'Open Arise to see it.' }, '2026-10-12': { title: '09:00 Dentist', body: 'Open Arise to see it.' } }));
+    await WR.turnOn();
+    const { days } = WR.texts(TODAY);
+    expect(days[TODAY].morning).toBeNull();
+    expect(days['2026-10-10']).toMatchObject({ morning: { title: 'Harbour grant: due today' }, evening: { title: 'Harbour grant: due today' } });
+    expect(days['2026-10-11'].morning).toBeNull();
+    expect(days['2026-10-12'].morning!.title).toBe('09:00 Dentist');
+    expect(days['2026-10-12'].morning!.body).toContain('Deep work');
+    expect(d.sent('subscribe')[0].body!.days).toEqual([1, 6]); // Monday and Saturday
+    expect(JSON.stringify(d.calls)).not.toMatch(/Harbour|Dentist/);
   });
 
   it('marks the day done, with nothing left to remind about, once the quests are ticked', async () => {

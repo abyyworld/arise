@@ -800,7 +800,7 @@ function journalNotifyCard() {
   const st = S.state.settings;
   if (!st.checkin && !st.recap) return '';
   const native = N.isNative && N.canNotify() && !st.notify && !lsGet('pit-notify-hidden');
-  const web = !N.isNative && WR.supported() && !WR.isOn() && WR.permission() !== 'denied';
+  const web = !N.isNative && WR.supported() && !WR.isOn() && !WR.openOnly() && WR.permission() !== 'denied';
   if (!native && !web) return '';
   return `<section class="panel notify-card">
     <div class="panel-head"><p class="kicker">${icon('bell')} Notifications</p><button class="icon-btn small" data-act="journal-notify-hide" aria-label="Not now">${icon('close')}</button></div>
@@ -1721,11 +1721,12 @@ function renderSettings() {
     if (WR.needsHomeScreen()) return `<p><b>Notifications on this device.</b> ${esc(WR.HOME_SCREEN)}</p>`;
     if (!WR.supported()) return '';
     const p = WR.settings();
-    return `<p>A notification every morning with a different message, plus an evening check on days that aren't done yet. Done days and days with nothing due stay quiet.</p>
+    return `<p>A notification every morning with what the day holds and the deadlines coming up, plus an evening check on days that aren't done yet. Done days and days with nothing due stay quiet.</p>
           <button class="toggle-row" data-act="push-toggle" aria-pressed="${p.on}"><span><b>Notifications on this device</b><small>The switch and the times are for this device only.</small></span><span class="switch ${p.on ? 'on' : ''}"></span></button>
           ${WR.permission() === 'denied' ? `<p class="error small">${esc(WR.blockedHelp())}</p>` : ''}
+          ${WR.openOnly() ? `<p class="small">They come while Arise is open. ${esc(WR.openHelp())}</p>` : ''}
           ${
-            p.on
+            WR.isOn()
               ? `<label class="field inline"><span class="k">Morning reminder</span><input id="pushMorningIn" type="time" value="${esc(p.morning)}"></label>
           <button class="toggle-row" data-act="push-evening" aria-pressed="${p.evening}"><span><b>Evening check</b><small>Only if the day isn't done yet.</small></span><span class="switch ${p.evening ? 'on' : ''}"></span></button>
           ${
@@ -2055,6 +2056,12 @@ document.addEventListener('click', async (e) => {
       ADV.setOn(!ADV.isOn());
       render();
       break;
+    case 'home': // the name in the corner
+      if (e.metaKey || e.ctrlKey || e.shiftKey) break; // a new tab or window, like any link
+      e.preventDefault();
+      closeSheet();
+      go('today');
+      break;
     case 'nav':
       closeSheet();
       ADV.openFor(d.to);
@@ -2367,7 +2374,7 @@ document.addEventListener('click', async (e) => {
       render();
       break;
     case 'push-toggle': {
-      if (WR.isOn()) {
+      if (WR.isOn() || WR.openOnly()) {
         await WR.turnOff();
         ALERTS.planAlerts();
         toast('Reminders off on this device.');
@@ -2460,7 +2467,7 @@ async function eraseDevice(signedIn) {
     render();
     return false;
   }
-  if (WR.isOn()) await WR.turnOff(); // like the iPhone app's, the reminders stop
+  if (WR.isOn() || WR.openOnly()) await WR.turnOff(); // like the iPhone app's, the reminders stop
   await CONNECT.forgetAll(); // linked accounts' sign-ins go too (the reset started it: this waits until it's done)
   await GHB.forget(); // the GitHub backup's key and backup password (its backups stay on GitHub)
   ODB.forget(); // your own database's connection (what's in it stays there)
@@ -2712,7 +2719,7 @@ function buildNav() {
     ['coach', w('coachTab'), isSystem() ? 'system' : 'chat'],
     ['settings', 'Settings', 'settings'],
   ].filter(([v]) => TABS.isShown(v));
-  $('#tabs').innerHTML = `<div class="brand"><span class="brand-mark">${isSystem() ? '' : icon('arise')}Arise</span><span class="brand-sub">${w('brandSub')}</span></div>
+  $('#tabs').innerHTML = `<a class="brand" href="#today" data-act="home" aria-label="Arise, go to Today"><span class="brand-mark">${isSystem() ? '' : icon('arise')}Arise</span><span class="brand-sub">${w('brandSub')}</span></a>
     ${tabs.map(([v, label, ic]) => `<button data-act="nav" data-v="${v}">${icon(ic)}<span>${label}</span></button>`).join('')}`;
 }
 
