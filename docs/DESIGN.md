@@ -22,8 +22,29 @@ off: the same title, the same button and the same blue drawing are now the top o
 ## Colours and type
 - Paper `#eef0ec` by day and `#151b21` at night, by the person's light or dark setting. Ink `#10222e` and `#f1f0e7`.
 - Next: `#1c39e0` on light, `#a3b3ff` on dark. Now: `#ffc42e`.
+- Buttons and marks are ink. There's no other accent colour: only blue, yellow, red for deleting, and each calendar's own colour.
 - The light in the painting is always the hour's, whatever the setting is.
 - Geologica, 780 for the title and the times, slanted for what's said beside them.
+
+## The paper (every other screen)
+List, Calendar, Me, Coach, Settings, what opens over them, the sheets, the first-run screens and signing in are
+made of the same few parts. The sizes are tokens at the top of `src/styles/first.css`, the parts at the top of
+`src/styles/pages.css`. Use them before writing a new rule.
+
+| Part | How it looks | Token |
+|---|---|---|
+| A screen's name | Very big, 780 | `--t-title` |
+| A sentence as the title | Big, 780 | `--t-say` |
+| What's said beside it, and a part's name | Slanted. A part's name stands over a line of ink | `--t-aside`, `--slant`, `--rule` |
+| A thing in a list | Its name in bold, small words under it, a thin line to the next | `--t-name`, `--t-small` |
+| Its day or time | On the right, big and heavy | `--t-day` |
+| The one button | Solid ink, 54 px high. Every other choice is underlined words | `--t-act` |
+| Something to write in | A line of ink, never a box | `--rule` |
+| Choices in a row | Words, a thick line under the chosen one | |
+
+- One left edge (`--edge`) for everything, the menu too. No boxes, cards, pills or icons as decoration.
+- At least 44 px to press. The menu on a phone stands on a line of ink with a thick mark over the screen you're on, clear of the phone's own bar.
+- What helps with the odd job (Add from a file) stands after the list, not before it.
 
 ## When it can't be painted
 - Less motion: the finished painting, still, with the list under it. Nothing moves.
@@ -49,7 +70,7 @@ Today is 3,490 px tall: 437 words, 61 buttons, 12 boxes. One to-do appears three
 4. **Yellow means now.** It is used for nothing else.
 5. **25 words** on the first screen, without the menu and the hours.
 6. **Write anything** is always at the bottom. It's how everything gets in.
-7. Nothing under 14 px. Text at least 4.5 to 1 on what's behind it.
+7. Nothing under 14 px (13 on a busy week in the Calendar). Text at least 4.5 to 1 on what's behind it.
 
 ## Screens
 | Screen | What fills it | What moves in |

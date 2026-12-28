@@ -11,7 +11,7 @@ export const CHANGES: { version: string; notes: string[] }[] = [
       'Scroll and you go in through the window onto plain paper. The same words and the same button are now the top of your day as one list: what comes after this, today\'s events, and what you\'ve done.',
       'Tick things in the list, or press the words to change them. Undo stands beside Done for a moment.',
       'The to-dos and today\'s goals are said once, in that list. All of them, to change or delete, are under More.',
-      'The other screens are on the same calm paper, light or dark as you set it. Blue always means the next thing to do. Yellow still means now. Days keeps its land.',
+      'Every other screen is on the same calm paper, light or dark as you set it: big titles, thin lines instead of boxes, and the day or time in bold on the right. Blue always means the next thing to do. Yellow still means now. Days keeps its land.',
       'With less motion on, the picture stands still and the list is under it. The System look is the same as before.',
     ],
   },

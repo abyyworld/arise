@@ -71,5 +71,8 @@ Each screen opens with one sentence that says how things are, then the thing its
 - **Scrolling is the one big change.** The page scrolls as it always does and the picture follows it, so nothing holds the finger back. It settles only after letting go.
 - **What a thing looks like is worked out from its words on the device** (`src/table/objects.ts`), by whole words, in a short list anyone can add to. No AI, nothing sent. No match is a card with its words, which is why any language works.
 - **No library.** The picture is drawn by the graphics chip from the app's own code, loaded after the words, so the first screen isn't slower.
-- **The paper is the same on every screen** (`#eef0ec`, `#151b21`), a little warmer than the snow it replaces. The titles of the other screens are heavier, to match.
+- **The paper is the same on every screen** (`#eef0ec`, `#151b21`), a little warmer than the snow it replaces.
 - **The first drawing of the sample isn't kept.** Its code is now `src/table/`.
+- **The other screens are the paper without the painting.** List, Calendar, Me, Coach, Settings, the sheets and the first-run screens share Today's list: the name on the left, the day or time big on the right, a thin line between two. No scene on them, so they read easily.
+- **Ink instead of an accent colour** for buttons and marks, so blue and yellow keep their one meaning each.
+- **Said once here too.** The Calendar's sentence leaves out today's to-dos, since Do first and the day list them. The coach's quick questions wait until its AI is on.
