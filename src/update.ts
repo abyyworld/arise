@@ -22,7 +22,8 @@ import { registerSW } from 'virtual:pwa-register';
 import { CHANGES } from './changelog';
 import * as Native from './native-update';
 import { w } from './words';
-import { asksFirst, decline, declined, hold, setAsksFirst } from './lib/update-choice';
+import { asksFirst, decline, declined, setAsksFirst } from './lib/update-choice';
+import { hold } from './lib/update-hold';
 
 export const VERSION = __APP_VERSION__;
 export const COMMIT = __APP_COMMIT__;
