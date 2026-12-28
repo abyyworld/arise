@@ -14,9 +14,9 @@ off: the same title, the same button and the same blue drawing are now the top o
 1. **Blue is the next thing to do.** On Today and in lists, and nothing else. **Yellow is now**, on the Calendar and Days.
 2. **One title, one button.** Later, and how many more there are, stand beside it as words.
 3. **The day is one list,** in the order to do it, with its time or day big on the right. What's in it isn't said again under it.
-4. **A thing looks like what it is** (a parcel, plants, a phone). If the words don't say, it's a card with the words on it. Never a guess that could be wrong.
+4. **A thing looks like what it is** (a parcel, plants, a phone). If the words don't say, it's a card with the words on it. Never a guess that could be wrong. Nothing covers the words on another's card: a phone's table seats three, and the next thing is never behind another.
 5. **The words stay easy to read.** At least 4.5 to 1 on what's behind them, at every hour.
-6. **The page follows the finger.** It only settles to the top or to the list once the finger is off and the page has stopped.
+6. **The page follows the finger.** It only settles to the top or to the list once the finger is off and the page has stopped. It goes the way it was last moved, so one small step down is enough and small steps are never undone (`src/table/settle.ts`).
 7. **Nothing is drawn at rest.** What the picture used goes back to the device when Today closes.
 
 ## Colours and type

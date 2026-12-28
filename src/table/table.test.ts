@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { fitTitle, needsAir } from './fit';
 import { isNight, lampOn, lightAt } from './light';
+import { moved, NOWHERE, whereTo, type Way } from './settle';
 import { hueOf, looksLike, OBJECT, sameSlots, seat, tableWords, type Sitter } from './objects';
 
 describe('what a thing looks like', () => {
@@ -59,6 +60,21 @@ describe('who sits where', () => {
     expect(seat({ front: 'a', side: 'b', back: 'c', near: 'x' }, more, 'y')).toEqual({ front: 'y', side: 'x', back: 'a' });
   });
 
+  it('seats three on a phone, and nobody in front of another one\'s words', () => {
+    const five = [t('1'), t('2'), t('3'), t('4'), t('5')];
+    expect(seat({}, five, '1', 3)).toEqual({ front: '1', side: '2', back: '3' });
+    expect(seat({ front: '1', side: '2', back: '3', near: '4' }, five, '4', 3)).toEqual({ front: '4', side: '1', back: '2' });
+    expect(seat({}, [t('a', OBJECT.bag), t('p', OBJECT.plant), t('c')], 'a', 3)).toEqual({ back: 'a', front: 'p', side: 'c' });
+    expect(seat({}, [t('w'), t('b', OBJECT.parcel), t('p', OBJECT.plant)], 'w', 3)).toEqual({ front: 'w', back: 'p', side: 'b' });
+  });
+
+  it('brings the next one out from behind another, but leaves a tall one where it is', () => {
+    const was = { front: 'a', side: 'b', back: 'c' };
+    expect(seat(was, [t('a'), t('b'), t('c')], 'c')).toEqual({ front: 'c', side: 'b', back: 'a' });
+    expect(seat(was, [t('a', OBJECT.card, true), t('b'), t('c', OBJECT.plant)], 'c')).toEqual(was);
+    expect(seat(was, [t('a'), t('b'), t('c')], 'b')).toEqual(was);
+  });
+
   it('gives the place of something that is gone to the next one waiting', () => {
     expect(seat({ front: 'gone', side: 'b' }, [t('b'), t('c')], 'b')).toEqual({ side: 'b', front: 'c' });
   });
@@ -66,6 +82,54 @@ describe('who sits where', () => {
   it('says it in words too', () => {
     expect(tableWords(0, 0)).toBe('A painting of a table by a window.');
     expect(tableWords(1, 2)).toBe('A painting of a table by a window. One thing is done, so it is painted in. 2 things are still only drawn in pencil.');
+  });
+});
+
+describe('where the page goes once it stops', () => {
+  const trip = 800;
+  // Small steps with a rest after each: the page moves by `by`, stops, and goes where it's sent.
+  const steps = (from: number, by: number, n = 60): number[] => {
+    let y = from, way: Way = NOWHERE;
+    const seen: number[] = [];
+    for (let i = 0; i < n && y !== trip - from; i++) {
+      y = Math.max(0, Math.min(trip, y + by));
+      way = moved(way, by);
+      y = whereTo(y, trip, way.gone) ?? y;
+      seen.push(y);
+    }
+    return seen;
+  };
+
+  it('goes on the way it was moved, however short the way was', () => {
+    expect(whereTo(100, trip, 100)).toBe(trip);
+    expect(whereTo(40, trip, 40)).toBe(trip);
+    expect(whereTo(760, trip, -40)).toBe(0);
+    expect(whereTo(500, trip, -30)).toBe(0); // on, then back a little: back
+    expect(whereTo(0, trip, -5)).toBeNull();
+    expect(whereTo(trip, trip, 5)).toBeNull();
+  });
+
+  it.each([100, 53, 40, 10, 3])('steps of %i px get to the list and back, never undone', (by) => {
+    expect(steps(0, by).at(-1)).toBe(trip);
+    expect(steps(trip, -by).at(-1)).toBe(0);
+    expect(steps(0, by).length).toBeLessThanOrEqual(Math.ceil(24 / by));
+  });
+
+  it('leaves a slip of the finger at the painting, and puts the list back in its place', () => {
+    expect(whereTo(9, trip, 9)).toBeNull();
+    expect(whereTo(trip - 9, trip, -9)).toBe(trip);
+  });
+
+  it('stops at the list when it came up from further down and ran a little past', () => {
+    expect(whereTo(trip - 100, trip, -100, true)).toBe(trip);
+    expect(whereTo(trip - 300, trip, -300, true)).toBe(0);
+  });
+
+  it('only turns when it is moved back by more than a tremble', () => {
+    const down = moved(moved(NOWHERE, 60), -5);
+    expect(down.gone).toBe(60);
+    expect(moved(down, -4).gone).toBe(-9);
+    expect(moved(down, 10)).toEqual({ gone: 70, back: 0 });
   });
 });
 

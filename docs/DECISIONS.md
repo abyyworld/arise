@@ -68,7 +68,7 @@ Each screen opens with one sentence that says how things are, then the thing its
 - **It replaces the land on Today only.** Days keeps the land, the ridge and Look back. The two looks don't share a screen.
 - **Blue is the next thing to do** (Today and lists). Yellow still only means now (Calendar and Days), so the two never compete.
 - **The day is one list under it:** what needs you, to-dos, today's goals, the workout, today's events, then what's done, each with its time or day on the right. So the full to-do and goals cards moved under More, for changing and deleting. Nothing was removed, and nothing is said twice.
-- **Scrolling is the one big change.** The page scrolls as it always does and the picture follows it, so nothing holds the finger back. It settles only after letting go.
+- **Scrolling is the one big change.** The page scrolls as it always does and the picture follows it, so nothing holds the finger back. It settles only after letting go. At first a scroll shorter than a sixth of the way went back to the painting, so someone with a mouse wheel or the arrow keys never reached the list. Now it goes on in the direction it was last moved.
 - **What a thing looks like is worked out from its words on the device** (`src/table/objects.ts`), by whole words, in a short list anyone can add to. No AI, nothing sent. No match is a card with its words, which is why any language works.
 - **No library.** The picture is drawn by the graphics chip from the app's own code, loaded after the words, so the first screen isn't slower.
 - **The paper is the same on every screen** (`#eef0ec`, `#151b21`), a little warmer than the snow it replaces.

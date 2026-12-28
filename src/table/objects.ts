@@ -44,31 +44,40 @@ export interface Sitter {
   done: boolean;
 }
 
-// Tall things stand at the back.
+// Tall things stand at the back, and wide ones not at the side, where the page ends.
 const TALL: readonly number[] = [OBJECT.plant, OBJECT.bag];
-const orderFor = (o: number): readonly Place[] => (TALL.includes(o) ? ['back', 'side', 'front'] : ['front', 'side', 'back', 'near']);
+const orderFor = (o: number, seats: number): readonly Place[] =>
+  TALL.includes(o) ? ['back', 'front', 'side'] : (o === OBJECT.parcel ? (['front', 'back', 'side', 'near'] as const) : (['front', 'side', 'back', 'near'] as const)).slice(0, seats);
 
-function sit(slots: Slots, x: Sitter): boolean {
-  const free = orderFor(x.object).find((k) => !slots[k]);
+function sit(slots: Slots, x: Sitter, seats: number): boolean {
+  const free = orderFor(x.object, seats).find((k) => !slots[k]);
   if (free) slots[free] = x.id;
   return !!free;
 }
 
-// Up to four of today's things, the next one first. A thing keeps its place until its place is
-// needed, so ticking one off doesn't move the others.
-export function seat(was: Slots, things: readonly Sitter[], next: string | null): Slots {
+// Up to four of today's things (three on a phone), the next one first. A thing keeps its place until
+// its place is needed, so ticking one off doesn't move the others.
+export function seat(was: Slots, things: readonly Sitter[], next: string | null, seats = 4): Slots {
   const here = new Set(things.map((x) => x.id));
   const slots: Slots = {};
-  for (const k of ['front', 'side', 'back', 'near'] as const) if (was[k] && here.has(was[k])) slots[k] = was[k];
+  for (const k of (['front', 'side', 'back', 'near'] as const).slice(0, seats)) if (was[k] && here.has(was[k])) slots[k] = was[k];
   const open = things.filter((x) => !x.done).sort((a, b) => Number(b.id === next) - Number(a.id === next));
   const seated = (id: string) => Object.values(slots).includes(id);
   if (!Object.keys(slots).length || (next && here.has(next) && !seated(next))) {
     const fresh: Slots = {};
     const done = things.filter((x) => x.done);
-    for (const x of [...open.slice(0, 4), ...done].slice(0, Math.max(3, Math.min(4, open.length)))) sit(fresh, x);
+    const first = (x: Sitter) => Number(x.id === next) * 2 + Number(TALL.includes(x.object)); // the next one, then the tall ones, so the back is still free for them
+    for (const x of [...open.slice(0, seats), ...done].slice(0, Math.max(3, Math.min(seats, open.length))).sort((a, b) => first(b) - first(a))) sit(fresh, x, seats);
     return fresh;
   }
-  for (const x of open) if (!seated(x.id)) sit(slots, x);
+  for (const x of open) if (!seated(x.id)) sit(slots, x, seats);
+  // The next thing isn't left standing behind another: it changes places with the one at the front.
+  if (next && slots.back === next && !TALL.includes(things.find((x) => x.id === next)!.object)) {
+    const front = slots.front;
+    slots.front = next;
+    if (front) slots.back = front;
+    else delete slots.back;
+  }
   return slots;
 }
 export const sameSlots = (a: Slots, b: Slots): boolean => a.front === b.front && a.side === b.side && a.back === b.back && a.near === b.near;

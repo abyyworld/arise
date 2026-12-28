@@ -30,6 +30,9 @@
 [data-theme='arise'] #app .table .first-do button { min-height: 54px; padding: 0; border-radius: 3px; color: inherit; font: 550 1.02rem/1.2 var(--font-ui); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; white-space: nowrap; }
 [data-theme='arise'] #app .table .first-do .first-go:focus-visible { outline-color: var(--words, var(--text)); }
 [data-theme='arise'] #app .table .first-do .first-go { margin: 0; padding: 0 clamp(20px, 7vw, 30px); background: var(--next); color: var(--on-next); font-weight: 680; font-size: 1.18rem; text-decoration: none; }
+/* A longer button leaves room for the words beside it. */
+[data-theme='arise'] #app .table .first-do:has(.long) { gap: 6px 16px; }
+[data-theme='arise'] #app .table .first-do .first-go.long { padding: 0 15px; }
 .table .first-do :is(.first-more, .first-late) { opacity: var(--fade, 1); }
 .table :focus-visible { outline: 3px solid currentcolor; outline-offset: 4px; border-radius: 2px; }
 .table-list h2:focus-visible { outline: none; }
@@ -111,9 +114,16 @@ body[data-table='live'] .on-paper .first-do :is(.first-more, .first-late) { visi
 
 /* Under the list, the rest of Today: as calm as the list. */
 [data-theme='arise'] body[data-view='today'] .cols .said { display: none; }
-@media (max-width: 959px) { [data-theme='arise'] body[data-view='today'] #app { padding-bottom: calc(var(--write-h) + 28px); } }
+@media (max-width: 959px) {
+  [data-theme='arise'] body[data-view='today'] #app { padding-bottom: calc(var(--write-h) + 28px); }
+  /* A message stands clear of the line to write on, and of the whole box while it's open. */
+  [data-theme='arise'] body[data-view='today']:not(.has-timer) #toast { bottom: calc(max(var(--foot), var(--keys, 0px)) + var(--write-h) + 14px); }
+  [data-theme='arise'] body[data-view='today']:not(.has-timer):has(.capture.open) #toast { bottom: calc(max(var(--foot), var(--keys, 0px)) + var(--write-open, 190px) + 14px); }
+}
 
 @media (min-width: 960px) {
+  /* What a button takes you to stops under the bar, not behind it. */
+  [data-theme='arise'] body[data-view='today'] #app :is(#todo, #todoCard) { scroll-margin-top: calc(var(--bar) + 20px); }
   [data-theme='arise'] { --bar: 76px; --foot: 0px; --big: min(8.8vw, 15.2vh, 190px); }
   .table-top { padding-top: calc(var(--bar) + 5.4vh); }
   [data-theme='arise'] #app .table-when { font-size: 1.1rem; }
@@ -121,7 +131,8 @@ body[data-table='live'] .on-paper .first-do :is(.first-more, .first-late) { visi
   [data-theme='arise'] #app .table .first-why { margin-top: 10px; font-size: 1.6rem; line-height: 1.28; }
   .table .first-do { margin-top: 24px; gap: 8px 30px; }
   [data-theme='arise'] #app .table .first-do button { min-height: 62px; font-size: 1.16rem; }
-  [data-theme='arise'] #app .table .first-do .first-go { padding: 0 44px; font-size: 1.28rem; }
+  [data-theme='arise'] #app .table .first-do:has(.long) { gap: 8px 30px; }
+  [data-theme='arise'] #app .table .first-do :is(.first-go, .first-go.long) { padding: 0 44px; font-size: 1.28rem; }
   .table .first-do :is(.first-more, .first-late), body[data-table='live'] .on-paper .first-do :is(.first-late) { opacity: 1; visibility: visible; }
   .table .first-do .first-more { opacity: var(--fade, 1); }
   .table-big { right: auto; left: calc(var(--edge) - 6px); width: min(27vw, 400px); height: min(33vh, 300px); object-position: 0 0; }
@@ -144,7 +155,7 @@ body[data-table='live'] .on-paper .first-do :is(.first-more, .first-late) { visi
   .table .capture.open form { padding-top: 10px; border-top: 0; border-bottom: 0; }
   /* Nothing beside the day's own cards: they stand beside each other. */
   [data-theme='arise'] body[data-view='today'] #app > .cols.one { grid-template-columns: minmax(0, 1fr); }
-  [data-theme='arise'] body[data-view='today'] .cols.one > .col:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 72px; align-items: start; }
+  [data-theme='arise'] body[data-view='today'] #app > .cols.one > .col:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 72px; align-items: start; }
   .table-plain { width: 56%; margin-left: 44%; height: 100%; }
 }
 /* A laptop's window is often shorter: the words still end above the table. */

@@ -46,7 +46,7 @@
 
 /* Today so far: one line (what was seen is in it), and how you feel. The date and what's next are at
    the top already. */
-[data-theme='arise'] #app .day-name { margin: 0 0 14px; padding: 0 0 8px; border-bottom: var(--rule); font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
+[data-theme='arise'] #app .day-name { justify-self: stretch; margin: 0 0 14px; padding: 0 0 8px; border-bottom: var(--rule); font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
 [data-theme='arise'] body[data-view='today'] #app > .cols { margin-top: 32px; }
 [data-theme='arise'] body[data-view='today'] #app > .cols .invite,
 [data-theme='arise'] #app .more-box .invite,
@@ -57,6 +57,8 @@
 [data-theme='arise'] body[data-view='today'] #app #dayCard .journal-entry :is(small, .go) { display: none; }
 [data-theme='arise'] body[data-view='today'] #app #dayCard .journal-entry b { font-weight: 500; font-size: 1rem; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 5px; }
 [data-theme='arise'] body[data-view='today'] #app > .cols.one > .col:last-child { display: none; }
+[data-theme='arise'] #app .quest-links { align-items: baseline; }
+[data-theme='arise'] #app #reviewCard .row + p { margin-top: 14px; }
 
 [data-theme='arise'] .cal-filters[hidden] { display: none; }
 [data-theme='arise'] #app .more-box .cal-foot { padding: 0 0 20px; border: 0; }
@@ -93,6 +95,7 @@
 [data-theme='arise'] body[data-view='progress'] #app .col > :is(#aboutYou:not(:has(li, p.small)), #lifePanel:not(:has(li))) { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 0; border-bottom: 1px solid var(--line); }
 [data-theme='arise'] body[data-view='progress'] #app .col > :is(#aboutYou:not(:has(li, p.small)), #lifePanel:not(:has(li))) :is(.about-name, .panel-title) { margin: 0; padding: 0; border: 0; font: var(--t-name); font-variation-settings: normal; letter-spacing: -0.014em; }
 [data-theme='arise'] body[data-view='progress'] #app .col > :is(#aboutYou:not(:has(li, p.small)), #lifePanel:not(:has(li))) > .link { margin: 0; font-size: 1rem; text-align: right; }
+[data-theme='arise'] body[data-view='progress'] #app .col > #aboutYou:not(:has(li, p.small)) { margin-bottom: 40px; }
 
 /* Left-aligned like the rest, and the five faces drawn in the page's own line. */
 [data-theme='arise'] body[data-view='today'] #app #dayCard.day { justify-items: start; gap: 0; }

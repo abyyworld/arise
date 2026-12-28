@@ -26,7 +26,7 @@ import './styles/table.css';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
 const LATE = 22; // from here the day is done: what's left can wait
-const SHOWN = 6; // rows of what's still to come, before Show all
+const SHOWN = 6; // rows of what's still to come, before Show the rest
 const UNDO = 6000; // how long Undo stands beside the button, ms
 
 let app = { workout: () => ({}), capture: () => '' }; // app.js: the workout still to do today, and the box to write in
@@ -189,10 +189,14 @@ function now() {
 
 // ---------- the words
 
+// A dot between two things stays at the end of a line, never at the start of the next, and a number
+// stays with its word.
+const dots = (s) => esc(s).replaceAll(' · ', '&nbsp;· ').replace(/(\d) (?=\p{L})/gu, '$1&nbsp;');
+
 function sayHTML({ title, why, go, key, more, moreText, extra }) {
-  return `<div class="table-now"><h2 class="first-title${needsAir(title) ? ' air' : ''}" id="firstTitle" dir="auto">${esc(title)}</h2>${why ? `<p class="first-why" dir="auto">${esc(why)}</p>` : ''}</div>
+  return `<div class="table-now"><h2 class="first-title${needsAir(title) ? ' air' : ''}" id="firstTitle" dir="auto">${esc(title)}</h2>${why ? `<p class="first-why" dir="auto">${dots(why)}</p>` : ''}</div>
     <div class="first-do">
-      <button class="first-go" ${go[1]}>${esc(go[0])}</button>
+      <button class="first-go${go[0].length > 9 ? ' long' : ''}" ${go[1]}>${esc(go[0])}</button>
       ${extra ? `<button ${extra[1]}>${esc(extra[0])}</button>` : ''}
       ${undo ? `<button ${undo} data-undo>Undo</button>` : `${key && more ? `<button class="first-late" data-act="first-later" data-id="${esc(key)}">Later</button>` : ''}${more ? `<button class="first-more" data-act="first-more">${moreText || `${more} more`}</button>` : ''}`}
     </div>`;
@@ -211,7 +215,7 @@ const ARROW = '<svg viewBox="0 0 54 54" aria-hidden="true"><path d="M13 27.600c9
 function row(r) {
   const object = looksLike(r.title, r.kind);
   const mark = r.tick ? `<canvas data-thing="${esc(r.id)}"></canvas>${BOX}` : object === OBJECT.card ? (r.time ? CLOCK : ARROW) : `<canvas data-thing="${esc(r.id)}"></canvas>`;
-  const words = `<strong dir="auto">${esc(r.title)}</strong>${r.why ? `<small dir="auto">${esc(r.why)}</small>` : ''}`;
+  const words = `<strong dir="auto">${esc(r.title)}</strong>${r.why ? `<small dir="auto">${dots(r.why)}</small>` : ''}`;
   const box = r.tick && `role="checkbox" aria-checked="${!!r.done}" ${r.tick}`;
   const at = r.at ? `<em>${esc(r.at)}</em>` : '';
   const inside =
@@ -224,7 +228,7 @@ function listHTML({ name, open, done, blank }) {
   const shown = all || open.length <= SHOWN + 1 ? open : open.slice(0, SHOWN);
   const part = (title, rows, more = '') => (rows.length ? `<h2 tabindex="-1">${title}</h2><ul>${rows.map(row).join('')}</ul>${more}` : '');
   if (!open.length && !done.length) return `<h2 tabindex="-1">${blank ? 'Your list' : name}</h2><p class="t-none">${blank ? 'Nothing is on it yet. What you write goes here, with its day and time.' : 'Nothing else for now.'}</p>`;
-  return part(name, shown, shown.length < open.length ? `<button class="t-more" data-act="first-all">Show all ${open.length}</button>` : '') + part('Done today', done);
+  return part(name, shown, shown.length < open.length ? `<button class="t-more" data-act="first-all">Show the rest</button>` : '') + part('Done today', done);
 }
 
 const pictureWords = (m) => tableWords(m.things.filter((x) => x.today && x.done).length, m.things.filter((x) => x.today && !x.done && x.id !== 'blank').length);

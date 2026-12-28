@@ -13,6 +13,7 @@ import { Painter, type Brush, type Layer, type LayerSpec, type Shown, type Unifo
 import { isNight, lampOn, lightAt } from './light';
 import { OBJECT, sameSlots, seat, type Place, type Sitter, type Slots } from './objects';
 import { plainPicture } from './plain';
+import { moved, NOWHERE, whereTo } from './settle';
 
 export interface Thing extends Sitter {
   title: string;
@@ -25,6 +26,7 @@ export interface Model {
 }
 
 const WIDE = 960; // the same width at which the menu goes to the top (first.css)
+const broad = (w: number, h: number) => w >= WIDE && w / h >= 1.15;
 const DOTS = 5_200_000; // at most this many for the whole picture, so a big screen isn't kept busy
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -74,7 +76,8 @@ interface Frame {
   H: number;
   px: number;
   unit: number; // page pixels in one half-height
-  wide: boolean;
+  page: boolean; // laid out as on a laptop, with the words on the left
+  wide: boolean; // and wide enough for the wide table (a tablet held upright isn't)
   night: boolean;
   half: number; // which half hour it's lit for
   env: Uniforms;
@@ -119,17 +122,17 @@ function compose(): Frame | null {
   const W = holder.clientWidth, H = holder.clientHeight;
   if (!W || !H) return null;
   const hour = hourNow(), night = isNight(hour);
-  const wide = W >= WIDE, unit = H / 2, A = W / H, y = (v: number) => 1 - (2 * v) / H;
+  const page = W >= WIDE, wide = broad(W, H), unit = H / 2, A = W / H, y = (v: number) => 1 - (2 * v) / H;
   const px = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(DOTS / (W * H)));
   const menu = $('tabs')?.offsetHeight ?? 0;
-  const foot = window.innerHeight - (wide ? 0 : menu + writeHeight());
+  const foot = window.innerHeight - (page ? 0 : menu + writeHeight());
   const below = act.getBoundingClientRect().bottom - top.getBoundingClientRect().top;
   let cy: number, cz: number, f: number, sh: number, win: [number, number, number, number];
   if (wide) {
     [cy, cz, f] = [1.02, 2.05, 3.1];
     sh = y(Math.max(foot * 0.655, Math.min(below + 14, foot * 0.76))) - ((0.03 - cy) * f) / (cz + 0.62);
     const k = Math.max(1, A / 1.6); // a wider page, a wider window: no words on the wall
-    win = [-1.36 * k, 0.93, 1.6 * k, -0.62];
+    win = [-1.36 * k, Math.max(0.93, (A * (cz + 0.62)) / f - 0.45), 1.6 * k, -0.62]; // the curtain hangs at the edge of the page
   } else {
     [cy, cz] = [0.9, 2.3];
     const a = y(below + 8), b = y(foot - 74);
@@ -152,20 +155,20 @@ function compose(): Frame | null {
     uLampC: lamp,
     ...lightAt(hour),
   };
-  return { W, H, px, unit, wide, night, half: Math.floor(hour * 2), env, cam: [cy, cz, f, sh], back: win[3], edge: wide ? [-1.3, y(menu + 26)] : [y(foot - 14), 3], fan: wide ? 1 : clamp(((A - 0.012) * 2.02) / f / 0.335, 1, 1.45), layers: [], sprites: new Map() };
+  return { W, H, px, unit, page, wide, night, half: Math.floor(hour * 2), env, cam: [cy, cz, f, sh], back: win[3], edge: wide ? [-1.3, y(menu + 26)] : [y(foot - 14), 3], fan: wide ? 1 : clamp(((A - 0.012) * 2.02) / f / 0.335, 1, 1.45), layers: [], sprites: new Map() };
 }
 
 type Spot = Place | 'jug' | 'lemons';
-const spots = ({ wide, fan }: Frame): Record<Spot, readonly [number, number]> =>
+const spots = ({ W, H, wide, fan }: Frame): Record<Spot, readonly [number, number]> =>
   wide
-    ? { front: [-0.03, 0], side: [0.46, 0.06], back: [0.74, -0.34], near: [-0.52, -0.1], jug: [0.27, -0.36], lemons: [0.24, 0.22] }
-    : { front: [-0.13 * fan, 0.13], side: [0.185 * fan, 0.2], back: [0.17 * fan, -0.32], near: [0.12, 0.47], jug: [-0.21 * fan, -0.32], lemons: [0.03, 0.46] };
+    ? { front: [-0.03, 0], side: [0.46, 0.06], back: [Math.min(0.81, (W / H - 0.2) * 0.78), -0.36], near: [-0.52, -0.1], jug: [0.27, -0.36], lemons: [0.24, 0.22] }
+    : { front: [-0.13 * fan, 0.13], side: [0.185 * fan, 0.3], back: [0.17 * fan, -0.42], near: [0.12, 0.47], jug: [-0.21 * fan, -0.32], lemons: [0.03, 0.46] };
 
 function specs(fr: Frame, on: Slots): LayerSpec[] {
   const { wide, night, W, H, back } = fr, X = (W / H) * 1.1, S = wide ? 1.15 : 0.82, at = spots(fr), [cy, cz, f, sh] = fr.cam;
   const sill = (fr.env.uHor as readonly number[])[0], dim = night ? 0.45 : 1;
   const put: { name: string; o: number; at: number[]; x?: Thing }[] = [];
-  const add = (name: string, o: number, s: Spot, x?: Thing) => put.push({ name, o, x, at: [at[s][0], at[s][1], TURN[o] * (s === 'side' ? -0.8 : 1), o] });
+  const add = (name: string, o: number, s: Spot, x?: Thing) => put.push({ name, o, x, at: [at[s][0] - (!wide && s === 'side' && o === OBJECT.parcel ? 0.03 : 0), at[s][1], TURN[o] * (s === 'side' ? -0.8 : 1), o] });
   for (const s of Object.keys(on) as Place[]) {
     const x = byId(on[s] || '');
     if (x) add(keyOf(x), x.object, s, x);
@@ -196,7 +199,7 @@ function spriteSpec(fr: Frame, x: Thing): [Uniforms, LayerSpec, number] {
   const o = x.object === OBJECT.card ? OBJECT.dab : x.object, r = ALONE[o] ?? 0.2;
   const env: Uniforms = { ...fr.env, ...lightAt(fr.night ? 10 : clamp(hourNow(), 8.5, 16.5)), uLampC: [0, 0, 0], uNight: 0 };
   if (fr.night) env.uSunC = (env.uSunC as readonly number[]).map((v) => v * 0.8);
-  return [env, { name: x.id, kind: 5, o, put: [0, 0, TURN[o] ?? 0, o], hue: x.hue, solo: true, rect: [-r, -r, r, r], z: -1000, hold: true, hatch: 0.5, rel: 0.16, over: 0.3, brush: o === OBJECT.dab ? [[8, 3.2, 1.7, 0, 0.16]] : [[7, 2, 3.6, 0, 0.35], [3.4, 2.6, 3, 0.035, 0.25], [1.6, 2.6, 2.6, 0.07, 0.2]] }, (fr.wide ? 31 : 27) / r];
+  return [env, { name: x.id, kind: 5, o, put: [0, 0, TURN[o] ?? 0, o], hue: x.hue, solo: true, rect: [-r, -r, r, r], z: -1000, hold: true, hatch: 0.5, rel: 0.16, over: 0.3, brush: o === OBJECT.dab ? [[8, 3.2, 1.7, 0, 0.16]] : [[7, 2, 3.6, 0, 0.35], [3.4, 2.6, 3, 0.035, 0.25], [1.6, 2.6, 2.6, 0.07, 0.2]] }, (fr.page ? 31 : 27) / r];
 }
 
 // The person's own words on the card, as large as they fit.
@@ -345,7 +348,7 @@ function aim() {
   if (!F || !big || !act || flat() || !id) return;
   const x = byId(id), L = x && F.layers.find((l) => l.name === keyOf(x));
   if (!L) return;
-  const { W, H, unit, wide } = F;
+  const { W, H, unit, page: wide } = F;
   // On a phone it stands beside the last of the words: smaller where they come that far.
   const say = wide ? null : document.querySelector('#tableTop .table-now');
   if (say) {
@@ -458,10 +461,11 @@ function place() {
     stage.style.visibility = at ? 'hidden' : '';
     document.body.classList.toggle('at-table', !at);
   }
-  list.inert = !at && p < 0.5;
+  // Not to be pressed through the picture, but the keyboard and a screen reader still find it (the
+  // page goes there with them, in listen).
+  list.style.pointerEvents = p < 0.5 ? 'none' : '';
   root.style.setProperty('--fade', String(1 - smooth(0.2, 0.36, p)));
   root.classList.toggle('on-paper', p >= 0.36);
-  list.style.visibility = p < 0.02 ? 'hidden' : 'visible';
   list.style.opacity = String(smooth(0.03, 0.16, p));
   const s = mix(0.74, 1, smooth(0.05, 1, p) ** 0.8);
   list.style.transform = at ? 'none' : `translate3d(0,${(1 - s) * 40}px,0) scale(${s})`;
@@ -509,7 +513,7 @@ function frame(now: number) {
     snap = false;
     want = flat() ? 0 : clamp(window.scrollY / trip);
     p = want;
-    home = p > 0.5 ? 1 : 0;
+    [seen, way, fromList] = [window.scrollY, NOWHERE, false];
   }
   const d = want - p;
   p = Math.abs(d) < 4e-4 ? want : p + d * (1 - Math.exp(-18 * dt));
@@ -523,25 +527,31 @@ function frame(now: number) {
   if (busy) ask();
 }
 
-// Let go half way and it finishes the trip for you: on to the list, or back to the picture. The
-// finger always wins: any touch, wheel or key stops it.
+// Let go part of the way and it finishes the trip for you, the way you were going: on to the list,
+// or back to the picture (settle.ts). The finger always wins: any touch, wheel or key stops it.
 let trek = 0;
 let idle: ReturnType<typeof setTimeout> | undefined;
 let touching = false;
-let home = 0;
+let seen = 0; // where the page was, to tell which way it's moved
+let way = NOWHERE;
+let fromList = false; // it came up past the top of the list
 function stop() {
   cancelAnimationFrame(trek);
   trek = 0;
   clearTimeout(idle);
 }
+// Moved by the page itself, not by the person.
+function go(y: number) {
+  window.scrollTo(0, y);
+  seen = window.scrollY;
+}
 function travel(y: number, ms: number, done?: () => void) {
   stop();
   const from = window.scrollY, t0 = performance.now();
-  home = y ? 1 : 0;
   const step = (n: number) => {
     const k = clamp((n - t0) / ms), long = ms >= 1000;
     const e = long ? (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2) : 1 - (1 - k) ** 3;
-    window.scrollTo(0, mix(from, y, e));
+    go(mix(from, y, e));
     trek = k < 1 ? requestAnimationFrame(step) : 0;
     if (k >= 1) done?.();
   };
@@ -552,13 +562,10 @@ function settle() {
   if (flat() || touching || trek) return;
   idle = setTimeout(() => {
     if (touching || trek || !$('first')) return;
-    const y = window.scrollY;
-    if (y <= 1 || y >= trip - 1) {
-      home = y >= trip - 1 ? 1 : 0;
-      return;
-    }
-    const q = y / trip, on = home ? q > 0.84 : q > 0.16;
-    travel(on ? trip : 0, 420 + 420 * Math.abs((on ? 1 : 0) - q));
+    const y = window.scrollY, to = whereTo(y, trip, way.gone, fromList);
+    fromList = false;
+    if (to !== null) travel(to, 420 + 420 * Math.abs(to - y) / trip);
+    else if ((y <= 1 && way.gone < 0) || (y >= trip - 1 && way.gone > 0)) way = NOWHERE; // there
   }, 130);
 }
 
@@ -571,7 +578,10 @@ export function goTo(where: 'list' | 'top') {
   if (flat()) {
     window.scrollTo(0, where === 'list' ? list.getBoundingClientRect().top + window.scrollY - 90 : 0);
     there();
-  } else travel(where === 'list' ? trip : 0, 1150, there);
+  } else {
+    way = { gone: where === 'list' ? 1 : -1, back: 0 };
+    travel(where === 'list' ? trip : 0, 1150, there);
+  }
 }
 
 let listening = false;
@@ -581,12 +591,23 @@ function listen() {
   const here = () => !!$('first') && document.body.dataset.view === 'today';
   window.addEventListener('scroll', () => {
     if (!here() || flat()) return;
-    want = clamp(window.scrollY / trip);
+    const y = window.scrollY;
+    if (y > trip + 1) way = NOWHERE;
+    else way = moved(way, y - Math.min(seen, trip));
+    if (seen > trip + 1 && y < trip) fromList = true;
+    seen = y;
+    want = clamp(y / trip);
     if (want !== p) ask();
     settle();
   }, { passive: true });
-  window.addEventListener('wheel', stop, { passive: true });
+  // Stopped by hand, and then nothing came of it: it goes on.
+  const hold = () => {
+    stop();
+    if (here()) settle();
+  };
+  window.addEventListener('wheel', hold, { passive: true });
   window.addEventListener('pointerdown', stop, { passive: true });
+  window.addEventListener('pointerup', () => here() && settle(), { passive: true });
   window.addEventListener('touchstart', () => {
     touching = true;
     stop();
@@ -596,10 +617,14 @@ function listen() {
       touching = ev.touches.length > 0;
       if (here()) settle();
     }, { passive: true });
-  window.addEventListener('keydown', (e) => /Arrow|Page|Home|End|^ $/.test(e.key) && stop());
+  window.addEventListener('keydown', (e) => /Arrow|Page|Home|End|^ $/.test(e.key) && hold());
   // The keyboard goes into the list: the page goes with it.
   document.addEventListener('focusin', (e) => {
-    if (here() && !flat() && !touching && want < 0.99 && (e.target as HTMLElement).closest?.('#tableList')) window.scrollTo(0, trip);
+    if (here() && !flat() && !touching && want < 0.99 && (e.target as HTMLElement).closest?.('#tableList')) {
+      stop();
+      go(trip);
+      way = NOWHERE;
+    }
   });
   let soon: ReturnType<typeof setTimeout> | undefined;
   window.addEventListener('resize', () => {
@@ -638,6 +663,7 @@ function resized() {
   measure();
   if (now !== size) {
     size = now;
+    if (!face) slots = seat(slots, model.things.filter((x) => x.today), model.next, seats());
     void paint(true);
   }
   aim();
@@ -653,7 +679,6 @@ function settled() {
   if (mode !== 'live') {
     body.classList.remove('at-table');
     for (const el of [list, stage]) el?.removeAttribute('style');
-    if (list) list.inert = false;
     const big = $('tableBig');
     if (big) big.style.visibility = '';
     $('first')?.classList.remove('on-paper');
@@ -736,8 +761,13 @@ function take(next: Model) {
   if (!face) sitDown();
 }
 let dry: ReturnType<typeof setTimeout> | undefined;
+// A phone's table has room for three, so nothing stands in front of another's words.
+const seats = () => {
+  const el = $('tableStage');
+  return el && broad(el.clientWidth, el.clientHeight || 1) ? 4 : 3;
+};
 function sitDown() {
-  const today = model.things.filter((x) => x.today), now = seat(slots, today, model.next);
+  const today = model.things.filter((x) => x.today), now = seat(slots, today, model.next, seats());
   // A title changed here or on another device: its card is written again.
   const stale = F && Object.values(now).some((id) => id && !F!.layers.some((L) => L.name === keyOf(byId(id)!)));
   if (!sameSlots(slots, now) || stale) {
