@@ -61,3 +61,15 @@ Each screen opens with one sentence that says how things are, then the thing its
 - **The date is the big thing on each line**, as days left. Where it stands is one tap away, in the line.
 - **Read by rules, not by an AI**, so writing one works offline and nothing leaves the device.
 - **Finds are suggestions.** A file never puts anything on the list by itself. A daily file is read from GitHub, not by the Mac helper: it works on a phone, and the helper would need a new install and a new permission.
+
+## A table by a window (1.49, 28 December 2026)
+
+- **The owner said yes** to a painted table for Today, after seeing it as a working sample. They like painted scenes, big type on calm paper and one strong change, and not too many things on a screen.
+- **It replaces the land on Today only.** Days keeps the land, the ridge and Look back. The two looks don't share a screen.
+- **Blue is the next thing to do** (Today and lists). Yellow still only means now (Calendar and Days), so the two never compete.
+- **The day is one list under it:** what needs you, to-dos, today's goals, the workout, today's events, then what's done, each with its time or day on the right. So the full to-do and goals cards moved under More, for changing and deleting. Nothing was removed, and nothing is said twice.
+- **Scrolling is the one big change.** The page scrolls as it always does and the picture follows it, so nothing holds the finger back. It settles only after letting go.
+- **What a thing looks like is worked out from its words on the device** (`src/table/objects.ts`), by whole words, in a short list anyone can add to. No AI, nothing sent. No match is a card with its words, which is why any language works.
+- **No library.** The picture is drawn by the graphics chip from the app's own code, loaded after the words, so the first screen isn't slower.
+- **The paper is the same on every screen** (`#eef0ec`, `#151b21`), a little warmer than the snow it replaces. The titles of the other screens are heavier, to match.
+- **The first drawing of the sample isn't kept.** Its code is now `src/table/`.

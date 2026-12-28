@@ -1,7 +1,37 @@
-# The new look: your days are the land
+# The look: Today is a table by a window, your days are the land
 
-Status: one screen drawn as a still, waiting for the owner's yes. Nothing in the app has changed.
-Open `docs/design/today.html` on the dev server (`#l=night` for the evening). Stills: `docs/design/stills/`.
+Two pictures, each on one screen: the table on Today (1.49) and the land on Days (1.43). Every other
+screen is calm paper. The first still of the land is `docs/design/today.html`, with `docs/design/stills/`.
+
+# The table (Today)
+
+## The idea
+A painting of a table by a window, at the real hour. What's done today is painted. What's left is a
+pencil drawing. The next thing is drawn in blue, and Done paints it in. Scroll, and the paint lifts
+off: the same title, the same button and the same blue drawing are now the top of a list on paper.
+
+## Rules
+1. **Blue is the next thing to do.** On Today and in lists, and nothing else. **Yellow is now**, on the Calendar and Days.
+2. **One title, one button.** Later, and how many more there are, stand beside it as words.
+3. **The day is one list,** in the order to do it, with its time or day big on the right. What's in it isn't said again under it.
+4. **A thing looks like what it is** (a parcel, plants, a phone). If the words don't say, it's a card with the words on it. Never a guess that could be wrong.
+5. **The words stay easy to read.** At least 4.5 to 1 on what's behind them, at every hour.
+6. **The page follows the finger.** It only settles to the top or to the list once the finger is off and the page has stopped.
+7. **Nothing is drawn at rest.** What the picture used goes back to the device when Today closes.
+
+## Colours and type
+- Paper `#eef0ec` by day and `#151b21` at night, by the person's light or dark setting. Ink `#10222e` and `#f1f0e7`.
+- Next: `#1c39e0` on light, `#a3b3ff` on dark. Now: `#ffc42e`.
+- The light in the painting is always the hour's, whatever the setting is.
+- Geologica, 780 for the title and the times, slanted for what's said beside them.
+
+## When it can't be painted
+- Less motion: the finished painting, still, with the list under it. Nothing moves.
+- No graphics chip: a simple flat picture (`src/table/plain.ts`), same words, same list.
+- A phone on its side: no picture, only the words and the list.
+- The System look has none of this.
+
+# The land (Days)
 
 ## The idea
 Your last two weeks are the land you look out on. Each ridge is one day, left to right from morning
@@ -24,20 +54,20 @@ Today is 3,490 px tall: 437 words, 61 buttons, 12 boxes. One to-do appears three
 ## Screens
 | Screen | What fills it | What moves in |
 |---|---|---|
-| Today | The land, the next thing, the day's hours | Needs you, plan, to-dos, quests, quick question, brief |
-| Calendar | The week, on plain snow | Events, trackers with dates |
+| Today | The table, the next thing, the day as one list | Needs you, plan, to-dos, quests, quick question, brief |
+| Calendar | The week, on plain paper | Events, trackers with dates |
 | Days | Walk back through the land: tap a ridge, read that day | Journal, stories, search, places, photos |
 | Coach | The conversation, full page | Write it my way, decisions, Do it for me |
 | Me | One sentence on how you are, then what it rests on | Sleep, habits, money, people, trackers, goals, Settings |
 
-The land is full size on Today and Days only. Other screens use its colours on a plain page, so they read easily.
+The table is on Today only and the land on Days only. Other screens are plain paper, so they read easily.
 
 ## Type, colour, space, movement
 - **Geologica**, one family, on the device (OFL). Headline 46 to 88 px, support 19 to 24, text 17, small 14 to 15.
-- Day: ink `#10222e`, snow `#f4f8fa`. Night: text `#eef4f8`, ground `#0d1826`. Now: `#ffc42e`.
+- Paper and ink are the table's (above), so every screen is one paper.
 - Space: 8, 16, 24, 48, 96.
 - Press 140 ms, a panel 220 ms, the one big moment 1,100 ms. Only `transform` and `opacity` move.
-- The one big moment: finish a thing, and today's ridge rises. With reduced motion on, it changes at once.
+- The one big moment: finish a thing, and it gets its paint. With reduced motion on, it changes at once.
 
 ## What must stay
 Every feature, the privacy, the System look, large text, the keyboard and screen readers. The land is

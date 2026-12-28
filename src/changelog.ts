@@ -4,6 +4,18 @@
 
 export const CHANGES: { version: string; notes: string[] }[] = [
   {
+    version: '1.49.0',
+    notes: [
+      'Today is a painting now: a table by a window, in the light of the hour. What you\'ve done is painted in, what\'s left is a pencil drawing, and the next thing is drawn in blue. Press Done and it gets its paint.',
+      'Things look like what they are. A parcel is a parcel, plants are plants, and anything else is a card with your own words on it.',
+      'Scroll and you go in through the window onto plain paper. The same words and the same button are now the top of your day as one list: what comes after this, today\'s events, and what you\'ve done.',
+      'Tick things in the list, or press the words to change them. Undo stands beside Done for a moment.',
+      'The to-dos and today\'s goals are said once, in that list. All of them, to change or delete, are under More.',
+      'The other screens are on the same calm paper, light or dark as you set it. Blue always means the next thing to do. Yellow still means now. Days keeps its land.',
+      'With less motion on, the picture stands still and the list is under it. The System look is the same as before.',
+    ],
+  },
+  {
     version: '1.48.1',
     notes: ['On a phone, the menu is back at the foot of the screen. It had slipped up under the clock, where it couldn\'t be tapped. On a laptop it stays in view as you scroll.', 'On the Calendar, something that goes on for days shows once under Ongoing, with its last day, instead of on every day. A trip shows the place and the time there at the top.', 'Press Arise in the corner to go to Today.', 'The morning reminder now says what the day holds and which deadlines are near, and it comes with Arise closed. The words stay on your device, and it names nothing on your lock screen unless you turn on details.', 'If a browser refuses notifications, reminders still come while Arise is open, and Arise says what to change.', 'Private AI: if you pick DeepSeek or Kimi, it now thinks properly before it answers, and it can learn from your days.'],
   },
