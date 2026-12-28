@@ -37,7 +37,7 @@
 @keyframes arise-rise { from { transform: translateY(0.42em); opacity: 0; } }
 @keyframes arise-fade { from { opacity: 0; transform: translateX(var(--from-x, 0px)); } }
 [data-theme='arise'] #app.arrive .rise-word { display: inline-block; animation: arise-rise 0.72s var(--spring) both; animation-delay: calc(var(--i) * 55ms); }
-[data-theme='arise'] #app.arrive > :not(.first, .table, body[data-table='live'] .cols, body[data-table='live'] .more-box, .page-head, .cal-top, .me-top) { animation: arise-fade 0.42s var(--ease-out) both 0.12s; }
+[data-theme='arise'] #app.arrive > :not(.first, .table, body[data-table='live'] .cols, body[data-table='live'] .more-box, .page-head, .scene, .me-top) { animation: arise-fade 0.42s var(--ease-out) both 0.12s; }
 
 /* ---------- sheets and the toast settle with the spring */
 @keyframes sheet-settle { from { transform: translateY(22px) scale(0.985); opacity: 0; } }

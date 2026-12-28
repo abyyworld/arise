@@ -5,15 +5,17 @@
 // draws the words, the list and the buttons; this only paints, and moves what's painted.
 //
 // Nothing is drawn at rest, while the tab is hidden, or after Today is left (everything is given
-// back then). With less motion it's the finished picture with the list under it, standing still.
+// back then; the canvas itself is shared with the other pages, studio.ts). With less motion it's the finished picture with the list under it, standing still.
 // Where the device can't paint, a flat picture (plain.ts).
 
-import { currentLook, lessMotion, schemeOf } from '../look';
-import { Painter, type Brush, type Layer, type LayerSpec, type Shown, type Uniforms } from './engine';
+import type { Brush, Layer, LayerSpec, Shown, Uniforms } from './engine';
+import { ALONE, BRUSH, broad, card, clamp, DAY, DOTS, dress as dressed, HALF_W, hourNow, mix, NIGHT, pageDark, pencil as pencilled, SMALL, smooth, steps, still, TOP, TURN, WIDE } from './hand';
 import { isNight, lampOn, lightAt } from './light';
 import { OBJECT, sameSlots, seat, type Place, type Sitter, type Slots } from './objects';
 import { plainPicture } from './plain';
 import { moved, NOWHERE, whereTo } from './settle';
+import { LOOK } from './shaders';
+import { arrive, canvas, cannot, P, rise, sit } from './studio';
 
 export interface Thing extends Sitter {
   title: string;
@@ -25,49 +27,7 @@ export interface Model {
   next: string | null; // the one drawn in blue
 }
 
-const WIDE = 960; // the same width at which the menu goes to the top (first.css)
-const broad = (w: number, h: number) => w >= WIDE && w / h >= 1.15;
-const DOTS = 5_200_000; // at most this many for the whole picture, so a big screen isn't kept busy
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
-const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const smooth = (a: number, b: number, x: number) => {
-  const t = clamp((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const mixAll = (a: readonly number[], b: readonly number[], k: number) => a.map((v, i) => mix(v, b[i], k));
-export const still = () => lessMotion() || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const hourNow = () => {
-  const d = new Date();
-  return d.getHours() + d.getMinutes() / 60;
-};
-
-// ---------- colours
-
-const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
-const tones = (paper: string, line: string, blue: string, words: string, on: string) => ({ paper: hex(paper), line: hex(line), blue: hex(blue), words: hex(words), on: hex(on) });
-// Of the drawing by day and by night: the same as the page's paper in styles/first.css.
-const DAY = tones('#eef0ec', '#22343d', '#1c39e0', '#10222e', '#ffffff');
-const NIGHT = tones('#151b21', '#dfe3dc', '#a3b3ff', '#f1f0e7', '#0d1330');
-const css = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
-const pageDark = () => schemeOf(currentLook()) === 'dark';
-
-// ---------- the things, and how they're painted
-
-const HALF_W: Record<number, number> = { 1: 0.24, 2: 0.2, 3: 0.25, 4: 0.15, 5: 0.2, 6: 0.13, 7: 0.2, 8: 0.17, 9: 0.17, 10: 0.1, 11: 0.16, 12: 0.13 };
-const TOP: Record<number, number> = { 1: 0.27, 2: 0.37, 3: 0.62, 4: 0.15, 5: 0.17, 6: 0.24, 7: 0.13, 8: 0.22, 9: 0.22, 10: 0.24, 11: 0.38, 12: 0.14 };
-const TURN: Record<number, number> = { 1: -0.42, 2: 0.2, 3: 0.3, 4: 0.3, 5: 0.35, 6: 0.4, 7: -0.35, 8: -0.12, 9: 0.22, 10: -0.25, 11: 0.3, 12: -0.3 };
-const ALONE: Record<number, number> = { 1: 0.215, 3: 0.33, 5: 0.185, 6: 0.135, 7: 0.18, 9: 0.165, 10: 0.135, 11: 0.2, 12: 0.12, 13: 0.122 };
-// Small brushes for small things.
-const SMALL: readonly Brush[] = [[13, 2.2, 3.4, 0, 0.25], [6, 2.6, 3, 0.035, 0.2], [2.6, 2.8, 2.6, 0.07, 0.12]];
-const BRUSH: Record<number, readonly Brush[]> = {
-  1: [[20, 2.2, 3.2, 0, 0.2], [9, 2.8, 2.8, 0.035, 0.16], [3.6, 3, 2.4, 0.08, 0.1]],
-  2: [[16, 2, 3.4, 0, 0.3], [7, 2.6, 2.8, 0.035, 0.25], [2.8, 2.6, 2.4, 0.07, 0.15]],
-  3: [[13, 2, 3.4, 0, 0.4], [6, 2.6, 3, 0.04, 0.3], [2.6, 2.6, 2.4, 0.08, 0.2]],
-  4: [[11, 1.9, 3.4, 0, 0.35], [5, 2.4, 2.8, 0.04, 0.25], [2.4, 2.4, 2.2, 0.08, 0.2]],
-  5: [[8, 2, 3.6, 0, 0.3], [3.6, 2.4, 3, 0.04, 0.2]],
-  8: [[22, 2.4, 3.6, 0, 0.2], [12, 3, 3, 0, 0.15]],
-};
 
 // ---------- one whole picture
 
@@ -89,10 +49,6 @@ interface Frame {
   sprites: Map<string, Layer>;
 }
 
-let canvas: HTMLCanvasElement | null = null;
-let P: Painter | null = null;
-let cannot = false; // this device can't paint
-let starting: object | null = null; // the painter being made ready
 let F: Frame | null = null;
 let model: Model = { things: [], next: null };
 let slots: Slots = {};
@@ -202,67 +158,10 @@ function spriteSpec(fr: Frame, x: Thing): [Uniforms, LayerSpec, number] {
   return [env, { name: x.id, kind: 5, o, put: [0, 0, TURN[o] ?? 0, o], hue: x.hue, solo: true, rect: [-r, -r, r, r], z: -1000, hold: true, hatch: 0.5, rel: 0.16, over: 0.3, brush: o === OBJECT.dab ? [[8, 3.2, 1.7, 0, 0.16]] : [[7, 2, 3.6, 0, 0.35], [3.4, 2.6, 3, 0.035, 0.25], [1.6, 2.6, 2.6, 0.07, 0.2]] }, (fr.page ? 31 : 27) / r];
 }
 
-// The person's own words on the card, as large as they fit.
-function card(title: string): HTMLCanvasElement {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!;
-  c.width = 540;
-  c.height = 400;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, 540, 400);
-  const words = title.trim().replace(/[.。]$/, '').split(/\s+/), rtl = /[\u0590-\u08ff]/.test(title), solid = /[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff]/; // written without spaces
-  const font = (s: number) => (g.font = `700 ${s}px Geologica, system-ui, sans-serif`);
-  let size = 150, lines: string[] = [];
-  g.textBaseline = 'middle';
-  for (; ; size -= 6) {
-    font(size);
-    lines = [''];
-    for (const w of words) {
-      const t = `${lines.at(-1)} ${w}`.trim();
-      const breaks = size <= 34 || solid.test(w);
-      if (g.measureText(t).width <= 440 || (!lines.at(-1) && !breaks)) lines[lines.length - 1] = t;
-      else if (g.measureText(w).width <= 440 || !breaks) lines.push(w);
-      else for (const ch of [...` ${w}`]) (g.measureText(lines.at(-1) + ch).width <= 440 ? (lines[lines.length - 1] += ch) : lines.push(ch));
-    }
-    if (size <= 34 || (lines.length * size * 1.02 < 330 && lines.every((l) => g.measureText(l).width <= 440))) break;
-  }
-  lines = lines.slice(0, 9);
-  g.fillStyle = '#fff';
-  g.textAlign = rtl ? 'right' : 'left';
-  g.direction = rtl ? 'rtl' : 'ltr';
-  g.transform(1, 0, -0.14, 1, 28, 0);
-  lines.forEach((l, i) => g.fillText(l.trim(), rtl ? 484 : 44, 200 + (i - (lines.length - 1) / 2) * size * 1.02));
-  return c;
-}
-
 // ---------- painting, a step at a time
 
 let job = 0;
 let whole = false; // the picture being painted is a new one, not only a thing moved
-const nextFrame = () => new Promise<number>((r) => requestAnimationFrame(r));
-
-// Takes the steps of one layer, only as many in a frame as the device keeps up with. Null when
-// something newer began meanwhile.
-let pace = 1;
-async function steps(gen: Generator<void, Layer, void>, mine: number): Promise<Layer | null> {
-  for (;;) {
-    const gl = P?.gl;
-    if (!gl || mine !== job) {
-      gen.return(undefined as never);
-      return null;
-    }
-    for (let i = 0; i < pace; i++) {
-      const r = gen.next();
-      if (r.done) return r.value;
-    }
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), from = performance.now();
-    gl.flush();
-    do await nextFrame();
-    while (mine === job && sync && !gl.isContextLost() && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - from < 2000);
-    gl.deleteSync(sync);
-    if (gl.isContextLost()) return null;
-    pace = performance.now() - from < 22 ? Math.min(6, pace + 1) : 1;
-  }
-}
 
 async function paint(all: boolean): Promise<void> {
   if (!P) return;
@@ -278,7 +177,7 @@ async function paint(all: boolean): Promise<void> {
   const give = () => fresh.forEach((L) => painter === P && painter.drop(L));
   for (const L of specs(fr, slots)) {
     const kept = !all && L.name !== 'table' ? old!.layers.find((k) => k.name === L.name && String(k.put) === String(L.put)) : undefined;
-    const made = kept || (await steps(painter.layer(fr.env, L, fr.unit, fr.px), mine));
+    const made = kept || (await steps(painter, painter.layer(fr.env, L, fr.unit, fr.px), () => P === painter && mine === job));
     if (!made || mine !== job) {
       if (made && !kept) fresh.push(made);
       return give();
@@ -301,7 +200,7 @@ async function paint(all: boolean): Promise<void> {
       moves.set('lay', (dt) => (laid = Math.min(1, laid + dt / 1.15)) < 1);
     }
   }
-  canvas?.classList.add('in');
+  arrive();
   aim();
   drawAll();
   ask();
@@ -313,8 +212,8 @@ async function paintSprites(mine = job): Promise<void> {
   for (const x of model.things) {
     if (!P || !F || mine !== job) return;
     if (F.sprites.has(keyOf(x))) continue;
-    const fr = F, [env, spec, unit] = spriteSpec(fr, x);
-    const made = await steps(P.layer(env, spec, unit, fr.px), mine);
+    const fr = F, painter = P, [env, spec, unit] = spriteSpec(fr, x);
+    const made = await steps(painter, painter.layer(env, spec, unit, fr.px), () => P === painter && mine === job);
     if (!made) return;
     if (F !== fr || fr.sprites.has(keyOf(x))) {
       P?.drop(made);
@@ -375,25 +274,11 @@ function onScreen(fr: Frame, L: Layer, v: ReturnType<typeof view>) {
 // How much of the sky is behind the words: over it they take its colours (pale at night), and on
 // the paper the page's own.
 const behind = () => (low() ? 0 : cannot ? 1 : F ? smooth(0, 1, clamp(laid * 1.45)) * (flat() ? 1 : 1 - smooth(0.03, 0.24, p)) : 0);
-let worn = '';
-function dress() {
+const dress = () => {
   const top = $('tableTop');
-  if (!top) return;
-  const night = F ? F.night : isNight(hourNow()), dark = pageDark(), k = night === dark ? 0 : behind();
-  const now = `${night}${dark}${k.toFixed(3)}`;
-  if (now === worn && top.dataset.worn) return;
-  worn = now;
-  top.dataset.worn = '1';
-  const a = dark ? NIGHT : DAY, b = night ? NIGHT : DAY;
-  for (const [name, key] of [['--words', 'words'], ['--next', 'blue'], ['--on-next', 'on']] as const) {
-    if (k < 0.004) top.style.removeProperty(name);
-    else top.style.setProperty(name, css(key === 'on' ? (k > 0.5 ? b.on : a.on) : mixAll(a[key], b[key], k)));
-  }
-}
-function pencil() {
-  const a = pageDark() ? NIGHT : DAY, b = F!.night ? NIGHT : DAY, k = behind();
-  return { paper: mixAll(a.paper, b.paper, k), line: mixAll(a.line, b.line, k), blue: mixAll(a.blue, b.blue, k) };
-}
+  if (top) dressed(top, F ? F.night : isNight(hourNow()), behind());
+};
+const pencil = () => pencilled(F!.night, behind());
 
 const LEAVES: Record<string, readonly [number, number]> = { sky: [0.03, 0.28], far: [0.05, 0.32], hill: [0.07, 0.35], wall: [0.2, 0.62], table: [0.26, 0.68], jug: [0.4, 0.8], lemons: [0.34, 0.7] };
 const COMES: Record<string, number> = { sky: 0, far: 0.08, hill: 0.16, wall: 0.24, table: 0.3 };
@@ -642,7 +527,6 @@ function listen() {
       window.matchMedia?.(q).addEventListener?.('change', () => {
         if (!here()) return;
         settled();
-        worn = '';
         drawAll();
         ask();
       });
@@ -656,7 +540,10 @@ let size = '';
 function resized() {
   const stage = $('tableStage');
   if (!stage) return;
-  if ((document.body.dataset.table === 'live') === flat()) [snap, worn] = [true, settled() ?? ''];
+  if ((document.body.dataset.table === 'live') === flat()) {
+    snap = true;
+    settled();
+  }
   const now = `${stage.clientWidth}x${stage.clientHeight}`;
   // A phone's keyboard coming up isn't a new size of page.
   if (document.activeElement?.closest?.('.capture') && now.startsWith(`${stage.clientWidth}x`) && size.startsWith(`${stage.clientWidth}x`)) return;
@@ -691,46 +578,30 @@ function settled() {
   measure();
 }
 
-function begin() {
-  if (P || cannot || starting) return;
-  const mine = (canvas = Object.assign(document.createElement('canvas'), { className: 'table-paint' }));
-  $('tableStage')?.replaceChildren(mine);
-  mine.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    if (canvas !== mine) return;
-    // The device took it back: paper until it can be painted again.
+// Its turn with the one canvas (studio.ts).
+const PAGE = {
+  look: LOOK,
+  where: 0,
+  ready: () => void paint(true),
+  draw() {
+    render();
+    return !!F && p < 0.6;
+  },
+  gone() {
     job++;
-    [P, F, whole] = [null, null, false];
-    mine.classList.remove('in');
+    if (P) for (const L of [...(F?.layers || []), ...(F?.sprites.values() || [])]) P.drop(L);
+    [F, whole] = [null, false];
+  },
+  lost() {
+    job++;
+    [F, whole] = [null, false];
     dress();
-    setTimeout(() => {
-      if (canvas === mine && !P && !starting && !document.hidden) give(mine);
-    }, 5000);
-  });
-  mine.addEventListener('webglcontextrestored', () => canvas === mine && start(mine));
-  start(mine);
-}
-function give(mine: HTMLCanvasElement) {
-  if (canvas !== mine) return;
-  canvas = null;
-  cannot = true;
-  mine.remove();
-  settled();
-  place();
-}
-function start(mine: HTMLCanvasElement) {
-  const run = (starting = {});
-  void (async () => {
-    // The words on the cards want their font, but not for long.
-    const font = Promise.race([document.fonts?.load('700 40px Geologica') ?? null, new Promise((r) => setTimeout(r, 1500))]).catch(() => null);
-    const [made] = await Promise.all([Painter.on(mine).catch(() => null), font]);
-    if (starting === run) starting = null;
-    if (canvas !== mine) return made?.free();
-    if (!made) return mine.getContext('webgl2')?.isContextLost() ? undefined : give(mine);
-    P = made;
-    void paint(true);
-  })();
-}
+  },
+  cannot() {
+    settled();
+    place();
+  },
+};
 
 function take(next: Model) {
   const was = model;
@@ -790,11 +661,9 @@ export function mount(next: Model) {
   document.body.dataset.tableOn = '1';
   if (fresh) [snap, slots, face] = [true, {}, null];
   size = `${stage.clientWidth}x${stage.clientHeight}`;
-  if (canvas) stage.replaceChildren(canvas);
-  worn = '';
   settled();
   take(next);
-  begin();
+  sit(stage, PAGE);
   if (!snap) place();
   ask();
 }
@@ -818,8 +687,6 @@ export function leave() {
   cancelAnimationFrame(raf);
   clearTimeout(dry);
   moves.clear();
-  const was = P, old = canvas;
-  [P, F, canvas, raf, whole, face, starting, target, laid, p, want, rest] = [null, null, null, 0, false, null, null, null, 1, 0, 0, -1];
-  old?.remove();
-  was?.free();
+  rise(PAGE);
+  [raf, face, target, laid, p, want, rest] = [0, null, null, 1, 0, 0, -1];
 }

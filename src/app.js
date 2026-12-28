@@ -98,6 +98,7 @@ import * as MEALS from './meals-ui.js';
 import { initMeals } from './life/meals';
 import * as TRACKUI from './trackers-ui.js';
 import * as LISTUI from './list-ui.js';
+import { leaveScene } from './scene-ui.js';
 import * as WATCH from './list-watch';
 import { initTrackers } from './life/trackers';
 import * as VOICE from './voice/voice-ui.js';
@@ -229,6 +230,7 @@ function render() {
   }
   VIEWS[view]();
   if (view !== 'today' || isSystem()) FIRST.leaveFirst(); // the painting on Today gives back what it used
+  leaveScene(); // and so does the one at the top of another page, when this one has none
   join(app, view); // people, world and map; goals and trackers (joined.js)
   MOTION.arrived(view, app); // the menu's line, and a new screen's headline rising (motion.js)
   updateTimers();

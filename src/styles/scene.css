@@ -1,0 +1,39 @@
+/* The painted scene at the top of a page in the Arise look (scene-ui.js, table/scene.ts): the
+   picture stands behind the page's own words, from edge to edge, and ends in ragged paint. Each page says how much
+   room it needs under or beside its words. A device that can't paint has a flat picture made of the
+   same few colours. */
+
+[data-theme='arise'] body:has(#app > .scene) { overflow-x: clip; }
+[data-theme='arise'] #app:has(> .scene) { max-width: none; padding-top: 0; }
+.scene { position: relative; margin: 0 calc(-1 * var(--edge)); padding: calc(max(var(--safe-t), 14px) + 30px) var(--edge) 0; color: var(--words, var(--text)); }
+.scene-stage { position: absolute; inset: 0 0 -24px; overflow: hidden; pointer-events: none; }
+.scene-words { position: relative; }
+[data-theme='arise'] #app .scene h1.display { margin: 0 0 0 -0.045em; font: var(--t-title); letter-spacing: -0.05em; color: inherit; }
+.scene .base { display: inline-block; width: 0; height: 0; } /* where the letters stand */
+.scene :focus-visible { outline: 3px solid currentcolor; outline-offset: 4px; border-radius: 2px; }
+
+/* The List: a shelf with the next things on it. On a laptop the name of the page stands on it too. */
+.scene[data-scene='list'] { padding-bottom: 226px; margin-bottom: 18px; }
+
+/* The Calendar: the road through the hills, under the words or beside them. */
+.scene[data-scene='calendar'] { padding-top: calc(max(var(--safe-t), 14px) + 6px); padding-bottom: 178px; margin-bottom: 18px; }
+[data-theme='arise'] #app .scene :is(.cal-here button, .cal-here :is(b, time), .cal-then, #calRemind p, .first-do button:not(.first-go)) { color: inherit; }
+[data-theme='arise'] #app .scene .first-do .first-go { background: var(--words, var(--text)); color: var(--on-words, var(--bg)); }
+[data-theme='arise'] #calFirst:not(:empty) { padding: 0 0 44px; }
+
+@media (min-width: 960px) {
+  .scene { padding-top: calc(76px + 40px); }
+  .scene[data-scene='list'] { padding-top: 252px; padding-bottom: 82px; margin-bottom: 26px; }
+  .scene[data-scene='calendar'] { padding-top: calc(76px + 30px); padding-bottom: 92px; margin-bottom: 26px; }
+  .scene[data-scene='calendar'] .scene-words { max-width: min(48vw, 660px); }
+  /* What to do first, two beside each other: the month begins sooner. */
+  [data-theme='arise'] .cal-first { display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; }
+}
+
+/* No room for a picture. */
+@media (max-height: 480px) {
+  .scene-stage { display: none; }
+  .scene, .scene[data-scene] { padding-bottom: 20px; margin-bottom: 0; }
+}
+@media (max-height: 480px) and (min-width: 960px) { .scene, .scene[data-scene] { padding-top: 100px; } }
+@media (prefers-reduced-motion: reduce) { .table-paint { transition: none !important; } }

@@ -139,8 +139,6 @@
 
 /* ---------- Calendar */
 
-[data-theme='arise'] .cal-top { display: grid; gap: 40px 72px; padding: 0 0 52px; }
-@media (min-width: 900px) { [data-theme='arise'] .cal-top:has(.cal-first) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
 [data-theme='arise'] #calFirst:empty { display: none; }
 [data-theme='arise'] #app .cal-say { margin: 0 0 0 -0.045em; max-width: 14em; font: var(--t-say); letter-spacing: -0.05em; text-wrap: balance; overflow-wrap: anywhere; }
 [data-theme='arise'] #app .cal-say.long { font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem); line-height: 1.03; }
@@ -150,7 +148,7 @@
 [data-theme='arise'] .cal-here time { font-variant-numeric: tabular-nums; color: var(--text); }
 [data-theme='arise'] .cal-what small { font: var(--t-small); letter-spacing: 0; color: var(--text-2); }
 [data-theme='arise'] :is(.cal-then, .me-top .cal-then) { margin: 12px 0 0; max-width: 34em; font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
-[data-theme='arise'] .cal-top .first-do { margin-top: 22px; }
+[data-theme='arise'] .scene .first-do { margin-top: 22px; }
 [data-theme='arise'] .cal-first { list-style: none; margin: -14px 0 0; padding: 0; }
 /* What it is on the left, its day big on the right with Done under it: the same row as Your list. */
 [data-theme='arise'] .cal-first li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 0 6px; padding: 14px 0 6px; border-bottom: 1px solid var(--line); }

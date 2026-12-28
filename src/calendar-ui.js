@@ -13,6 +13,7 @@
 
 import { glide } from './motion.js';
 import { moreBox } from './more.js';
+import { painted, showScene } from './scene-ui.js';
 import * as S from './store';
 import * as L from './life/log';
 import * as EV from './lib/events';
@@ -208,6 +209,7 @@ async function loadSoon() {
   } catch {}
   const el = $('#calSay');
   if (el) el.innerHTML = sayHTML();
+  if (el) paintRoad();
 }
 // Where they are for some days ("In Rome"), and the time there: once, instead of on every day.
 function hereHTML(items) {
@@ -230,6 +232,15 @@ function sayHTML() {
 }
 
 // ---------- pieces
+
+// The road at the top: which of the next seven days have something on them (not what goes on for
+// days, that's said in words).
+const ROAD = 'A painting of a road through the hills, seen from the window. The one in yellow is now, and each house by the road is a day of this week with something on it.';
+function paintRoad() {
+  if (isSystem()) return;
+  const items = soonItems().filter((i) => !isLong(i)), today = S.todayKey();
+  showScene('calendar', { days: Array.from({ length: 7 }, (_, n) => onDayOf(items, addDays(today, n)).length > 0) });
+}
 
 const swatch = (color) => `<i class="cal-sw c-${esc(color)}" aria-hidden="true"></i>`;
 const isLong = (i) => i.allDay && i.src !== 'todo' && i.lastDay > i.day; // goes on for days
@@ -555,13 +566,14 @@ export function renderCalendar(root) {
     ${
       isSystem()
         ? ''
-        : `<h1 class="sr-only">Calendar</h1><section class="cal-top"><div><div id="calSay" aria-live="polite">${sayHTML()}</div><div class="first-do"><button class="first-go" data-act="cal-new">New event</button><div id="calRemind">${remindersHTML()}</div></div></div><div id="calFirst">${firstHTML()}</div></section>`
+        : `${painted('calendar', `<h1 class="sr-only">Calendar</h1><div id="calSay" data-title aria-live="polite">${sayHTML()}</div><div class="first-do"><button class="first-go" data-act="cal-new">New event</button><div id="calRemind">${remindersHTML()}</div></div>`, ROAD)}<div id="calFirst">${firstHTML()}</div>`
     }
     ${!isSystem() ? '' : `<header class="page-head life-back-head"><button class="icon-btn" data-act="nav" data-v="today" aria-label="Back to Today">${icon('back')}</button><div><p class="kicker">Your events, to-dos and calendars</p><h1 class="display">Calendar</h1></div></header>`}
     <div id="calTop">${toolbar()}</div>
     <div id="calBody">${bodyHTML()}</div>
     ${footHTML()}`;
   scrolled = '';
+  paintRoad();
   afterPaint();
   tick();
   void loadSoon();
@@ -603,6 +615,7 @@ function repaint() {
   if (say) say.innerHTML = sayHTML();
   const first = $('#calFirst');
   if (first) first.innerHTML = firstHTML();
+  paintRoad();
   const top = $('#calTop');
   if (top) top.innerHTML = toolbar();
   const keep = $('#calScroll')?.scrollTop;

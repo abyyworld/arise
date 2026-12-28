@@ -1,8 +1,8 @@
-// The painter behind Today's table: paints one layer at a time into its own pictures, then puts the
+// The painter behind Today's table and the other pages' scenes: paints one layer at a time into its own pictures, then puts the
 // finished layers on the page at their real distance. Painting is cut into short steps (a
 // generator), so the page never waits for a whole layer. No library; WebGL 2.
 
-import { BRUSH_F, BRUSH_V, LOOK, PENCIL, QUAD, SHOW_F, SHOW_V } from './shaders';
+import { BRUSH_F, BRUSH_V, PENCIL, QUAD, SHOW_F, SHOW_V } from './shaders';
 
 type Uniform = number | readonly number[] | { int: number } | { arr: Float32Array };
 export type Uniforms = Record<string, Uniform>;
@@ -12,7 +12,7 @@ export type Brush = readonly number[]; // size, length, how many, only where the
 // What a layer is, before it's painted.
 export interface LayerSpec {
   name: string;
-  kind: number; // 0 sky, 1 far hills, 2 near hill, 3 wall and window, 4 table, 5 a thing
+  kind: number; // 0 sky, 1 far hills, 2 near hill, 3 wall and window, 4 table, 5 a thing, 6 and up a scene's own
   rect: Rect;
   z: number; // where it stands
   brush: readonly Brush[];
@@ -20,6 +20,7 @@ export interface LayerSpec {
   put?: readonly number[]; // where it stands on the table, and its turn
   hue?: number;
   note?: () => WebGLTexture; // the words on a card
+  faint?: number; // how dark they are in the still life, 1 as ink
   solo?: boolean; // on its own, for the list
   res?: number;
   hatch?: number;
@@ -31,14 +32,15 @@ export interface LayerSpec {
   edge?: readonly number[] | null;
 }
 // And once it is.
-export interface Layer extends LayerSpec {
+export interface Painted {
   c: WebGLTexture;
   d: WebGLTexture;
   w: number;
   h: number;
 }
+export type Layer = LayerSpec & Painted;
 // How it's shown in one picture.
-export interface Shown extends Layer {
+export interface Shown extends LayerSpec, Painted {
   paint: number;
   line: number;
   ink: readonly number[];
@@ -55,10 +57,13 @@ export class Painter {
   private readonly quad: WebGLVertexArrayObject;
   private readonly none: WebGLVertexArrayObject;
   private readonly blank: WebGLTexture;
+  private readonly looks = new Map<string, WebGLProgram>();
 
   private constructor(
     readonly gl: WebGL2RenderingContext,
     private readonly p: Record<Name, WebGLProgram>,
+    private readonly make: (vs: string, fs: string) => WebGLProgram,
+    private readonly made: (all: WebGLProgram[]) => Promise<boolean>,
   ) {
     const buf = gl.createBuffer();
     this.quad = gl.createVertexArray()!;
@@ -71,12 +76,13 @@ export class Painter {
     this.blank = this.tex(1, 1);
   }
 
-  // Null where the device can't (then the page shows a flat picture instead).
-  static async on(canvas: HTMLCanvasElement): Promise<Painter | null> {
+  // `look`: the still life of the page that's first (shaders.ts). Null where the device can't (then
+  // the page shows a flat picture instead).
+  static async on(canvas: HTMLCanvasElement, look: string): Promise<Painter | null> {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'default', preserveDrawingBuffer: false });
     if (!gl) return null;
     const later = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
-    const program = (vs: string, fs: string) => {
+    const make = (vs: string, fs: string) => {
       const p = gl.createProgram()!;
       for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
         const s = gl.createShader(type)!;
@@ -89,11 +95,23 @@ export class Painter {
       gl.linkProgram(p);
       return p;
     };
-    const p = { look: program(QUAD, LOOK), brush: program(BRUSH_V, BRUSH_F), pencil: program(QUAD, PENCIL), show: program(SHOW_V, SHOW_F) };
-    const all = Object.values(p);
-    if (later) while (!gl.isContextLost() && all.some((x) => !gl.getProgramParameter(x, later.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 12));
-    if (gl.isContextLost() || all.some((x) => !gl.getProgramParameter(x, gl.LINK_STATUS))) return null;
-    return new Painter(gl, p);
+    const made = async (all: WebGLProgram[]) => {
+      if (later) while (!gl.isContextLost() && all.some((x) => !gl.getProgramParameter(x, later.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 12));
+      return !gl.isContextLost() && all.every((x) => gl.getProgramParameter(x, gl.LINK_STATUS));
+    };
+    const p = { look: make(QUAD, look), brush: make(BRUSH_V, BRUSH_F), pencil: make(QUAD, PENCIL), show: make(SHOW_V, SHOW_F) };
+    if (!(await made(Object.values(p)))) return null;
+    const painter = new Painter(gl, p, make, made);
+    painter.looks.set(look, p.look);
+    return painter;
+  }
+  // Another page's still life, for the layers painted from now on. False when it can't.
+  async look(src: string): Promise<boolean> {
+    const p = this.looks.get(src) ?? this.make(QUAD, src);
+    this.looks.set(src, p);
+    if (!(await this.made([p]))) return false;
+    this.p.look = p;
+    return true;
   }
 
   private use(name: Name) {
@@ -160,7 +178,7 @@ export class Painter {
   // Paints one layer. `unit`: page pixels in one half-height; `px`: dots in a page pixel. Pictures
   // may be shown between two steps, so each step says everything it needs again. Stopped half way
   // (`return()`), it leaves nothing behind.
-  *layer(env: Uniforms, L: LayerSpec, unit: number, px: number): Generator<void, Layer, void> {
+  *layer<T extends LayerSpec>(env: Uniforms, L: T, unit: number, px: number): Generator<void, T & Painted, void> {
     const { gl } = this;
     const rw = L.rect[2] - L.rect[0], rh = L.rect[3] - L.rect[1], q = px * (L.res || 1);
     const w = Math.max(1, Math.min(4096, Math.ceil(rw * unit * q))), h = Math.max(1, Math.min(4096, Math.ceil(rh * unit * q)));
@@ -222,7 +240,7 @@ export class Painter {
       this.set(env);
       this.bind(0, gC, 'tC');
       this.bind(1, gG, 'tG');
-      this.set({ uRect: L.rect, uRes: [w, h], uPx: q, uHatch: L.hatch ?? 0.8, uWords: note ? 1 : 0 });
+      this.set({ uRect: L.rect, uRes: [w, h], uPx: q, uHatch: L.hatch ?? 0.8, uWords: note ? (L.faint ?? 1) : 0 });
       gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1]);
       for (const blue of [true, false]) {
         gl.colorMask(false, false, blue, !blue);
@@ -247,13 +265,14 @@ export class Painter {
     }
   }
 
-  drop(L: Layer) {
+  drop(L: Painted) {
     this.gl.deleteTexture(L.c);
     this.gl.deleteTexture(L.d);
   }
 
-  // One picture of the finished layers, back to front.
-  show(env: Uniforms, layers: readonly Shown[], view: { cam: readonly number[]; x: number; edge: readonly number[] }, W: number, H: number, paper: readonly number[]) {
+  // One picture of the finished layers, back to front. `foot`: how tall its ragged foot is, in page
+  // pixels, and the dots in one of them.
+  show(env: Uniforms, layers: readonly Shown[], view: { cam: readonly number[]; x: number; edge?: readonly number[]; foot?: readonly number[] }, W: number, H: number, paper: readonly number[]) {
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
@@ -264,7 +283,7 @@ export class Painter {
     gl.bindVertexArray(this.quad);
     this.use('show');
     this.set(env);
-    this.set({ uNow: view.cam, uX: view.x, uPaper: paper, uEdge: view.edge });
+    this.set({ uNow: view.cam, uX: view.x, uPaper: paper, uEdge: view.edge ?? [-9, 9], uFoot: view.foot ?? [0, 0] });
     for (const L of layers) {
       this.bind(0, L.c, 'tC');
       this.bind(1, L.d, 'tD');
