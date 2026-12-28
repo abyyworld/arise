@@ -14,6 +14,7 @@ import * as PL from './places';
 import * as W from './world';
 import { loadState as locationState } from './location';
 import { esc, icon } from '../ui.js';
+import { isSystem } from '../words';
 
 export const VIEW = 'world';
 const MODE_KEY = 'arise-world-view';
@@ -235,6 +236,7 @@ function startStars() {
     const at = new Map(ui.laid.map((n, i) => [n.id, { ...n, y: n.y + sway(i) }]));
     ctx.clearRect(0, 0, w, h);
     const muted = css('--muted', '#8591a0');
+    const system = isSystem();
     const text = css('--text', '#eef3f8');
     const bg = css('--panel-solid', '#0a111b');
     const picked = ui.pick;
@@ -278,10 +280,13 @@ function startStars() {
         ctx.stroke();
       }
       const label = n.label.length > 20 ? `${n.label.slice(0, 19)}…` : n.label;
+      // Its name goes on the outer side, or under it where it would run off the edge.
       const left = n.x < w / 2 && n.kind !== 'you';
-      ctx.textAlign = n.kind === 'you' ? 'center' : left ? 'right' : 'left';
-      const lx = n.kind === 'you' ? n.x : left ? n.x - n.r - 6 : n.x + n.r + 6;
-      const ly = n.kind === 'you' ? n.y + n.r + 16 : n.y + 4;
+      const wide = ctx.measureText(label).width;
+      const under = n.kind === 'you' || (!system && (left ? n.x - n.r - 10 < wide : n.x + n.r + 10 + wide > w));
+      ctx.textAlign = under ? 'center' : left ? 'right' : 'left';
+      const lx = n.kind === 'you' ? n.x : under ? Math.min(Math.max(n.x, wide / 2 + 4), w - wide / 2 - 4) : left ? n.x - n.r - 6 : n.x + n.r + 6;
+      const ly = under ? n.y + n.r + 16 : n.y + 4;
       ctx.lineWidth = 3;
       ctx.strokeStyle = bg;
       ctx.strokeText(label, lx, ly);
