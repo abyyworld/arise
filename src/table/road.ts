@@ -79,7 +79,7 @@ function compose(at: At, { days }: Road): Plan {
   const k = wide ? 500 : 330, f = (k * D) / unit, foot = y(H + 40);
   // The hill stands under the words on a phone and beside them on a laptop.
   const under = y(at.words + 16), top = wide ? y(Math.min(at.words - 60, H * 0.42)) : under - 0.05, side = wide ? Math.min(under, y(H * 0.76)) : top - 0.2, low = -1.06;
-  const hill: Hill = (hillNow = wide ? { x: A * 0.37, top, side, low, wide: 1.25, sway: 0.95, way: 0.2, turn: 0.55, size: 0.22 } : { x: A * 0.12, top, side, low, wide: 0.85, sway: 0.52, way: 0.14, turn: 0.4, size: 0.17 });
+  const hill: Hill = (hillNow = wide ? { x: A * 0.37, top, side, low, wide: 1.25, sway: 0.95, way: 0.2, turn: 0.55, size: 0.22 } : { x: A * 0.12, top, side, low, wide: 0.85, sway: Math.min(0.52, A * 0.62), way: 0.14, turn: 0.4, size: 0.17 });
   const sh = top, cy = 0.03 + ((sh - foot) * D) / f, curtain = (A * D) / f;
   const env: Uniforms = {
     uCam: [cy, cz, f, sh], uWin: [wide ? -curtain * 0.985 : -9, curtain - (wide ? 0.2 : 0.03), 9, back], uAsp: A, uNight: at.night ? 1 : 0, uWide: wide ? 1 : 0,

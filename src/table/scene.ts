@@ -8,7 +8,7 @@
 //  2. A file here says what it is, as a `Scene`: the still life it's painted from (`look`, made of the
 //     parts in shaders.ts and its own), where everything stands (`compose`, given the size and how
 //     far down the words come), and how the eye moves as you scroll (`view`). See shelf.ts and road.ts.
-//  3. Its name goes in SCENES in scene-ui.js, its height and a flat picture in styles/scene.css.
+//  3. Its name goes in SCENES in scene-ui.js, its height in styles/scene.css, and a flat picture in flat.ts.
 //
 // Everything else is done here: painting a step at a time once the words are on the page, painting
 // again only what changed (a layer with the same `name`, `key` and place is kept), the light every
@@ -16,7 +16,7 @@
 // page again keeps the picture. With less motion it's the finished picture, standing still.
 
 import type { LayerSpec, Painted, Shown, Uniforms } from './engine';
-import { clamp, DOTS, dress, hourNow, pencil, smooth, steps, still, WIDE } from './hand';
+import { clamp, DOTS, dress, hourNow, pageDark, pencil, smooth, steps, still, WIDE } from './hand';
 import { isNight } from './light';
 import { arrive, canvas, cannot, P, rise, sit } from './studio';
 
@@ -135,6 +135,7 @@ async function paint(all: boolean): Promise<void> {
   colours();
   render();
   arrive();
+  performance.mark('scene'); // for measuring
   ask();
 }
 
@@ -171,11 +172,11 @@ function ask() {
   raf = requestAnimationFrame(frame);
 }
 const target = () => (flat() ? 0 : clamp(window.scrollY / Math.max(1, (F?.at.H ?? $('scene')?.offsetHeight ?? 1) * TRIP)));
-function frame(now: number) {
+function frame() {
   raf = 0;
   const stage = $('sceneStage');
   if (!stage) return;
-  const dt = Math.min(0.05, (now - last) / 1000 || 0.016), want = target(), was = p;
+  const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000 || 0.016), want = target(), was = p;
   last = now;
   p = snap || Math.abs(want - p) < 4e-4 ? want : p + (want - p) * (1 - Math.exp(-20 * dt));
   snap = false;
@@ -195,7 +196,7 @@ function frame(now: number) {
     colours();
     render();
   }
-  if (busy) ask();
+  if (busy) raf = requestAnimationFrame(frame);
 }
 
 let listening = false;
@@ -247,7 +248,9 @@ function tick() {
 const mode = () => {
   const el = $('scene');
   if (el) el.dataset.paint = cannot ? 'no' : flat() ? 'still' : 'live';
-  if (cannot) el?.classList.toggle('night', isNight(hourNow()));
+  const stage = $('sceneStage'), name = el?.dataset.scene ?? '';
+  if (cannot) el?.classList.toggle('dark', pageDark());
+  if (cannot && stage && !stage.firstChild) void import('./flat').then(({ FLAT }) => stage.isConnected && (stage.innerHTML = FLAT[name] ?? ''));
 };
 
 const PAGE = {

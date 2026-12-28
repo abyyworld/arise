@@ -1,6 +1,6 @@
-// The painter behind Today's table and the other pages' scenes: paints one layer at a time into its own pictures, then puts the
-// finished layers on the page at their real distance. Painting is cut into short steps (a
-// generator), so the page never waits for a whole layer. No library; WebGL 2.
+// The painter behind Today's table and the other pages' scenes: paints one layer at a time into its
+// own pictures, then puts the finished layers on the page at their real distance. Painting is cut
+// into short steps (a generator), so the page never waits for a whole layer. No library; WebGL 2.
 
 import { BRUSH_F, BRUSH_V, PENCIL, QUAD, SHOW_F, SHOW_V } from './shaders';
 

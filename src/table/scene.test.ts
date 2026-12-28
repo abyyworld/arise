@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+// The pictures of the other pages: what stands where, and putting one on a page and taking it off
+// again (with a painter that only says what it was asked).
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LayerSpec, Painted, Shown } from './engine';
+import { OBJECT, shelved, shelfWords } from './objects';
+import type { At, Scene } from './scene';
+
+const did = vi.hoisted(() => ({ painted: [] as string[], live: new Set<object>(), shows: 0, last: [] as { name: string; paint: number }[], looks: [] as string[], freed: 0, on: 0, can: true }));
+vi.mock('./engine', () => ({
+  Painter: class {
+    static async on(_: unknown, look: string) {
+      did.on++;
+      did.looks.push(look);
+      return did.can ? new this() : null;
+    }
+    gl = { fenceSync: () => null, flush() {}, deleteSync() {}, isContextLost: () => false, SYNC_GPU_COMMANDS_COMPLETE: 0 };
+    async look(src: string) {
+      did.looks.push(src);
+      return true;
+    }
+    *layer(_: unknown, L: LayerSpec): Generator<void, LayerSpec & Painted, void> {
+      yield;
+      did.painted.push(L.name);
+      const c = {};
+      did.live.add(c);
+      return { ...L, c, d: c, w: 1, h: 1 };
+    }
+    drop = (L: Painted) => void did.live.delete(L.c);
+    show(_: unknown, layers: Shown[]) {
+      did.shows++;
+      did.last = layers.map(({ name, paint }) => ({ name, paint }));
+    }
+    free = () => void did.freed++;
+  },
+}));
+
+const W = 390, H = 360;
+const at = (o: Partial<At> = {}): At => ({ W, H, A: W / H, unit: H / 2, wide: false, hour: 11, night: false, words: 120, base: 100, right: 280, y: (px) => 1 - (2 * px) / H, ...o });
+const wide = (o: Partial<At> = {}) => at({ W: 1440, H: 440, A: 1440 / 440, unit: 220, wide: true, base: 330, words: 350, right: 440, y: (px) => 1 - (2 * px) / 440, ...o });
+const thing = (id: string, object: number = OBJECT.books, done = false) => ({ id, title: id, object, hue: 0.1, done });
+
+describe('what stands on the shelf', () => {
+  const x = (id: string) => ({ id });
+  it('starts with the next one, and keeps one place for what waits for someone else', () => {
+    expect(shelved([x('a'), x('b'), x('c'), x('d'), x('e')], [x('w')], 'c').map((t) => t.id)).toEqual(['c', 'a', 'w', 'b', 'd']);
+    expect(shelved([], [x('w'), x('v')], null).map((t) => t.id)).toEqual(['w', 'v']);
+    expect(shelved([], [], null)).toEqual([]);
+  });
+  it('is said in words', () => {
+    expect(shelfWords(['Grant', 'Post'])).toBe('A painting of a shelf on the wall, with the next things on your list on it: Grant, Post.');
+    expect(shelfWords([])).toContain('a jug and a plant');
+  });
+  it('puts tall things after the others, and the room’s own where there is space', async () => {
+    const { line } = await import('./shelf');
+    expect(line([thing('p', OBJECT.plant), thing('b')], 4).map((t) => t.o)).toEqual([OBJECT.books, OBJECT.plant, OBJECT.jug]);
+    expect(line([], 3).map((t) => t.o)).toEqual([OBJECT.lemons, OBJECT.jug, OBJECT.plant]);
+    expect(line(['a', 'b', 'c', 'd'].map((i) => thing(i)), 3)).toHaveLength(3);
+  });
+  it('keeps every thing between the edges, clear of the title on a laptop, and no card yellow', async () => {
+    const shelf = (await import('./shelf')).default, things = ['a', 'b', 'c', 'd', 'e'].map((i) => thing(i, OBJECT.card));
+    for (const place of [at(), at({ W: 320, A: 320 / H }), wide(), wide({ W: 2200, A: 5 })]) {
+      const on = shelf.compose(place, { things, next: 'a' }).layers.filter((l) => l.o);
+      expect(on.length).toBeGreaterThan(1);
+      const px = (v: number) => (v + place.A) * place.unit;
+      for (const l of on) {
+        expect(px((l.rect[0] + l.rect[2]) / 2)).toBeLessThan(place.W);
+        expect(px((l.rect[0] + l.rect[2]) / 2)).toBeGreaterThan(place.wide ? place.right : 0);
+        expect(l.hue).toBeGreaterThanOrEqual(0.34);
+      }
+      expect(on.filter((l) => l.next).map((l) => l.name)).toEqual(['a']);
+    }
+  });
+});
+
+describe('the road', () => {
+  it('goes from the foot of the picture up to the top of the hill, smaller all the way', async () => {
+    const { roadAt } = await import('./road');
+    const hill = { x: 0.3, top: 0.2, side: 0, low: -1, wide: 1, sway: 0.5, way: 0.2, turn: 0.5, size: 0.2 };
+    const all = Array.from({ length: 21 }, (_, i) => roadAt(hill, i / 20));
+    expect(all[0].y).toBeCloseTo(-1);
+    expect(all.at(-1)!.x).toBeCloseTo(0.3);
+    expect(all.every((r, i) => !i || (r.y > all[i - 1].y && r.near < all[i - 1].near))).toBe(true);
+  });
+  it('paints only the land again when the days change, and walks up as you scroll', async () => {
+    const road = (await import('./road')).default, days = (n: number) => ({ days: Array.from({ length: 7 }, (_, i) => i < n) });
+    const a = road.compose(wide(), days(1)).layers, b = road.compose(wide(), days(4)).layers;
+    expect(a.filter((l, i) => l.key !== b[i].key).map((l) => l.name)).toEqual(['land']);
+    const now = a.find((l) => l.name === 'now')!, see = (x: number, y: number): [number, number] => [x, y];
+    const high = (p: number) => now.move!(p, see).tile![3];
+    expect(high(1)).toBeGreaterThan(high(0));
+  });
+});
+
+describe('a scene on its page', () => {
+  let host: typeof import('./scene');
+  const simple = (where: number): Scene<{ n: string }> => ({
+    look: `look ${where}`,
+    where,
+    compose: (_, { n }) => ({ env: {}, cam: [0, 1, 1, 0], layers: [{ name: 'wall', kind: 6, z: 0, rect: [0, 0, 1, 1], brush: [] }, { name: 'thing', key: n, kind: 5, z: 0, rect: [0, 0, 1, 1], brush: [], done: true }] }),
+    view: (_, cam) => ({ cam, x: 0 }),
+  });
+  const page = () => (document.body.innerHTML = '<div id="app"><section class="scene" id="scene"><div id="sceneStage"></div><div id="sceneWords"><h1 data-title>Your list</h1></div></section></div>');
+  const until = (fn: () => boolean) => vi.waitFor(() => expect(fn()).toBe(true), { timeout: 3000, interval: 5 });
+  beforeEach(async () => {
+    vi.resetModules();
+    Object.assign(did, { painted: [], shows: 0, last: [], looks: [], freed: 0, on: 0, can: true });
+    did.live.clear();
+    for (const [k, v] of [['clientWidth', 390], ['clientHeight', 360]] as const) vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(v);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    page();
+    host = await import('./scene');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('paints it once, and draws nothing more at rest', async () => {
+    host.mount(simple(1), { n: 'a' });
+    expect(document.querySelectorAll('#sceneStage canvas')).toHaveLength(1);
+    await until(() => did.last.length === 2 && did.last.every((l) => l.paint > 1));
+    await new Promise((r) => setTimeout(r, 900)); // the first time, the paint goes on in under a second
+    const { shows } = did;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(did.shows).toBe(shows);
+    expect(did.painted).toEqual(['wall', 'thing']);
+  });
+  it('keeps the picture when the page is drawn again, and paints only what changed', async () => {
+    const s = simple(1);
+    host.mount(s, { n: 'a' });
+    await until(() => did.painted.length === 2);
+    const canvas = document.querySelector('canvas');
+    page();
+    host.mount(s, { n: 'a' });
+    expect(document.querySelector('canvas')).toBe(canvas);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(did.painted).toHaveLength(2);
+    host.mount(s, { n: 'b' });
+    await until(() => did.painted.length === 3);
+    expect(did.painted[2]).toBe('thing');
+    await until(() => did.live.size === 2); // what it was goes
+  });
+  it('goes from page to page on one painter, and gives everything back when left', async () => {
+    const [a, b] = [simple(1), simple(2)];
+    for (let i = 0; i < 6; i++) {
+      page();
+      host.mount(i % 2 ? b : a, { n: 'a' });
+      const n = did.painted.length;
+      await until(() => did.painted.length === n + 2);
+    }
+    expect(did.on).toBe(1);
+    expect(did.looks.at(-1)).toBe('look 2');
+    await until(() => did.live.size === 2);
+    document.body.innerHTML = '<div id="app"></div>';
+    host.leave();
+    expect(did.live.size).toBe(0);
+    await until(() => did.freed === 1);
+    expect(document.querySelector('canvas')).toBeNull();
+  });
+  it('shows a flat picture where the device can’t paint', async () => {
+    did.can = false;
+    document.getElementById('scene')?.setAttribute('data-scene', 'list');
+    host.mount(simple(1), { n: 'a' });
+    await until(() => !!document.querySelector('.scene-flat'));
+    expect(document.getElementById('scene')!.dataset.paint).toBe('no');
+    expect(document.querySelector('canvas')).toBeNull();
+  });
+});

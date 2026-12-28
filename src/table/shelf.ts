@@ -38,9 +38,9 @@ float pane(vec3 p){float g=glass((p-uSun*((p.z-uWin.w)/uSun.z)).xy);return uKind
 const SHELF = `
   if(uKind==6){ /* the wall */
     float D=uCam.y-uWin.w;vec2 w=vec2(s.x*D/uCam.z,(s.y-uCam.w)*D/uCam.z+uCam.x);vec3 p=vec3(w,uWin.w);float n=fbm(w*vec2(3.,2.2));
-    vec3 al=mix(S(166,194,172),S(196,214,186),n)*mix(vec3(1),vec3(.72,.86,1.12),uNight);float id=1.;vec2 dir=normalize(vec2(.55,1.)*(vn(w*2.6)>.5?vec2(1):vec2(-1,1)));
-    float under=w.y<0.?smoothstep(-.34,0.,w.y):0.;vec3 L=(uRoom*1.25+uSkyA*.66+.05*(1.-uNight))*(1.-.34*under);
-    if(uSunC.r>.02){float g=glass(w);if(w.y<.0){float t=(-w.y)/uSun.y;if(uWin.w+uSun.z*t<${FRONT})g=0.;}if(g>.01)g*=shadow(p+vec3(0,0,.003),uSun,26.,1.2);L+=uSunC*g*mix(.62,.8,uNight);if(g>.5)id=2.;}
+    vec3 al=mix(S(166,194,172),S(196,214,186),n)*mix(vec3(1),vec3(.44,.59,.92),uNight);float id=1.;vec2 dir=normalize(vec2(.55,1.)*(vn(w*2.6)>.5?vec2(1):vec2(-1,1)));
+    float under=w.y<0.?smoothstep(-.34,0.,w.y):0.;vec3 L=(uRoom*1.25+uSkyA*.66+(.105+.12*uWide)*(1.-uNight))*(1.-.34*under);
+    if(uSunC.r>.02){float g=glass(w);if(w.y<.0){float t=(-w.y)/uSun.y;if(uWin.w+uSun.z*t<${FRONT})g=0.;}if(g>.01)g*=shadow(p+vec3(0,0,.003),uSun,26.,1.2);L+=uSunC*g*mix(.62,.52,uNight);if(g>.5)id=2.;}
     if(uLampC.r>.01){vec3 q=uLamp.xyz-p;float d=length(q);float sh=w.y<0.&&uLamp.y>0.?smoothstep(0.,.03,-w.y)*.8:0.;L+=uLampC*(q.z/d)/(d*d)*(1.-sh)*shadow(p+vec3(0,0,.003),q/d,9.,min(d,1.));}
     vec3 c=tone(al*L);if(id>1.5)dir=normalize(vec2(uSlant,1.));if(w.y<-.05)dir=normalize(vec2(1.,.12*sin(w.x*5.)));out2(flat3(c,9.,.45),1.,dir,id);return;}
   if(uKind==7){ /* the shelf: its top, its edge, and what holds it up */
@@ -61,7 +61,7 @@ function light(at: At, middle: number): Uniforms {
   return {
     ...l,
     uSun: [(x * 0.8) / n, (y + 0.25) / n, 0.75 / n],
-    ...(at.night && { uSunC: [0.13, 0.2, 0.34] }),
+    ...(at.night && { uSunC: wide ? [0.15, 0.25, 0.42] : [0.09, 0.16, 0.29] }),
     uPatch: [middle - side * 0.05, -0.02, wide ? 0.62 : 0.4, 0.6],
     uSlant: side * (0.25 + 0.5 * clamp(1.25 - y, 0.3, 1)), // low in the morning and the evening, so it reaches further along the wall
     uLampC: lampOn(at.hour) ? [1.05, 0.62, 0.27].map((v) => v * (wide ? 0.24 : 0.14)) : [0, 0, 0],
@@ -82,7 +82,7 @@ function compose(at: At, { things, next }: Shelf): Plan {
   const { W, H, unit, A, wide, y } = at, cz = 2.4, cy = 0.34;
   const k = wide ? clamp(W / 2.4, 400, 620) : clamp(W / 1.03, 290, 520); // page pixels to one of the room's measures
   const f = (k * (cz - 0.02)) / unit, seen = (unit * f * cy) / (cz - FRONT) - (unit * f * cy) / (cz - WALL_Z); // how much of its top you see
-  const foot = wide && at.base > H * 0.5 ? at.base + 2 + seen : H - 74;
+  const foot = wide && at.base > H * 0.5 ? at.base + 5 + seen : H - 74;
   const sh = y(foot) + (cy * f) / (cz - FRONT);
   const world = (px: number) => ((px / unit - A) * cz) / f;
   // From the title's end (on a laptop it stands on the shelf too) to the edge of the page.
@@ -102,13 +102,13 @@ function compose(at: At, { things, next }: Shelf): Plan {
   const who = put.map((q) => q.at4.join()).join('|'), big = (n: number, ...rest: number[]): Brush => [n * S, ...rest], X = A * 1.12;
   const top = sh - (cy * f) / (cz - WALL_Z), below = y(foot) - 0.21 * (f / cz);
   const layers: Spec[] = [
-    { name: 'plaster', kind: 6, key: who, z: WALL_Z, rect: [-X, -1.02, X, 1.04], hatch: 0.25 * dim, rel: 0.14, cal: 0.55, over: 0.2, hold: true, under: true, brush: [big(52, 2.4, 2.8, 0, 0.45), big(34, 2.6, 3, 0, 0.4), big(14, 3.2, 2.6, 0.03, 0.2), big(5, 3.4, 2.4, 0.07, 0.12)], leaves: [0.04, 0.64], comes: 0, thin: 0.8 },
+    { name: 'plaster', kind: 6, key: who, z: WALL_Z, rect: [-X, -1.02, X, 1.04], hatch: 0.12 * dim, rel: 0.14, cal: 0.55, over: 0.2, hold: true, under: true, brush: [big(52, 2.4, 2.8, 0, 0.45), big(34, 2.6, 3, 0, 0.4), big(14, 3.2, 2.6, 0.03, 0.2), big(5, 3.4, 2.4, 0.07, 0.12)], leaves: [0.04, 0.64], comes: 0, thin: 0.8 },
     { name: 'board', kind: 7, key: who, z: 0, rect: [-X, below, X, top + 0.01], hatch: 0.5 * dim, rel: 0.16, cal: 0.6, over: 0.3, hold: true, brush: [big(16, 3.6, 3.2, 0, 0.12), big(8, 3.8, 2.8, 0.03, 0.1), big(4, 3.4, 2.4, 0.06, 0.08)], leaves: [0.5, 0.95], comes: 0.35 },
   ];
   for (const [i, { o, t, at4 }] of put.entries()) {
     const D = cz - at4[1], cx = (at4[0] * f) / D, r = (HALF_W[o] * f) / D, yy = (v: number) => ((v - cy) * f) / D + sh, late = i / Math.max(1, put.length - 1);
     layers.push({
-      name: t ? t.id : `room${o}`, kind: 5, key: `${o}|${t && o === OBJECT.card ? t.title : ''}`, o, put: at4, hue: t?.hue, note: t && o === OBJECT.card ? () => P!.words(card(t.title)) : undefined,
+      name: t ? t.id : `room${o}`, kind: 5, key: `${o}|${t && o === OBJECT.card ? t.title : ''}`, o, put: at4, hue: t && o === OBJECT.card ? 0.34 + 0.66 * t.hue : t?.hue, /* never a yellow card: yellow is now */ note: t && o === OBJECT.card ? () => P!.words(card(t.title)) : undefined,
       rect: [cx - r, yy(0) - (0.12 * f) / 2.5, cx + r, yy(TOP[o]) + 0.02], z: at4[1], hold: true, hatch: (o === OBJECT.plant ? 0.35 : 0.9) * dim, rel: 0.18, faint: 0.32, over: o === OBJECT.card ? (at.night ? 1.7 : 0.85) : 0.42,
       brush: (BRUSH[o] || SMALL).map((b) => [b[0] * (k / 560), ...b.slice(1)]), done: t ? t.done : undefined, next: !!t && t.id === next, leaves: [0.2 + 0.24 * late, 0.52 + 0.3 * late], comes: 0.45 + 0.5 * late,
     });

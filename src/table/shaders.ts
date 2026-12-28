@@ -1,7 +1,7 @@
-// The painting on Today and on the other pages, as programs for the graphics chip. Nothing here is a picture file: a small
-// still life (a table, a window, the things on it) is worked out in 3D, then painted once with
-// thousands of brush strokes, layer by layer, with a pencil drawing under the paint. After that
-// only the finished layers move. Used by engine.ts; the numbers of the things are in objects.ts.
+// The painting on Today and on the other pages, as programs for the graphics chip. Nothing here is
+// a picture file: a small still life (a table, a window, the things on it) is worked out in 3D,
+// then painted once with thousands of brush strokes, layer by layer, with a pencil drawing under
+// the paint. After that only the finished layers move. Used by engine.ts; the numbers of the things are in objects.ts.
 
 const COMMON = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;

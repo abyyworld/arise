@@ -23,12 +23,12 @@ export const hourNow = () => {
 
 // ---------- colours
 
-export const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
-export const tones = (paper: string, line: string, blue: string, words: string, on: string) => ({ paper: hex(paper), line: hex(line), blue: hex(blue), words: hex(words), on: hex(on) });
+const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
+const tones = (paper: string, line: string, blue: string, words: string, on: string) => ({ paper: hex(paper), line: hex(line), blue: hex(blue), words: hex(words), on: hex(on) });
 // Of the drawing by day and by night: the same as the page's paper in styles/first.css.
 export const DAY = tones('#eef0ec', '#22343d', '#1c39e0', '#10222e', '#ffffff');
 export const NIGHT = tones('#151b21', '#dfe3dc', '#a3b3ff', '#f1f0e7', '#0d1330');
-export const css = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
+const css = (c: readonly number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
 export const pageDark = () => schemeOf(currentLook()) === 'dark';
 
 // ---------- the things, and how they're painted

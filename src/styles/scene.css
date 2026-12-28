@@ -1,7 +1,6 @@
 /* The painted scene at the top of a page in the Arise look (scene-ui.js, table/scene.ts): the
-   picture stands behind the page's own words, from edge to edge, and ends in ragged paint. Each page says how much
-   room it needs under or beside its words. A device that can't paint has a flat picture made of the
-   same few colours. */
+   picture stands behind the page's own words, from edge to edge, and ends in ragged paint. Each
+   page says how much room it needs under or beside its words. */
 
 [data-theme='arise'] body:has(#app > .scene) { overflow-x: clip; }
 [data-theme='arise'] #app:has(> .scene) { max-width: none; padding-top: 0; }
@@ -29,6 +28,38 @@
   /* What to do first, two beside each other: the month begins sooner. */
   [data-theme='arise'] .cal-first { display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; }
 }
+
+/* The flat pictures (table/flat.ts). */
+.scene-flat { position: absolute; right: 0; bottom: 0; width: 100%; height: 200px; overflow: visible; }
+.scene[data-scene='list'][data-paint='no'] .scene-stage { background: #c3d3c6; }
+.scene[data-scene='calendar'][data-paint='no'] .scene-stage { background: #bcdbe3; }
+.fl-paper { fill: var(--bg); }
+.fl-light { fill: #f0eccd; }
+.fl-bar { fill: none; stroke: #c3d3c6; stroke-width: 7; }
+.fl-board { fill: #b5553d; }
+.fl-edge { fill: #7d2c22; }
+.fl-card { fill: #f3e6d2; stroke: #10222e; stroke-width: 1.5; }
+.fl-next { fill: #eef0ea; stroke: #1f37d6; stroke-width: 1.5; }
+.fl-far { fill: #a9c3cf; }
+.fl-hill { fill: #8dbb87; }
+.fl-road { fill: #f1e8dd; }
+.fl-house { fill: #f6efe2; }
+.fl-roof { fill: #c25a40; }
+.fl-now { fill: #ffc62e; }
+.fl-head { fill: #5b382b; }
+.scene.dark[data-scene='list'][data-paint='no'] .scene-stage { background: #26394a; }
+.scene.dark[data-scene='calendar'][data-paint='no'] .scene-stage { background: #1c2c4d; }
+.scene.dark .fl-light { fill: #34516a; }
+.scene.dark .fl-bar { stroke: #26394a; }
+.scene.dark .fl-board { fill: #74281e; }
+.scene.dark .fl-edge { fill: #521a15; }
+.scene.dark .fl-card, .scene.dark .fl-next { fill: #151a21; stroke: #f1f0e7; }
+.scene.dark .fl-next { stroke: #9aa5ff; }
+.scene.dark .fl-far { fill: #22365a; }
+.scene.dark .fl-hill { fill: #1f3d3a; }
+.scene.dark .fl-road { fill: #4b5470; }
+.scene.dark .fl-house { fill: #454c63; }
+.scene.dark .fl-roof { fill: #5c2a22; }
 
 /* No room for a picture. */
 @media (max-height: 480px) {

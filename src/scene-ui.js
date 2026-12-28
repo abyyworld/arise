@@ -2,6 +2,7 @@
 // what's in it. The painting is table/scene.ts, loaded once the words are on the page; everything
 // here works without it. (Today's own picture is first-ui.js and table/table.ts.)
 
+import { isSystem } from './words';
 import { esc } from './ui.js';
 import './styles/scene.css';
 
@@ -44,4 +45,13 @@ export function leaveScene() {
   if ($('#scene')) return;
   now = null;
   host?.leave();
+  ahead();
+}
+
+// The scenes' code, a little after Arise is open and quiet, so the first one is there at once.
+let asked = false;
+function ahead() {
+  if (asked || isSystem() || !document.body?.clientWidth) return;
+  asked = true;
+  setTimeout(() => (globalThis.requestIdleCallback ?? setTimeout)(() => Object.keys(SCENES).forEach((n) => load(n).catch(() => {}))), 2500);
 }
