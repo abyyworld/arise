@@ -13,6 +13,7 @@ import { saidItems } from './first-ui.js';
 import { moreBox } from './more.js';
 import { glide } from './motion.js';
 import { closeSheet, esc, icon, openSheet, toast } from './ui.js';
+import { isSystem } from './words';
 import './styles/list.css';
 
 export const VIEW = 'list';
@@ -73,6 +74,9 @@ function bodyHTML() {
 export function renderList(app) {
   picked = null;
   if (area && !items(S.state.todos).some((t) => t.area === area)) area = null;
+  const from = (inner) => `<div class="ls-from">${inner}</div>`;
+  const finds = `<span id="lsFinds">${IMP.findsLine()}</span>`;
+  const file = '<button class="link" type="button" data-act="li-open">Add from a file</button>'; // after the list in the Arise look
   app.innerHTML = `<header class="page-head"><div><h1 class="display">Your list</h1></div></header>
     <form class="ls-add" data-form="ls-add">
       <label class="sr-only" for="lsIn">Add something to your list</label>
@@ -81,8 +85,9 @@ export function renderList(app) {
       <p class="muted small" id="lsWhat" aria-live="polite"></p>
       <div class="chips" id="lsPick" role="group" aria-label="Area" hidden></div>
     </form>
-    <div class="ls-from"><span id="lsFinds">${IMP.findsLine()}</span><button class="link" type="button" data-act="li-open">Add from a file</button></div>
-    <div id="lsBody">${bodyHTML()}</div>`;
+    ${isSystem() ? from(finds + file) : from(finds)}
+    <div id="lsBody">${bodyHTML()}</div>
+    ${isSystem() ? '' : from(file)}`;
 }
 
 // ---------- on Today: what's due in the next two weeks

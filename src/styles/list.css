@@ -1,5 +1,5 @@
-/* Your list (list-ui.js): how many days are left in big numbers, what it is, and where it stands. The
-   same left edge and thin lines as the Calendar's Do first. */
+/* Your list (list-ui.js): how many days are left in big numbers, what it is, and where it stands.
+   The Arise look's own rows, like Today's list, are at the end. */
 
 .ls-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; max-width: 820px; margin: 0 0 32px; }
 .ls-add input { min-width: 0; min-height: 52px; padding: 0 16px; border: 1px solid var(--line-strong, var(--line)); border-radius: 4px; background: var(--card); color: var(--text); font: 400 1.06rem/1.3 var(--font-ui, inherit); }
@@ -25,7 +25,6 @@
 .ls-stage option { color: #10222e; background: #fff; }
 .ls-row.done .ls-open b { color: var(--text-2, var(--muted)); font-weight: 400; }
 :is(.ls-open, .ls-stage):focus-visible { outline: 2px solid var(--accent-ring, currentcolor); outline-offset: 3px; }
-[data-theme='arise'] #app .ls-areas { flex-wrap: wrap; gap: 0 22px; margin: 0 0 28px; }
 .ls-card .link { min-height: 44px; margin-top: 6px; }
 
 .ls-empty { max-width: 820px; }
@@ -68,4 +67,39 @@
 @media (max-width: 699px) {
   .li-row { grid-template-columns: 1fr; }
   .li-row select { margin-left: 34px; }
+}
+
+/* ---------- the Arise look: what it is on the left, its days big on the right with where it stands
+   under them, a line between two. Adding one is a line to write on, like Write anything. */
+[data-theme='arise'] #app .ls-add { grid-template-columns: minmax(0, 1fr) auto; gap: 0 18px; max-width: 980px; margin: 0 0 20px; }
+[data-theme='arise'] #app .ls-add input { min-height: 54px; font-size: 1.16rem; }
+[data-theme='arise'] #app .ls-add .btn { align-self: end; min-height: 54px; padding: 0; background: none; color: var(--text); font: var(--t-act); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+[data-theme='arise'] #app .ls-add #lsWhat { padding-top: 12px; }
+[data-theme='arise'] #app .ls-add #lsPick:not([hidden]) { padding: 12px 0 8px; }
+[data-theme='arise'] #app .ls-areas { display: flex; flex-wrap: nowrap; width: fit-content; max-width: calc(100% + var(--edge)); gap: 0 24px; margin: 0 calc(-1 * var(--edge)) 32px 0; padding-right: var(--edge); overflow-x: auto; scrollbar-width: none; }
+[data-theme='arise'] #app .ls-areas::-webkit-scrollbar { display: none; }
+[data-theme='arise'] #app .ls-group { margin: 0 0 48px; }
+[data-theme='arise'] #app .ls-group h2 { margin: 0; }
+[data-theme='arise'] #app .ls-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 14px 0 6px; border: 0; border-bottom: 1px solid var(--line); }
+[data-theme='arise'] #app .ls-open { grid-area: 1 / 1 / 3 / 2; align-content: start; gap: 3px; padding-bottom: 8px; }
+[data-theme='arise'] #app .ls-open b { font: var(--t-name); letter-spacing: -0.014em; }
+[data-theme='arise'] #app .ls-open span { font: var(--t-small); }
+[data-theme='arise'] #app .ls-when { grid-area: 1 / 2; justify-self: end; gap: 6px; }
+[data-theme='arise'] #app .ls-when:empty { display: none; }
+[data-theme='arise'] #app .ls-when b { font: var(--t-day); letter-spacing: -0.045em; }
+[data-theme='arise'] #app .ls-when small { font: var(--t-small); }
+[data-theme='arise'] #app .ls-stage { grid-area: 2 / 2; justify-self: end; width: auto; field-sizing: content; text-align: right; text-align-last: right; font-size: 1rem; background-color: transparent; }
+[data-theme='arise'] #app .ls-when:empty ~ .ls-stage { grid-area: 1 / 2; margin-top: -8px; }
+[data-theme='arise'] #app .ls-row.done .ls-open b { font-weight: 450; color: var(--text-2); }
+[data-theme='arise'] #app .ls-from { gap: 0 24px; margin: 0; }
+[data-theme='arise'] #app .ls-empty button { min-height: 64px; border-top: 0; border-bottom: 1px solid var(--line); }
+[data-theme='arise'] #app .ls-empty ul { border-top: var(--rule); }
+[data-theme='arise'] #app .ls-empty button b { font: var(--t-name); letter-spacing: -0.014em; }
+[data-theme='arise'] #app .ls-empty > p { font: var(--t-aside); font-variation-settings: var(--slant); }
+@media (min-width: 700px) {
+  [data-theme='arise'] #lsBody .ls-row { grid-template-columns: minmax(0, 1fr) 11rem 7.4rem; min-height: 80px; padding: 16px 0 8px; }
+  [data-theme='arise'] #lsBody .ls-open { grid-area: 1 / 1; }
+  [data-theme='arise'] #lsBody .ls-when { grid-area: 1 / 3; }
+  [data-theme='arise'] #lsBody .ls-stage { grid-area: 1 / 2; margin-top: -8px; }
+  [data-theme='arise'] #lsBody .ls-when:empty ~ .ls-stage { grid-area: 1 / 2 / 2 / 4; margin-top: -8px; }
 }
