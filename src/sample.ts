@@ -52,7 +52,7 @@ export async function fill(): Promise<void> {
   S.addItem({ title: 'Harbour hackathon', area: 'event', day: key(9), next: 'Find two people for the team' });
   S.addItem({ title: 'Abstract for the touch paper', area: 'research', stage: 'doing', day: key(16) });
   S.addItem({ title: 'Maple hacker house, San Francisco', area: 'place', stage: 'waiting', day: key(5) });
-  S.addItem({ title: 'Acme data centre', area: 'trial', stage: 'yes', day: key(0), notes: 'Trying the monitor in one room for two weeks.' });
+  S.addItem({ title: 'Acme Library', area: 'trial', stage: 'yes', day: key(0), notes: 'Trying the booking page for two weeks.' });
   S.addItem({ title: 'Birch Hosting', area: 'trial', stage: 'waiting', day: key(-1) });
   S.addItem({ title: 'City art scholarship', area: 'apply', stage: 'no' });
   S.addDebt({ dir: 'owed', who: 'Leo', amount: 24, cur: 'GBP', what: 'Dinner', due: key(0) });
