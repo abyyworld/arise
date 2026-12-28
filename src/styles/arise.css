@@ -602,7 +602,7 @@
 [data-theme='arise'] .hist { padding: 11px 4px; border-radius: 0; border: 0; border-bottom: 1px solid var(--line); background: none; }
 [data-theme='arise'] .hist-list li:last-child .hist, [data-theme='arise'] .log-list li:last-child { border-bottom: 0; }
 @media (hover: hover) { [data-theme='arise'] .hist:hover { background: var(--card-2); } }
-[data-theme='arise'] .hist-date { font-size: 0.76rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+[data-theme='arise'] .hist-date { font-size: 0.86rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 [data-theme='arise'] .hist-name { font-weight: 500; }
 [data-theme='arise'] .hist-meta { color: var(--muted); font-size: 0.82rem; }
 [data-theme='arise'] .log-list li { padding: 11px 4px; border-radius: 0; border: 0; border-bottom: 1px solid var(--line); background: none; }
@@ -893,69 +893,15 @@
 [data-theme='arise'] .sd.today { background: transparent; box-shadow: inset 0 0 0 2px var(--text); }
 [data-theme='arise'] .share-msg h1 { font-size: 1.8rem; }
 
-/* ---------- the intro */
-
-[data-theme='arise'] #onboard { padding: calc(var(--safe-t) + 20px) 16px calc(var(--safe-b) + 24px); background: var(--bg); }
-[data-theme='arise'] .ob-panel.panel { max-width: 560px; padding: 8px 4px; border: 0; background: none; box-shadow: none; }
-@media (min-width: 640px) {
-  [data-theme='arise'] .ob-panel.panel { padding: 34px 32px; border: 1px solid var(--card-border); background: var(--card); box-shadow: var(--shadow-2); border-radius: 28px; }
-}
-[data-theme='arise'] .ob-body { gap: 12px; }
-[data-theme='arise'] h1.ob-hero { font-size: 2.8rem; letter-spacing: -0.04em; text-shadow: none; margin-top: 4px; }
-[data-theme='arise'] h1.ob-hero::before {
-  content: ''; display: block; width: 84px; height: 84px; margin: 0 auto 20px; border-radius: 24px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 84'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 49l19-20 19 20' stroke-width='7'/%3E%3Cpath d='M31 62l11-11.5L53 62' stroke-width='5.5' opacity='.6'/%3E%3C/g%3E%3C/svg%3E") center / 100% no-repeat, linear-gradient(160deg, #1d9c84, #0b5e50);
-  box-shadow: 0 10px 30px -10px rgba(15, 122, 104, 0.55);
-}
-[data-theme='arise'] .ob-hero.small { font-size: 1.9rem; letter-spacing: -0.03em; text-shadow: none; }
-/* The last step: a check, and the quests as a short list of cards. */
-[data-theme='arise'] h2.ob-hero.small::before {
-  content: ''; display: block; width: 68px; height: 68px; margin: 0 auto 18px; border-radius: 50%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 34px no-repeat, var(--accent);
-  box-shadow: 0 10px 28px -10px var(--accent); animation: pop-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
-}
-[data-theme='arise'][data-mode='dark'] h2.ob-hero.small::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%2306231d' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-@media (prefers-color-scheme: dark) {
-  [data-theme='arise']:not([data-mode='light']) h2.ob-hero.small::before {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%2306231d' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  }
-}
-[data-theme='arise'] .ob-body .changes { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 8px; }
-[data-theme='arise'] .ob-body .changes li { padding: 12px 16px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-border); color: var(--text-2); }
-[data-theme='arise'] .ob-body .changes li b { color: var(--text); }
-@media (min-width: 640px) { [data-theme='arise'] .ob-body .changes li { background: var(--fill); box-shadow: none; } }
-[data-theme='arise'] .ob-lead { font-size: 1.18rem; font-weight: 500; line-height: 1.4; color: var(--text-2); letter-spacing: -0.015em; }
-[data-theme='arise'] h1.ob-hero + .ob-lead { max-width: 22em; margin: 0 auto 6px; }
-.ob-points { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 10px; }
-.ob-points li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-border); }
-.ob-points .i { flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px; color: var(--accent); }
-.ob-points span { display: grid; gap: 2px; color: var(--text-2); font-size: 0.94rem; line-height: 1.4; }
-.ob-points b { color: var(--text); font-size: 1rem; }
-@media (min-width: 640px) { .ob-points li { background: var(--fill); box-shadow: none; } }
-[data-theme='arise'] .ob-conn, [data-theme='arise'] .ob-connect > .panel { padding: 14px 16px; border: 0; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-border); }
-@media (min-width: 640px) { [data-theme='arise'] .ob-conn, [data-theme='arise'] .ob-connect > .panel { background: var(--fill); box-shadow: none; } }
-[data-theme='arise'] .ob-conn p.small { font-size: 0.88rem; line-height: 1.45; }
-[data-theme='arise'] .ob-conn .code-box { font-size: 0.82rem; }
-[data-theme='arise'] .ob-later .i { color: var(--accent); }
-[data-theme='arise'] .ob-q { font-size: 1.75rem; letter-spacing: -0.03em; line-height: 1.15; }
-[data-theme='arise'] .ob-count { margin: 0 0 8px; }
-[data-theme='arise'] .ob-bar { height: 6px; margin-bottom: 22px; background: var(--track); }
-[data-theme='arise'] .ob-bar i { background: var(--accent); box-shadow: none; transition: width 0.4s cubic-bezier(0.3, 0.7, 0.4, 1); }
-[data-theme='arise'] .ob-actions { margin-top: 24px; }
-[data-theme='arise'] .ob-actions .btn.primary { min-height: 52px; max-width: none; }
-[data-theme='arise'] .ob-actions > span:first-child:empty { display: none; }
-
 /* ---------- app lock */
 
 [data-theme='arise'] #lock { background: var(--bg); }
-[data-theme='arise'] .lock-mark { font: 700 2.6rem/1 var(--font-display); letter-spacing: -0.04em; color: var(--text); text-shadow: none; }
+[data-theme='arise'] .lock-mark { font: 780 clamp(3.4rem, 17vw, 5.2rem)/1 var(--font-ui); letter-spacing: -0.05em; color: var(--text); text-shadow: none; }
 [data-theme='arise'] .lock-dots i { border: 0; box-shadow: inset 0 0 0 1.5px var(--text-2); }
 [data-theme='arise'] .lock-dots i.on { background: var(--text); box-shadow: none; }
-[data-theme='arise'] .lock-key { border: 0; background: var(--fill); font: 500 1.75rem/1 var(--font-num); color: var(--text); transition: background-color 0.1s; }
+[data-theme='arise'] .lock-key { border: 0; background: none; font: 640 1.95rem/1 var(--font-num); letter-spacing: -0.03em; color: var(--text); transition: background-color 0.1s; }
 [data-theme='arise'] .lock-key:active { background: var(--fill-2); box-shadow: none; }
-[data-theme='arise'] .lock-key.plain { background: transparent; font: 600 0.94rem/1 var(--font-ui); letter-spacing: 0; }
+[data-theme='arise'] .lock-key.plain { font: 550 1rem/1 var(--font-ui); letter-spacing: 0; }
 
 /* ---------- the iPhone app's status bar
    Its text follows the phone (light text in dark mode). When the look picked here is the other
