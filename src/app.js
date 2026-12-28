@@ -16,6 +16,7 @@ import * as GOALS from './goals-ui.js';
 import * as STUDY from './study.js';
 import { isStudyHash } from './lib/study';
 import { isPlanHash } from './lib/plans';
+import { isConnectHash } from './lib/link-device';
 import * as PLANUI from './plans-ui.js';
 import * as AI from './ai.js';
 import { forgetSent } from './ai-log'; // what was sent to an AI, on this device
@@ -2620,6 +2621,10 @@ window.addEventListener('hashchange', () => {
     else go('today');
     return;
   }
+  if (isConnectHash(location.hash)) {
+    openConnect(location.hash);
+    return;
+  }
   // A plan someone shared (plans-ui.js): on the Calendar, to answer it.
   if (isPlanHash(location.hash)) {
     const hash = location.hash;
@@ -2642,6 +2647,14 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+// The QR code on their other device (sync.ts, Connect your phone or laptop): Settings, at the
+// account, to say yes. The code leaves the address bar at once.
+function openConnect(hash) {
+  SYNC.takeConnect(hash);
+  go('settings');
+  SETTIDY.openPanel('accountPanel');
+  $('#accountPanel')?.scrollIntoView({ block: 'center' });
+}
 // A day's journal: #journal=2026-10-16 (a tapped notification opens one), or #journal for today's.
 const JOURNAL_HASH = /^journal(?:=(\d{4}-\d{2}-\d{2}))?$/;
 // Push to talk from outside (a phone Shortcut opens Arise at #talk): Today, listening in the box,
@@ -2734,13 +2747,15 @@ S.onSave(() => {
 const startStudy = isStudyHash(location.hash) && STUDY.takeLink(location.hash);
 // A plan someone shared, opened in this browser's Arise: the Calendar, with the plan to answer.
 const startPlan = isPlanHash(location.hash) ? location.hash : '';
+const startConnect = isConnectHash(location.hash) ? location.hash : '';
 const startView = startStudy ? 'study' : startPlan ? CAL.VIEW : location.hash.slice(1);
 const startJournal = JOURNAL_HASH.exec(startView);
 if (startJournal) LIFE.openJournal(startJournal[1] || S.todayKey());
 else go(startView === TALK_HASH ? 'today' : VIEWS[startView] ? startView : S.state.active ? 'workout' : 'today', { scroll: false });
 if (startView === TALK_HASH) talk();
 if (startPlan) PLANUI.takeLink(startPlan);
-if (SYS.needsOnboarding() && !S.state.sessions.length && !SYNC.hasAccount()) SYS.startOnboarding();
+if (startConnect) openConnect(startConnect);
+if (!startConnect && SYS.needsOnboarding() && !S.state.sessions.length && !SYNC.hasAccount()) SYS.startOnboarding();
 setInterval(tick, 250);
 
 N.initNative();

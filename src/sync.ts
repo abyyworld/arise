@@ -25,6 +25,10 @@ import { mustSignOut } from './lib/session-cut';
 import { esc, icon, openSheet, closeSheet, toast } from './ui.js';
 import * as GSI from './signin-google';
 import * as PK from './passkey';
+import * as LINK from './link-device';
+import * as LD from './lib/link-device';
+import { SITE_URL } from './lib/pages';
+import { renderSVG } from 'uqr';
 
 export const configured = A.configured;
 
@@ -141,6 +145,9 @@ export const status = {
   // Adding one: the password was right, the passkey's prompt is next.
   pkReady: null as null | { options: PK.AddOptions; name: string },
   // Signed in with Google or Microsoft, waiting for the Arise password (`fresh`: to make one).
+  // Connecting another device (link-device.ts): on the one signed in, and on the new one.
+  link: null as null | { step: 'password' | 'making' | 'sending' } | { step: 'code'; code: string } | { step: 'number'; name: string; number: string },
+  join: null as null | { step: 'type'; code?: string } | { step: 'number'; number: string },
   with: null as null | { p: A.Provider; user: A.User; fresh: boolean; forgot?: boolean },
 };
 
@@ -969,6 +976,183 @@ function withPanel(err: string, busy: boolean) {
     <div class="row">${w.fresh ? '' : '<button class="link small" data-act="sync-with-forgot">Forgot your Arise password?</button>'}<button class="link small" data-act="sync-with-cancel">Cancel</button></div></section>`;
 }
 
+// ---------- connect your phone or laptop (link-device.ts)
+
+let hosting: LINK.Host | null = null;
+let joining: LINK.Guest | null = null;
+const linkError = (err: unknown) => (err instanceof LINK.LinkError ? err.message : A.friendly(err));
+
+function stopLinking() {
+  void hosting?.stop();
+  joining?.stop();
+  hosting = joining = null;
+  status.link = status.join = null;
+}
+
+// Here, signed in: the code, then the other device's number to check.
+async function showLink(password = '') {
+  const user = status.user;
+  if (!user) return;
+  status.error = '';
+  if (!password && !A.canHandOver(user)) {
+    status.link = { step: 'password' };
+    return;
+  }
+  void hosting?.stop();
+  hosting = null;
+  status.link = { step: 'making' };
+  hooks.render();
+  let h: LINK.Host;
+  try {
+    h = await LINK.host(await A.readyHandOver(user, password));
+  } catch (err) {
+    status.link = { step: 'password' };
+    status.error = linkError(err);
+    return;
+  }
+  if (status.user?.uid !== user.uid || status.link?.step !== 'making') return void h.stop(); // signed out or closed meanwhile
+  hosting = h;
+  status.link = { step: 'code', code: h.code };
+  h.guest.then(
+    (g) => {
+      if (hosting !== h) return;
+      status.link = { step: 'number', ...g };
+      hooks.render();
+    },
+    (err) => endLink(h, err),
+  );
+}
+function endLink(h: LINK.Host, err?: unknown) {
+  if (hosting !== h) return;
+  hosting = null;
+  status.link = null;
+  void h.stop();
+  if (err) status.error = linkError(err);
+  hooks.render();
+}
+async function approveLink() {
+  const h = hosting;
+  if (!h || status.link?.step !== 'number') return;
+  const { name } = status.link;
+  status.link = { step: 'sending' };
+  hooks.render();
+  try {
+    await h.approve();
+    endLink(h);
+    toast(`${name} is connected.`);
+  } catch (err) {
+    endLink(h, err);
+  }
+}
+
+// On the new device: the code scanned or typed, then the number until the yes on the other one.
+async function joinWith(text: string) {
+  status.busy = true;
+  status.error = '';
+  hooks.render();
+  try {
+    await A.load(onUser);
+    await dropUnanswered();
+    if (A.currentUid()) throw new LINK.LinkError('This device is signed in already. Sign out first to connect it to another account.');
+    const g = await LINK.join(text);
+    joining = g;
+    status.join = { step: 'number', number: g.number };
+    void letIn(g);
+  } catch (err) {
+    status.error = linkError(err);
+  }
+  status.busy = false;
+  hooks.render();
+}
+async function letIn(g: LINK.Guest) {
+  try {
+    const a = await g.account;
+    if (joining !== g) return;
+    startDeciding();
+    const h = await holder(a.id);
+    // What's here would go into that account: say which one it is first.
+    if ((S.hasOwnData() || h.life) && !confirm(`Sign in as ${a.id}? What's in Arise on this device goes into that account.`)) {
+      doneDeciding();
+      joining = status.join = null;
+      hooks.render();
+      return;
+    }
+    status.busy = true;
+    const result = await A.signInWithHandover(a);
+    await g.finish();
+    joining = status.join = null;
+    await afterSignIn(result, h);
+  } catch (err) {
+    if (joining !== g && !deciding) return;
+    joining = null;
+    status.join = { step: 'type' };
+    status.error = linkError(err);
+    // Cut off partway: undone, as for a password (see submit).
+    if (deciding && A.currentUid()) {
+      await A.signOut().catch(() => {});
+      status.user = null;
+      status.locked = false;
+    }
+  }
+  doneDeciding();
+  status.busy = false;
+  hooks.render();
+}
+
+// The link in the QR code, opened on the new device (app.js). It still takes a tap here.
+export function takeConnect(hash: string) {
+  const code = LD.parseConnectHash(hash);
+  if (hasAccount()) return toast('This device is signed in already.');
+  status.join = { step: 'type', ...(code ? { code } : {}) };
+  status.error = code ? '' : "That code isn't complete. Scan it again.";
+}
+
+function linkPart(busy: boolean) {
+  const l = status.link;
+  if (!l) return '';
+  const cancel = '<button class="link small" data-act="sync-link-stop">Cancel</button>';
+  if (l.step === 'making' || l.step === 'sending') return `<div class="link-device" role="status"><p>${l.step === 'making' ? 'Making your code…' : 'Connecting. Keep Arise open on both.'}</p></div>`;
+  if (l.step === 'password') {
+    return `<form class="stack link-device" data-form="link"><p>Type your Arise password, so only you can connect a device.</p>
+      ${field('password', 'Password', 'password', 'required autocomplete="current-password"')}
+      <button class="btn primary small" type="submit" ${busy ? 'disabled' : ''}>Show the code</button><div class="row">${cancel}</div></form>`;
+  }
+  if (l.step === 'code') {
+    const qr = renderSVG(LD.connectLink(SITE_URL, l.code), { ecc: 'M', border: 2 });
+    return `<div class="link-device">
+      <p><b>Phone:</b> point its camera at this and open the link.</p>
+      <div class="qr" role="img" aria-label="QR code to connect your phone">${qr}</div>
+      <p><b>Laptop, or the Arise app:</b> on its sign-in screen choose Connect with a code, and type:</p>
+      <p class="code-box mono">${esc(l.code)}</p>
+      <p class="muted small" role="status">Waiting for your other device. The code works once, for 5 minutes. Don't show it to anyone.</p>
+      <div class="row">${cancel}</div></div>`;
+  }
+  if (l.step !== 'number') return '';
+  return `<div class="link-device"><p><b>${esc(l.name)}</b> wants to connect. Does it show this number?</p>
+    <p class="link-number" role="status">${esc(l.number)}</p>
+    <p class="muted small">If it shows another number, or none, choose No. It may be someone else's device.</p>
+    <div class="row"><button class="btn primary small" data-act="sync-link-yes">Yes, connect it</button><button class="btn ghost small" data-act="sync-link-stop">No</button></div></div>`;
+}
+
+function joinPanel(err: string, busy: boolean) {
+  const j = status.join!;
+  if (j.step === 'number') {
+    return `<section class="panel" id="accountPanel">${title}
+      <p>Does your other device show this number too? Then choose <b>Yes, connect it</b> there.</p>
+      <p class="link-number" role="status">${esc(j.number)}</p>
+      <p class="muted small">Waiting for your other device. Keep this open.</p>
+      <div class="row"><button class="link small" data-act="sync-join-stop">Cancel</button></div></section>`;
+  }
+  return `<section class="panel" id="accountPanel">${title}
+    <p>${j.code ? 'Connect this device to the account on your other device? Only go on if you just scanned the code from your own screen.' : 'On the device where you\'re signed in, open Settings, Account, and choose <b>Connect your phone or laptop</b>. Then type the code it shows.'}</p>
+    <form class="stack" data-form="join">
+      ${field('code', 'Code', 'text', `required autocomplete="off" placeholder="XXXX-XXXX-XXXX" value="${esc(j.code || '')}"`)}
+      ${err}
+      <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : 'Connect this device'}</button>
+    </form>
+    <div class="row"><button class="link small" data-act="sync-join-stop">Sign in with a password instead</button></div></section>`;
+}
+
 // ---------- passkeys (account.ts and passkey.ts: signing in without typing the password)
 
 export const passkeys = () => PK.available(native());
@@ -1129,6 +1313,7 @@ async function sendFirst({ clear, force = false }: { clear: boolean; force?: boo
 // Signs this device out; `clear` also removes the data here (the life log first: if it can't go,
 // this throws and nothing else changes).
 async function signOutHere(clear: boolean) {
+  stopLinking();
   if (clear) {
     // The life log first: if it can't go, nothing else does, and the Player is told.
     await LIFE.eraseHere();
@@ -1507,6 +1692,8 @@ export function panel(): string {
       ${pendingAlert()}
       <p class="muted small">${status.busy ? 'Syncing…' : `Last synced: ${ago(readMeta().at)}.`}</p>
       ${err}
+      ${linkPart(status.busy)}
+      ${status.link ? '' : '<div class="row"><button class="btn primary small" data-act="sync-link-show">Connect your phone or laptop</button></div>'}
       <div class="row">
         <button class="btn ghost small" data-act="sync-now" ${status.busy ? 'disabled' : ''}>Sync now</button>
         <button class="btn ghost small" data-act="sync-out">Sign out</button>
@@ -1534,6 +1721,7 @@ export function panel(): string {
     </section>`;
   }
 
+  if (status.join) return joinPanel(err, busy);
   const f = status.form;
   if (f === 'reset') {
     return `<section class="panel" id="accountPanel">${title}
@@ -1597,6 +1785,7 @@ export function panel(): string {
     <div class="row">
       <button class="link small" data-act="sync-form" data-v="up">New here? Create an account</button>
       <button class="link small" data-act="sync-form" data-v="recover">Forgot password?</button>
+      <button class="link small" data-act="sync-join">Connect with a code</button>
     </div></section>`;
 }
 
@@ -1662,6 +1851,21 @@ export async function handleAction(act: string, el?: HTMLElement): Promise<boole
       }
       case 'sync-with-cancel':
         await cancelWith();
+        break;
+      case 'sync-link-show':
+        await showLink();
+        break;
+      case 'sync-link-yes':
+        await approveLink();
+        break;
+      case 'sync-link-stop':
+      case 'sync-join-stop':
+        stopLinking();
+        status.error = '';
+        break;
+      case 'sync-join':
+        status.join = { step: 'type' };
+        status.error = '';
         break;
       case 'sync-with-new':
         await cancelWith();
@@ -1790,6 +1994,11 @@ document.addEventListener('submit', (e) => {
 // What the account forms do (kept apart from the page so it can be tested on its own).
 export async function submit(kind: string, values: Values) {
   if (kind === 'with') return finishWith(values);
+  if (kind === 'join') return joinWith(values.code ?? '');
+  if (kind === 'link') {
+    await showLink(values.password ?? '');
+    return hooks.render();
+  }
   const v = (name: string) => values[name] ?? '';
   status.busy = true;
   status.error = '';

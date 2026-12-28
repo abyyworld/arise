@@ -303,7 +303,46 @@ async function createKeys(user: User, master: C.Master, dataKey?: CryptoKey, { b
 // Keep a copy of the data key on this device that can be used but never read out.
 async function keep(user: User, keys: Keys, master: C.Master) {
   const key = await C.unwrapKey(keys.byPassword, master.kek, user.uid);
+  recent = { uid: user.uid, master, at: Date.now() };
   await K.saveKey({ uid: user.uid, id: user.id, key });
+}
+
+// ---------- connecting another device (link-device.ts)
+//
+// The key this device keeps can't be read out (lib/keystore.ts), so handing the account to another
+// device takes the password: just typed (kept in memory only, for ten minutes, so the phone can
+// follow right after signing in), or typed again.
+const RECENT = 10 * 60_000;
+let recent: { uid: string; master: C.Master; at: number } | null = null;
+export interface Handover {
+  uid: string;
+  user: User;
+  master: C.Master;
+}
+export const canHandOver = (user: User) => !!recent && recent.uid === user.uid && Date.now() - recent.at < RECENT;
+export async function readyHandOver(user: User, password = ''): Promise<Handover> {
+  if (!password && canHandOver(user)) return { uid: user.uid, user, master: recent!.master };
+  const master = await C.deriveMaster(password, user.id);
+  const keys = await readKeys(user.uid);
+  if (!keys) throw new AccountError('state', 'Sign in again first.');
+  await C.unwrapKey(keys.byPassword, master.kek, user.uid); // a wrong password throws 'wrong-key'
+  return { uid: user.uid, user, master };
+}
+// Only once the person said yes: the login's value and the data key, sealed right away.
+export async function handOver({ user, master }: Handover) {
+  const keys = await readKeys(user.uid);
+  if (!keys || auth?.currentUser?.uid !== user.uid) throw new AccountError('state', 'Sign in again first.');
+  const dk = await C.unwrapKey(keys.byPassword, master.kek, user.uid, { extractable: true });
+  return { id: user.id, email: user.email, uid: user.uid, auth: master.auth, key: await C.rawKey(dk) };
+}
+// On the new device.
+export async function signInWithHandover(a: { email: string; uid: string; auth: string; key: string }): Promise<Result> {
+  const key = await C.keyFromRaw(a.key);
+  const cred = await fb!.signInWithEmailAndPassword(auth!, a.email, a.auth);
+  const user = userOf(cred.user);
+  if (user.uid !== a.uid) throw new AccountError('state', 'That was for another account. Try again with a new code.');
+  await K.saveKey({ uid: user.uid, id: user.id, key });
+  return { user };
 }
 
 export const deviceKey = async (uid: string) => (await K.loadKey(uid))?.key ?? null;
@@ -912,6 +951,7 @@ export async function signOutEverywhere(user: User, password: string, { keepThis
 }
 
 export async function signOut() {
+  recent = null;
   repairing = null;
   passkeyPending = adding = null;
   await K.forgetKey();

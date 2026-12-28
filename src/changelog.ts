@@ -11,6 +11,7 @@ export const CHANGES: { version: string; notes: string[] }[] = [
       'Each one keeps where it stands, the next step, a link and notes. With a date, Arise reminds you 7, 3 and 1 days before and on the day, once reminders are on.',
       'Add from a file: pick your notes or a spreadsheet and see what Arise found before anything is added. It leaves out what\'s past, what you already have, and anything that looks private.',
       'Or let Arise look at a file on your GitHub every day. New finds wait for you to keep or drop.',
+      'Connect your phone or laptop: scan a code on the device where you\'re signed in, check the number, and the other one is in with nothing typed. In Settings, Account.',
       'Signing in with Google now says which password it wants, and has a way on if you forgot it.',
     ],
   },
