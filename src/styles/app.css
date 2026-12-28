@@ -1292,5 +1292,5 @@ body.locked { overflow: hidden; }
 .field .pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 0; margin: 0; padding: 8px; }
 
 /* A new version, on a device that asks first: two buttons instead of one. */
-.update-chip.offer { cursor: default; }
+.update-chip.offer { cursor: default; width: max-content; max-width: calc(100vw - 24px); white-space: nowrap; }
 .update-chip.offer button { min-height: 40px; margin: -8px 0; padding: 0 6px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
