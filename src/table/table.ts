@@ -261,7 +261,7 @@ function aim() {
   if (say) {
     const range = document.createRange();
     range.selectNodeContents(say.lastElementChild!.firstChild ? say.lastElementChild! : say);
-    big.style.height = [...range.getClientRects()].some((r) => r.right > W - big.offsetWidth - 8 && r.bottom > act.getBoundingClientRect().top - 50) ? '66px' : '';
+    big.style.height = [...(range.getClientRects?.() ?? [])].some((r) => r.right > W - big.offsetWidth - 8 && r.bottom > act.getBoundingClientRect().top - 50) ? '66px' : '';
   } else big.style.height = '';
   const rw = (L.rect[2] - L.rect[0]) * unit, rh = (L.rect[3] - L.rect[1]) * unit, bw = big.offsetWidth, bh = big.offsetHeight;
   const below = act.getBoundingClientRect().bottom - $('tableTop')!.getBoundingClientRect().top, topAt = wide ? below + 34 : below - bh + 8;

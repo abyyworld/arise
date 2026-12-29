@@ -85,4 +85,7 @@ Each screen opens with one sentence that says how things are, then the thing its
 - **Days is painted, not a live land.** The land of 1.43 moved in depth and looked like another app next to Today. Now each day is one painted ridge that stands at its distance. Walking back moves them, the marks and the tap on a ridge work as before, and it's one drawing program instead of two.
 - **Settings has a small one**, and Coach a smaller one once there are words in the chat. What people come for has to be close.
 - **One canvas for all of them**, moved from page to page, so there's never more than one on the graphics chip. A page gets painted in small steps after its words are up.
-- **Not done:** first run and signing in stay on plain paper.
+- **The page itself stays in sight.** Two reviews found the Calendar's month pushed off a laptop's first screen and small phones showing only the picture. So the pictures got shorter with the window, Do first stands beside the month again, and Days doesn't say the same sentences twice.
+- **Fewer, rounder hills on a phone.** All fourteen ridges squeezed into a phone stood up like cliffs. It shows about seven, softer, with next to nothing on the far ones.
+- **Nothing lies on anything.** On the owner's laptop the blue drawing on Today lay over what comes after the list, because the page made room before the drawing had its size. It makes room after now, and again whenever the words, the list or the window change.
+- **Not done:** first run and signing in stay on plain paper. On a wide laptop the list's rows still end before the right edge, as they did, because long lines are hard to follow.

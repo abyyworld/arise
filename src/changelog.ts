@@ -12,6 +12,7 @@ export const CHANGES: { version: string; notes: string[] }[] = [
       'Days is still your own two weeks, painted as hills. Hours where a lot happened are higher and warmer, quiet ones are green, and what\'s still to come today is only a pencil drawing. Walk back through the days as before.',
       'Me is your chair by the lamp, Coach is a table with two cups, and Settings is a small one with a key on its peg.',
       'Scroll and the paint lifts off into the paper, on every page. Nothing moves when you don\'t.',
+      'On a laptop, the small blue drawing on Today no longer lies over what comes after the list, and what scrolls up under the menu fades out instead of being cut through its letters.',
       'With less motion on, the pictures stand still. The System look is the same as before.',
     ],
   },

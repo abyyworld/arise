@@ -92,6 +92,7 @@
 
 /* The flat pictures (table/flat.ts, and Days' own from land/land.ts). */
 .scene-stage .land { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-theme='arise'] #app .days-top .scene[data-paint='no'] .first-do button:not(.first-go) { padding: 0 14px; border-radius: 3px; background: var(--bg); color: var(--text); } /* the grey hills come up behind it */
 .scene-flat { position: absolute; right: 0; bottom: 0; width: 100%; height: 200px; overflow: visible; }
 .scene:is([data-scene='list'], [data-scene='me'], [data-scene='coach'], [data-scene='settings'])[data-paint='no'] .scene-stage { background: #c3d3c6; }
 .scene[data-scene='calendar'][data-paint='no'] .scene-stage { background: #bcdbe3; }

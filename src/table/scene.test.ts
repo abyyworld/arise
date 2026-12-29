@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LayerSpec, Painted, Shown } from './engine';
 import { OBJECT, shelved, shelfWords } from './objects';
+import { FURNITURE } from './room';
 import type { At, Scene } from './scene';
 
 const did = vi.hoisted(() => ({ painted: [] as string[], live: new Set<object>(), shows: 0, last: [] as { name: string; paint: number }[], looks: [] as string[], worn: '', wore: [] as string[], tall: 3000, during: null as (() => void) | null, freed: 0, on: 0, can: true }));
@@ -115,6 +116,15 @@ describe('the rooms of Me, Coach and Settings', () => {
         }
       }
     }
+  });
+  it('keep the lamp under the bar and the hills under the words in a short laptop window', async () => {
+    const chair = (await import('./chair')).default, short = wide({ H: 430, A: 1470 / 430, W: 1470, unit: 215, y: (px) => 1 - (2 * px) / 430 });
+    const lamp = chair.compose(short, null).layers.find((l) => l.o === FURNITURE.lamp)!;
+    expect(((1 - lamp.rect[3]) * 430) / 2).toBeGreaterThan(70); // the bar is 76 px, and the rect has a little air
+    const hills = (await import('../land/ridges')).default, days = { hours: Array.from({ length: 336 }, (_, i) => (i % 3 ? 0.6 : 0.2)), now: 24, from: 5, to: 24, end: '2026-10-16', today: false };
+    const place = wide({ W: 1470, H: 538, A: 1470 / 538, unit: 269, words: 360, y: (px: number) => 1 - (2 * px) / 538 });
+    const top = (words: number) => (hills.compose({ ...place, words }, days).env.uHor as number[])[0];
+    expect(top(360)).toBeLessThan(top(200)); // lower where the words come further down
   });
   it('light the lamp in the evening only', async () => {
     const chair = (await import('./chair')).default, lamp = (hour: number, night: boolean) => (chair.compose(wide({ hour, night }), null).env.uLampC as number[])[0];
@@ -326,6 +336,24 @@ describe('Today under its picture', () => {
     await new Promise((r) => setTimeout(r, 50));
     const under = parseFloat(app.style.getPropertyValue('--under')), tall = parseFloat(app.style.getPropertyValue('--tall'));
     expect(tall + under).toBeGreaterThan(440 + 100); // the drawing is about 200 px tall
+    leave();
+  });
+  it('is painted again at the new size when the window changed just before Today was drawn again', async () => {
+    vi.resetModules();
+    Object.assign(did, { painted: [], during: null, can: true });
+    const size = { w: 1440, h: 900 };
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.w);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => size.h);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 300, 300));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    document.body.innerHTML = '<div id="app"><section class="table" id="first"><div id="tableTop"><p>12:00</p><div class="table-now"><h1>Soup</h1></div><div class="first-do"></div><canvas id="tableBig"></canvas></div><div id="tableStage"></div><section id="tableList"></section></section></div>';
+    const { mount, leave } = await import('./table'), model = { things: [{ id: 'a', title: 'Soup', object: OBJECT.books, hue: 0.6, done: false, today: true }], next: 'a' } as never;
+    mount(model);
+    const paint = () => document.querySelector<HTMLCanvasElement>('#tableStage canvas')!;
+    await vi.waitFor(() => expect(paint().width).toBe(1440), { timeout: 3000, interval: 5 });
+    [size.w, size.h] = [390, 844];
+    mount(model); // before the window said it changed
+    await vi.waitFor(() => expect([paint().width, paint().height]).toEqual([390, 844]), { timeout: 3000, interval: 5 });
     leave();
   });
 });

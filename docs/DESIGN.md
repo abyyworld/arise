@@ -36,15 +36,16 @@ off: the same title, the same button and the same blue drawing are now the top o
 | Days | The last two weeks as hills | Every ridge is a day, higher and warmer where more happened. Hours still to come are only drawn |
 | Me | Your chair, the lamp and the plant | The light, and the lamp in the evening |
 | Coach | The table with two cups, an empty chair across from you | The same |
-| Settings | A key, a bag and an umbrella on their pegs | The same. A small one, so the settings are close |
+| Settings | A key, a bag and an umbrella on their pegs, and a hat on a laptop | The same. A small one, so the settings are close |
 
-1. **The page comes first.** The picture stands behind the page's own title, never above it, and the first real thing under it shows without scrolling on a phone and a laptop.
+1. **The page comes first.** The picture stands behind the page's own title, never above it, and the first real thing under it shows without scrolling on a phone and a laptop. A shorter window gets a shorter picture and smaller words, so no words lie on a hill, a floor or a cloth.
 2. **The words are there before the picture.** It's painted once they're on the page, and never holds back a tap.
-3. **One move.** Scrolling takes the paint off, then the drawing. Nothing else moves, and nothing is drawn at rest.
+3. **One move.** Scrolling takes the paint off, then the drawing. Nothing else moves, and nothing is drawn at rest. It always ends on clean paper: a short page makes the whole trip in the scrolling it has, and one with next to none keeps its painting.
 4. **Once.** The paint goes on the first time a page is opened. After that it's there, also when the page is drawn again.
 5. **The words stay easy to read**, 4.5 to 1 at every hour. When it's night in the picture and the page is light, the paint waits until the words have scrolled away.
 6. **Blue and yellow keep their one meaning**, so nothing else in a picture is given them on purpose: no yellow cards, no yellow coat on a peg.
-7. **One picture at a time** on the graphics chip, given back when a page without one opens.
+7. **Soft under the bar.** On a laptop, what scrolls up under the menu fades out (`#tabs::after` in `first.css`), so no title is cut through its letters.
+8. **One picture at a time** on the graphics chip, given back when a page without one opens.
 
 To add one: the top of `src/table/scene.ts` says how.
 
