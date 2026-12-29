@@ -24,7 +24,7 @@ const FLOOR = `
 
 function compose(at: At): Plan {
   const { W, H, unit, A, wide, y } = at, cz = 4, cy = 1.0;
-  const tall = wide ? clamp(H * 0.62, 240, 330) : clamp(Math.min(W * 0.5, (H - 66 - at.words) / 1.2), 84, 214); // the chair on the page, px: on a phone it stands under the words
+  const tall = wide ? clamp(Math.min(H * 0.62, (H - 62 - 86) / 1.2), 200, 330) : clamp(Math.min(W * 0.5, (H - 66 - at.words) / 1.2), 84, 214); // the chair on the page, px: the lamp clears the bar, and on a phone it stands under the words
   const f = (tall * cz) / unit, sh = y(H - (wide ? 62 : 58)) + (cy * f) / cz, world = (px: number) => ((px / unit - A) * cz) / f, cam = [cy, cz, f, sh] as const;
   const middle = world(wide ? W * 0.72 : W * 0.56), gap = wide ? 0.62 : 0.47, b = big(wide ? 0.74 : 0.62);
   const put: Put[] = [

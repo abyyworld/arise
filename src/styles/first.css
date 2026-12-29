@@ -73,6 +73,10 @@
   [data-theme='arise'] #tabs, [data-theme='arise'][data-bg] #tabs, [data-theme='arise'] body[data-view='workout'] #tabs {
     top: 0; bottom: auto; width: auto; flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 12px; padding: 14px calc(var(--edge) - 10px) 12px var(--edge); border: 0;
   }
+  /* What scrolls under the bar fades out, not cut through its letters. At the top of the page the
+     picture still starts sharp. */
+  [data-theme='arise'] #tabs::after { content: ''; position: absolute; inset: 100% 0 auto; height: 26px; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+  @supports (animation-timeline: scroll()) { [data-theme='arise'] #tabs::after { animation: bar-soft linear both; animation-timeline: scroll(root); animation-range: 0 48px; } }
   [data-theme='arise'] #tabs .brand { margin: 0 auto 0 0; display: block; }
   [data-theme='arise'] .brand-mark { font: 600 1.25rem/1 var(--font-ui); letter-spacing: -0.02em; }
   [data-theme='arise'] .brand-mark .i, [data-theme='arise'] .brand-sub { display: none; }
@@ -162,3 +166,4 @@
 
 @media (prefers-reduced-motion: reduce) { .land, .first-marks, .first-do button { transition: none; } .first-marks.arrive * { animation: none !important; } }
 [data-motion='less'] :is(.land, .first-marks, .first-do button) { transition: none; }
+@keyframes bar-soft { from { opacity: 0; } }

@@ -147,7 +147,7 @@ const spot = (day: number, u: number): [number, number] => {
 function compose(a: At, model: Days): Plan {
   m = model;
   const { H, A, wide, y, night } = a, phone = a.W < 700, { days, lines, high } = landOf(model, phone ? 12 : 2);
-  const words = wide ? H * 0.46 : a.words + 14, size = Math.min(wide ? 210 : phone ? 92 : 128, (H - words) * (phone ? 0.3 : 0.34)); // how tall the tallest day is, px
+  const words = wide ? Math.max(H * 0.46, a.words - 40) : a.words + 14, size = Math.min(wide ? 210 : phone ? 92 : 128, (H - words) * (phone ? 0.3 : 0.34)); // how tall the tallest day is, px
   L = { yFoot: y(H - (wide ? 122 : Math.min(112, (H - words) * 0.44))), ySky: y(words + size * 0.82), tall: (2 * size) / H / high, A, apart: phone ? 1.7 : 1 };
   const { yFoot, ySky, tall } = L, big = (phone ? 25 : 34) / (H / 2);
   const l = lightAt(a.hour), low = l.uSkyL, blue = night ? [0.2, 0.3, 0.46] : [0.56, 0.68, 0.82], S = wide ? 0.8 : 0.66, dim = night ? 0.45 : 1;

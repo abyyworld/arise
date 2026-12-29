@@ -67,14 +67,28 @@
   .scene[data-scene='days'] { height: 78svh; min-height: 480px; padding-top: calc(76px + 34px); margin-bottom: 34px; }
   .days-top .scene-words { max-width: min(56vw, 800px); }
   .days-top .first-why { min-height: 2.7em; }
-  .scene[data-scene='me'] { height: 62svh; min-height: 430px; padding-bottom: 0; margin-bottom: 40px; }
+  .scene[data-scene='me'] { min-height: max(62svh, 430px); padding-bottom: 118px; margin-bottom: 40px; }
   .scene[data-scene='me'] .scene-words { max-width: min(46vw, 640px); }
-  .scene[data-scene='coach'] { height: 56svh; min-height: 400px; padding-top: calc(76px + 18px); padding-bottom: 0; margin-bottom: 30px; }
-  .scene[data-scene='coach']:not(:has(.coach-say)) { height: 340px; min-height: 0; padding-bottom: 0; }
+  .scene[data-scene='coach'] { min-height: max(56svh, 400px); padding-top: calc(76px + 18px); padding-bottom: 146px; margin-bottom: 30px; }
+  .scene[data-scene='coach']:not(:has(.coach-say)) { min-height: 340px; }
   .scene[data-scene='coach'] .coach-say { max-width: 9em; margin-top: 26px; }
   .scene[data-scene='settings'] { height: 396px; padding-top: calc(76px + 70px); padding-bottom: 0; margin-bottom: 36px; }
   [data-theme='arise'] #app:has(> .scene[data-scene='settings'][data-paint='live']) { min-height: calc(100svh + 260px); }
 }
+/* A laptop's window is often short: smaller words, higher up, so none lie on the hills, the floor or
+   the cloth. */
+@media (min-width: 960px) and (max-height: 799px) {
+  .scene { padding-top: calc(76px + 16px); }
+  .scene[data-scene='list'] { padding-top: 150px; }
+  .scene[data-scene='days'] { padding-top: calc(76px + 12px); }
+  [data-theme='arise'] #app .days-top .first-title { font-size: 84px; }
+  .days-top .first-why { margin-top: 8px; }
+  .days-top .first-do { margin-top: 8px; }
+  [data-theme='arise'] #app .scene .me-say { font-size: clamp(2.4rem, 4.3vw, 3.9rem); }
+  .scene[data-scene='coach'] { padding-top: calc(76px + 8px); }
+  [data-theme='arise'] #app .scene .coach-say { max-width: min(50vw, 13em); margin-top: 10px; font-size: clamp(2.4rem, 4vw, 3.6rem); }
+}
+@media (max-width: 359px) { [data-theme='arise'] #app .scene[data-scene='calendar'] .first-do { gap: 0; } [data-theme='arise'] #app .scene[data-scene='calendar'] .first-do button { padding: 0 0 0 10px; font-size: 0.95rem; } [data-theme='arise'] #app .scene[data-scene='calendar'] .first-do .first-go { padding: 0 14px; } }
 
 /* The flat pictures (table/flat.ts, and Days' own from land/land.ts). */
 .scene-stage .land { position: absolute; inset: 0; width: 100%; height: 100%; }

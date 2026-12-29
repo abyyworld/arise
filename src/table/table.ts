@@ -5,8 +5,9 @@
 // draws the words, the list and the buttons; this only paints, and moves what's painted.
 //
 // Nothing is drawn at rest, while the tab is hidden, or after Today is left (everything is given
-// back then; the canvas itself is shared with the other pages, studio.ts). With less motion it's the finished picture with the list under it, standing still.
-// Where the device can't paint, a flat picture (plain.ts).
+// back then; the canvas itself is shared with the other pages, studio.ts). With less motion it's the
+// finished picture with the list under it, standing still. Where the device can't paint, a flat
+// picture (plain.ts).
 
 import type { Brush, Layer, LayerSpec, Shown, Uniforms } from './engine';
 import { ALONE, BRUSH, broad, card, clamp, DAY, DOTS, dress as dressed, HALF_W, hourNow, mix, NIGHT, pageDark, pencil as pencilled, SMALL, smooth, steps, still, TOP, TURN, WIDE } from './hand';
@@ -178,6 +179,7 @@ async function paint(all: boolean): Promise<void> {
     whole = false;
     return;
   }
+  if (all) size = sizeOf(fr.W, fr.H);
   const fresh: Layer[] = [];
   const give = () => fresh.forEach((L) => painter === P && painter.drop(L));
   for (const L of specs(fr, slots)) {
@@ -476,6 +478,7 @@ export function goTo(where: 'list' | 'top') {
 }
 
 let listening = false;
+let watch: ResizeObserver | null = null;
 function listen() {
   if (listening) return;
   listening = true;
@@ -517,7 +520,19 @@ function listen() {
       way = NOWHERE;
     }
   });
-  let soon: ReturnType<typeof setTimeout> | undefined;
+  // The words or the list got longer or shorter by themselves (their font came, bigger letters).
+  if (typeof ResizeObserver !== 'undefined')
+    watch = new ResizeObserver(() => {
+      clearTimeout(grown);
+      grown = setTimeout(() => {
+        if (!here() || !F) return;
+        aim();
+        measure();
+        drawAll();
+        ask();
+      }, 80);
+    });
+  let soon: ReturnType<typeof setTimeout> | undefined, grown: ReturnType<typeof setTimeout> | undefined;
   window.addEventListener('resize', () => {
     clearTimeout(soon);
     soon = setTimeout(() => here() && resized(), 180);
@@ -542,7 +557,13 @@ function listen() {
 // ---------- on and off the page
 
 const writeHeight = () => ($('captureCard')?.classList.contains('open') ? 54 : ($('captureCard')?.offsetHeight ?? 54));
-let size = '';
+let size = ''; // what it's painted for, or being painted for
+const sizeOf = (w: number, h: number) => `${w}x${h}`;
+// The page has another size than the picture. (A phone's keyboard coming up isn't a new size.)
+function outgrown(stage: HTMLElement) {
+  const { clientWidth: w, clientHeight: h } = stage;
+  return sizeOf(w, h) !== size && !(document.activeElement?.closest?.('.capture') && size.startsWith(`${w}x`));
+}
 function resized() {
   const stage = $('tableStage');
   if (!stage) return;
@@ -550,12 +571,9 @@ function resized() {
     snap = true;
     settled();
   }
-  const now = `${stage.clientWidth}x${stage.clientHeight}`;
-  // A phone's keyboard coming up isn't a new size of page.
-  if (document.activeElement?.closest?.('.capture') && now.startsWith(`${stage.clientWidth}x`) && size.startsWith(`${stage.clientWidth}x`)) return;
+  const other = outgrown(stage);
   measure();
-  if (now !== size) {
-    size = now;
+  if (other) {
     if (!face) slots = seat(slots, model.things.filter((x) => x.today), model.next, seats());
     void paint(true);
   }
@@ -666,10 +684,12 @@ export function mount(next: Model) {
   const fresh = document.body.dataset.tableOn !== '1';
   document.body.dataset.tableOn = '1';
   if (fresh) [snap, slots, face] = [true, {}, null];
-  size = `${stage.clientWidth}x${stage.clientHeight}`;
   settled();
   take(next);
   sit(stage, PAGE);
+  if ((F || whole) && outgrown(stage)) void paint(true); // the window changed just before Today was drawn again
+  watch?.disconnect();
+  for (const el of [document.querySelector('#tableTop .first-do'), document.querySelector('#tableTop .table-now'), $('tableList')]) if (el) watch?.observe(el);
   if (!snap) place();
   ask();
 }
@@ -690,6 +710,7 @@ export function leave() {
   document.body.classList.remove('at-table');
   job++;
   stop();
+  watch?.disconnect();
   cancelAnimationFrame(raf);
   clearTimeout(dry);
   moves.clear();

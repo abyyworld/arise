@@ -28,7 +28,7 @@ let end = '';
 
 // The first sentences of its journal, as many as read well at this size: fewer where the window is
 // short, so the hills and the journal both have room.
-export function short(text, most = window.innerWidth >= 700 ? 250 : window.innerHeight < 700 ? 100 : 170) {
+export function short(text, most = window.innerWidth >= 700 ? (window.innerHeight < 800 ? 170 : 250) : window.innerHeight < 700 ? 100 : 170) {
   if (text.length <= most) return text;
   let end = 0;
   for (const m of text.matchAll(/[.!?]+(?=\s|$)/g)) {
