@@ -98,6 +98,11 @@ function compose(): Frame | null {
     win = [-1.4, (A * 0.835 * 2.92) / f + 0.06, 3.6, -0.62];
   }
   const sill = ((0.03 - cy) * f) / (cz + 0.62) + sh, room = y(below) - sill, lowMoon = !wide && room > 0.42;
+  // On a phone with no low sky for it, the moon is beside the time, clear of its last letter; with no
+  // room there either, it's behind the curtain.
+  const time = top.firstElementChild as HTMLElement, said = document.createRange();
+  said.selectNodeContents(time);
+  const moonX = Math.max(W * 0.81, ...[...(said.getClientRects?.() ?? [])].map((r) => r.right + 0.045 * unit + 12)), moonAt = moonX + 0.045 * unit < W * 0.915 ? moonX / unit - A : A * 1.5;
   const lamp = lampOn(hour) ? [1.05, 0.62, 0.27].map((v) => v * (wide ? 1.05 : 0.72)) : [0, 0, 0];
   const env: Uniforms = {
     uCam: [cy, cz, f, sh],
@@ -105,7 +110,7 @@ function compose(): Frame | null {
     uAsp: A,
     uNight: night ? 1 : 0,
     uWide: wide ? 1 : 0,
-    uHor: [sill, wide ? 1 : clamp(room / 0.38, 0.45, 1.05), ...(wide ? [0.12, y(250)] : lowMoon ? [0.02, sill + 0.33] : [A * 0.62, y((top.firstElementChild as HTMLElement).offsetTop + 14)])],
+    uHor: [sill, wide ? 1 : clamp(room / 0.38, 0.45, 1.05), ...(wide ? [0.12, y(250)] : lowMoon ? [0.02, sill + 0.33] : [moonAt, y(time.offsetTop + 14)])],
     uMoonR: wide ? 0.075 : lowMoon ? 0.06 : 0.045,
     uLamp: wide ? [-0.35, 0.8, 0.75, 1] : [-0.42, 0.72, 0.55, 1],
     uLampC: lamp,
@@ -117,7 +122,7 @@ function compose(): Frame | null {
 type Spot = Place | 'jug' | 'lemons';
 const spots = ({ W, H, wide, fan }: Frame): Record<Spot, readonly [number, number]> =>
   wide
-    ? { front: [-0.03, 0], side: [0.46, 0.06], back: [Math.min(0.81, (W / H - 0.2) * 0.78), -0.36], near: [-0.52, -0.1], jug: [0.27, -0.36], lemons: [0.24, 0.22] }
+    ? { front: [-0.03, 0], side: [0.46, 0.06], back: [Math.min(0.87, (W / H - 0.2) * 0.78), -0.36], near: [-0.52, -0.1], jug: [0.27, -0.36], lemons: [0.24, 0.22] }
     : { front: [-0.13 * fan, 0.13], side: [0.185 * fan, 0.3], back: [0.17 * fan, -0.42], near: [0.12, 0.47], jug: [-0.21 * fan, -0.32], lemons: [0.03, 0.46] };
 
 function specs(fr: Frame, on: Slots): LayerSpec[] {
@@ -164,7 +169,7 @@ let job = 0;
 let whole = false; // the picture being painted is a new one, not only a thing moved
 
 async function paint(all: boolean): Promise<void> {
-  if (!P) return;
+  if (!P?.wear(LOOK)) return;
   all = all || whole || !F;
   whole = all;
   const mine = ++job, painter = P, old = F;
@@ -202,6 +207,7 @@ async function paint(all: boolean): Promise<void> {
   }
   arrive();
   aim();
+  measure(); // the next thing's own drawing has its size only now, and the page keeps room for it
   drawAll();
   ask();
   await paintSprites(mine);

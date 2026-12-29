@@ -4,6 +4,7 @@
 
 import type { Uniforms } from './engine';
 import { BRUSH, clamp, smooth } from './hand';
+import { lampOn } from './light';
 import { OBJECT } from './objects';
 import { big, furniture, FURNITURE, LAMP_HIGH, PATCH, plaster, type Put, roomEnv, standing, thingLayer, under, wallLayer } from './room';
 import type { At, Plan, Scene } from './scene';
@@ -23,7 +24,7 @@ const FLOOR = `
 
 function compose(at: At): Plan {
   const { W, H, unit, A, wide, y } = at, cz = 4, cy = 1.0;
-  const tall = wide ? clamp(H * 0.62, 240, 330) : clamp(W * 0.5, 168, 214); // the chair on the page, px
+  const tall = wide ? clamp(H * 0.62, 240, 330) : clamp(Math.min(W * 0.5, (H - 66 - at.words) / 1.2), 84, 214); // the chair on the page, px: on a phone it stands under the words
   const f = (tall * cz) / unit, sh = y(H - (wide ? 62 : 58)) + (cy * f) / cz, world = (px: number) => ((px / unit - A) * cz) / f, cam = [cy, cz, f, sh] as const;
   const middle = world(wide ? W * 0.72 : W * 0.56), gap = wide ? 0.62 : 0.47, b = big(wide ? 0.74 : 0.62);
   const put: Put[] = [
@@ -31,10 +32,11 @@ function compose(at: At): Plan {
     { o: FURNITURE.chair, at: [middle, 0, -0.42], half: 0.42, top: 1.1, leaves: [0.55, 0.96], comes: 0.7 },
     { o: OBJECT.plant, at: [middle - gap * 1.04, 0.12, 0.3], half: 0.26, top: 0.62, brush: BRUSH[3], leaves: [0.42, 0.86], comes: 0.9 },
   ];
-  const env: Uniforms = { ...roomEnv(at, cam, WALL_Z, middle), ...standing(put) };
+  const lit = lampOn(at.hour);
+  const env: Uniforms = { ...roomEnv(at, cam, WALL_Z, middle), ...standing(lit ? put.slice(1) : put) }; // (lit, its own shade doesn't hold its light back)
   env.uPatch = [middle - (wide ? 0.25 : 0.05), 0.36, wide ? 0.86 : 0.52, under(at, cam, WALL_Z, 0.36, wide ? 1.15 : 0.98)];
   env.uLamp = [put[0].at[0], LAMP_HIGH, put[0].at[1], 1];
-  env.uLampC = (env.uLampC as number[]).map((v) => v * (wide ? 1.5 : 2));
+  env.uLampC = (env.uLampC as number[]).map((v) => v * (wide ? 2.6 : 2.4));
   const wall = sh + ((0.09 - cy) * f) / (cz - WALL_Z), X = A * 1.12;
   return {
     env,

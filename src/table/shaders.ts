@@ -176,7 +176,7 @@ export const THING = `  /* things on the table */
 // The one in yellow, from behind: now. On the Calendar's road and on today's ridge.
 export const WALKER = `  if(uKind==9){ /* the one in yellow, from behind: now */
     vec2 z=vec2(s.x+.02*sin(s.y*9.),s.y);float sx=sign(uSun.x),a=0.,id=0.;vec3 al=vec3(0);vec2 dir=vec2(0,1);float l=smoothstep(-.16,.16,z.x*sx)*.5+.62;
-    if(z.y>.0&&z.y<.34&&(abs(z.x+.062)<.04||(abs(z.x-.06)<.04&&z.y>.045))){al=S(40,58,92);id=2.;a=1.;}
+    if(z.y>.0&&z.y<.34&&(abs(z.x+.062)<.04||(abs(z.x-.06)<.04&&z.y>.045))){al=mix(S(40,58,92),S(104,126,168),uNight);id=2.;a=1.;}
     float w=mix(.215,.115,smoothstep(.24,.72,z.y));if(z.y>.24&&z.y<.74&&abs(z.x)<w-.09*smoothstep(.66,.74,z.y)){al=S(255,196,46);id=3.;a=1.;dir=vec2(.1,1);if(abs(z.x+.03)<.07&&z.y>.36&&z.y<.6){al=S(188,64,48);id=5.;}}
     float arm=abs(z.x)-mix(.225,.125,smoothstep(.36,.7,z.y));if(z.y>.36&&z.y<.7&&abs(arm)<.035){al=S(250,184,36);id=4.;a=1.;}
     vec2 e=(z-vec2(0,.83))/vec2(.092,.115);if(dot(e,e)<1.){al=S(84,52,40);id=6.;a=1.;dir=vec2(1,.2);}

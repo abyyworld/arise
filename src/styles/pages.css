@@ -90,7 +90,6 @@
 
 @media (min-width: 960px) { [data-theme='arise'] #app .days-cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 [data-theme='arise'] #app .days-read .life-panes { margin: 0 0 22px; }
-[data-theme='arise'] #app #lifeDay.said .journal-intro { display: none; }
 [data-theme='arise'] #app .journal-intro { font: 400 clamp(1.2rem, 1.6vw, 1.4rem)/1.5 var(--font-ui); letter-spacing: -0.01em; }
 [data-theme='arise'] #app .journal-part { padding-top: 0; margin-top: 18px; border-top: 0; }
 [data-theme='arise'] #app .journal-part-name { padding-bottom: 8px; border-bottom: var(--rule); font: var(--t-aside); font-variation-settings: var(--slant); letter-spacing: -0.005em; color: var(--text); }
@@ -163,6 +162,7 @@
 [data-theme='arise'] .cal-cell .cal-dots .dot { width: 5px; height: 5px; }
 @media (min-width: 900px) {
   [data-theme='arise'] body[data-view='calendar'] #app .cols { grid-template-columns: minmax(0, 2.7fr) minmax(280px, 1fr); gap: 0 56px; }
+  [data-theme='arise'] #app .cal-lone:not(:has(#calFirst li)) { grid-template-columns: minmax(0, 1fr); }
   [data-theme='arise'] .cal-month-grid .cal-name { text-align: left; padding-left: 8px; }
   [data-theme='arise'] .cal-month-grid .cal-cell { min-height: 128px; padding: 8px 0 10px; }
   [data-theme='arise'] .cal-month-grid .cal-cell .cal-num { width: auto; min-width: 30px; height: 30px; margin-left: 8px; justify-self: start; align-self: flex-start; place-items: center start; }

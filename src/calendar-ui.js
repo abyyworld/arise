@@ -492,14 +492,32 @@ function listHTML(items) {
 // ---------- the screen
 
 // What to do by a day, the soonest first (src/deadlines.ts).
+// On a wide page they stand at the top of the right column, so the month begins right under the
+// picture: two of them there, so the day's own list isn't far.
 let allFirst = false;
+const WIDE = '(min-width: 900px)'; // two columns (styles/pages.css)
+const beside = () => !isSystem() && !!window.matchMedia?.(WIDE).matches;
+function placeFirst() {
+  const first = $('#calFirst'), top = $('#calTop');
+  if (!first || !top) return;
+  const col = beside() && $('#calBody > .cols > .col:nth-child(2)');
+  if (col) col.prepend(first);
+  else top.before(first);
+}
+try {
+  window.matchMedia?.(WIDE).addEventListener?.('change', () => {
+    if (!$('#calFirst')) return;
+    $('#calFirst').innerHTML = firstHTML();
+    placeFirst();
+  });
+} catch {}
 function firstHTML() {
-  const open = DUE.openDeadlines();
-  const list = allFirst ? open : open.slice(0, 4);
+  const open = DUE.openDeadlines(), few = beside() ? 2 : 4;
+  const list = allFirst ? open : open.slice(0, few);
   if (!list.length) return '';
   return `<h2 class="cal-first-t">Do first</h2><ol class="cal-first">${list
     .map((d) => `<li class="${d.late ? 'late' : ''}" data-k="${esc(d.key)}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title.replace(/^DEADLINE\b[:\s]*(?=\S)/, ''))}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
-    .join('')}</ol>${open.length > 4 ? `<button class="cal-first-all" data-act="cal-first-all" aria-expanded="${allFirst}">${allFirst ? 'Show fewer' : `All ${open.length} deadlines`}</button>` : ''}`;
+    .join('')}</ol>${open.length > few ? `<button class="cal-first-all" data-act="cal-first-all" aria-expanded="${allFirst}">${allFirst ? 'Show fewer' : `All ${open.length} deadlines`}</button>` : ''}`;
 }
 
 // Reminders, with one switch: on this device, for your events, deadlines and linked calendars. Says
@@ -534,10 +552,12 @@ function bodyHTML() {
   if (cal.view === 'month') {
     return `<div class="cols"><div class="col"><section class="panel cal" id="calMonth">${monthHTML(items)}</section></div><div class="col">${dayHTML(items)}</div></div>`;
   }
-  if (cal.view === 'week') return `<section class="panel cal cal-time" id="calWeek">${hoursHTML(items, Array.from({ length: 7 }, (_, i) => addDays(from, i)))}</section>`;
+  if (cal.view === 'week') return lone(`<section class="panel cal cal-time" id="calWeek">${hoursHTML(items, Array.from({ length: 7 }, (_, i) => addDays(from, i)))}</section>`);
   if (cal.view === 'day') return `<div class="cols"><div class="col"><section class="panel cal cal-time" id="calDayHours">${hoursHTML(items, [from])}</section></div><div class="col">${dayHTML(items)}</div></div>`;
-  return `<section class="panel cal" id="calList">${listHTML(items)}</section>`;
+  return lone(`<section class="panel cal" id="calList">${listHTML(items)}</section>`);
 }
+// The week and the list fill the page, unless there's something to do first beside them.
+const lone = (html) => (isSystem() ? html : `<div class="cols cal-lone"><div class="col">${html}</div><div class="col"></div></div>`);
 
 function footHTML() {
   const foot = `<section class="panel cal-foot">
@@ -573,6 +593,7 @@ export function renderCalendar(root) {
     <div id="calBody">${bodyHTML()}</div>
     ${footHTML()}`;
   scrolled = '';
+  placeFirst();
   paintRoad();
   afterPaint();
   tick();
@@ -619,7 +640,9 @@ function repaint() {
   const top = $('#calTop');
   if (top) top.innerHTML = toolbar();
   const keep = $('#calScroll')?.scrollTop;
+  if (first) top.before(first); // it may be in what's drawn again
   body.innerHTML = bodyHTML();
+  placeFirst();
   const box = $('#calScroll');
   if (box && keep != null) box.scrollTop = keep;
   if (held?.act === 'cal-day') $(`#calBody [data-act="cal-day"][data-d="${cal.day}"]`)?.focus({ preventScroll: true });

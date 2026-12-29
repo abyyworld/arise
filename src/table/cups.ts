@@ -12,7 +12,7 @@ const WALL_Z = -1.1, EDGE = -0.42, HIGH = 0.62; // the far edge of the table, an
 
 function compose(at: At): Plan {
   const { W, H, unit, A, wide, y } = at, cz = 2.2, cy = 0.62;
-  const k = wide ? clamp(W * 0.33, 380, 560) : clamp(W * 0.86, 280, 420); // page pixels to one of the room's measures
+  const k = wide ? clamp(W * 0.33, 380, 560) : clamp(Math.min(W * 0.86, (H - 92 - at.words) * 2), 180, 420); // page pixels to one of the room's measures; on a phone the chair stays under the words
   const f = (k * cz) / unit, sh = y(H - (wide ? 104 : 92)) + (cy * f) / cz, world = (px: number) => ((px / unit - A) * cz) / f, cam = [cy, cz, f, sh] as const;
   const middle = world(wide ? W * 0.73 : W * 0.53), S = wide ? 0.8 : 0.66, b = big(S), X = A * 1.12;
   const chair: Put = { o: FURNITURE.chair, at: [middle + 0.05, -0.72, 0.5], half: 0.42, top: 1.1 - HIGH, low: -0.05, leaves: [0.3, 0.72], comes: 0.3 };

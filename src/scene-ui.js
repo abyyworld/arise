@@ -23,27 +23,45 @@ export const painted = (name, words, label, over = '') =>
 
 let host = null; // table/scene.ts, once it's here
 const here = new Map(); // the scenes already loaded
-let now = null; // what the open page wants shown
+let now = null; // what the open page wants shown: { name, model, ready }
+const stageOf = (name) => $(`#scene[data-scene="${name}"] #sceneStage`);
 
 export const sceneOf = (name) => (host ? here.get(name) : undefined);
 
 // After the page is drawn, and again when what's in the picture changed. `ready` is told the scene
 // just before it's shown.
 export function showScene(name, model, label, ready) {
-  const stage = $(`#scene[data-scene="${name}"] #sceneStage`);
+  const stage = stageOf(name);
   if (!stage) return;
   if (label) stage.setAttribute('aria-label', label);
-  now = { name, model };
-  const mount = () => {
+  now = { name, model, ready };
+  put();
+}
+function put() {
+  if (!now) return;
+  const { name, model, ready } = now;
+  turned();
+  if (!stageOf(name)?.clientWidth) return; // nothing to draw on: a phone on its side
+  if (here.has(name)) {
     ready?.(here.get(name));
-    host.mount(here.get(name), now.model);
-  };
-  if (here.has(name)) return mount();
-  if (!stage.clientWidth) return; // nothing to draw on
+    host.mount(here.get(name), model);
+    return;
+  }
   load(name).then(
-    () => now?.name === name && $(`#scene[data-scene="${name}"]`) && mount(),
+    () => now?.name === name && put(),
     () => {}, // the words are there without it
   );
+}
+// Turned upright, its place is there after all.
+let listening = false;
+function turned() {
+  if (listening) return;
+  listening = true;
+  let soon;
+  window.addEventListener('resize', () => {
+    clearTimeout(soon);
+    soon = setTimeout(() => now && stageOf(now.name)?.clientWidth && !stageOf(now.name).firstChild && put(), 120);
+  });
 }
 const load = async (name) => {
   const [h, s] = await Promise.all([import('./table/scene'), SCENES[name]()]);

@@ -60,6 +60,7 @@ export class Painter {
   private readonly none: WebGLVertexArrayObject;
   private readonly blank: WebGLTexture;
   private readonly looks = new Map<string, WebGLProgram>();
+  private readonly able = new Set<string>(); // the ones that are ready
 
   private constructor(
     readonly gl: WebGL2RenderingContext,
@@ -105,15 +106,23 @@ export class Painter {
     if (!(await made(Object.values(p)))) return null;
     const painter = new Painter(gl, p, make, made);
     painter.looks.set(look, p.look);
+    painter.able.add(look);
     return painter;
   }
-  // Another page's still life, for the layers painted from now on. False when it can't.
+  // Gets a page's still life ready. False when it can't. It isn't used yet: by the time it's ready
+  // another page may be open.
   async look(src: string): Promise<boolean> {
     const p = this.looks.get(src) ?? this.make(QUAD, src);
     this.looks.set(src, p);
     if (!(await this.made([p]))) return false;
-    this.p.look = p;
+    this.able.add(src);
     return true;
+  }
+  // The layers painted from now on are of this one. Said by each page as it begins to paint. False
+  // while it isn't ready.
+  wear(src: string): boolean {
+    if (this.able.has(src)) this.p.look = this.looks.get(src)!;
+    return this.able.has(src);
   }
 
   private use(name: Name) {

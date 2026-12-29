@@ -29,7 +29,7 @@ export interface Spec extends LayerSpec {
   bare?: boolean; // no paper under its drawing (the sky)
   next?: boolean; // the next thing to do: drawn in blue
   done?: boolean; // false: only drawn, not painted
-  move?: (p: number, see: See) => Partial<Shown>; // it goes its own way
+  move?: (p: number, see: See) => Partial<Shown> & { there?: number; drawn?: number }; // it goes its own way; how much of it is there at all, and of its drawing
 }
 export type LayerOn = Spec & Painted;
 export type Cam = readonly [number, number, number, number]; // height, distance, focal length, shift
@@ -71,6 +71,7 @@ export interface Scene<M = unknown> {
 
 interface Frame {
   at: At;
+  of: string; // what it was painted for (`wanted`)
   px: number;
   plan: Plan;
   layers: LayerOn[];
@@ -82,6 +83,7 @@ const low = () => !!window.matchMedia?.(LOW).matches;
 const flat = () => cannot || still() || low();
 const FOOT = 44; // how tall the ragged end of the picture is, px
 const TRIP = 0.78; // of the scene's height: scrolled this far, it's all paper
+const LEAST = 0.3; // and a page that scrolls less than this has no room for it: it stays the painting
 
 let scene: Scene | null = null;
 let model: unknown;
@@ -91,8 +93,8 @@ const met = new Set<Scene>(); // seen since Arise was opened
 let laid = 1; // of the paint, as it goes on the first time
 let p = 0; // 0 the painting, 1 the paper
 let snap = true;
-let size = '';
 let job = 0;
+let busy = ''; // what's being painted now, for
 
 function measure(): At | null {
   const root = $('scene'), stage = $('sceneStage'), words = $('sceneWords');
@@ -110,10 +112,22 @@ function measure(): At | null {
 const same = (a: Spec, b: Spec) => a.name === b.name && a.key === b.key && String(a.put) === String(b.put) && String(a.rect) === String(b.rect);
 let whole = false; // the picture being painted is a new one
 
+// The size of its place and what's in it, as the page has them now.
+const wanted = () => {
+  const el = $('sceneStage');
+  return el?.clientWidth && el.contains(canvas) ? `${el.clientWidth}x${el.clientHeight}|${JSON.stringify(model)}` : '';
+};
+// Paints again when that isn't what was painted. While the first picture is on its way it isn't
+// stopped: it's looked at again once that one is there.
+function follow() {
+  const now = wanted(), had = busy || F?.of;
+  if (F && now && now !== had) void paint(now.split('|', 1)[0] !== had!.split('|', 1)[0]);
+}
+
 async function paint(all: boolean): Promise<void> {
   const painter = P, at = measure();
-  if (!painter || !scene || !at || low()) return;
-  const mine = ++job, old = F;
+  if (!painter || !scene || !at || low() || !painter.wear(scene.look)) return;
+  const mine = ++job, old = F, of = (busy = wanted());
   whole = all = all || whole || !old;
   const plan = scene.compose(at, model), px = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(DOTS / (at.W * at.H)));
   const fresh: LayerOn[] = [], layers: LayerOn[] = [];
@@ -121,12 +135,16 @@ async function paint(all: boolean): Promise<void> {
     const kept = all ? undefined : old!.layers.find((k) => same(k, L));
     const made = kept ? { ...kept, ...L } : await steps(painter, painter.layer(plan.env, L, at.unit, px), () => P === painter && mine === job);
     if (made && !kept) fresh.push(made);
-    if (!made || mine !== job) return fresh.forEach((x) => P === painter && painter.drop(x));
+    if (!made || mine !== job) {
+      if (mine === job) busy = '';
+      return fresh.forEach((x) => P === painter && painter.drop(x));
+    }
     layers.push(made);
   }
   whole = false;
+  busy = '';
   for (const L of old?.layers || []) if (!layers.some((k) => k.c === L.c)) painter.drop(L);
-  F = { at, px, plan, layers };
+  F = { at, of, px, plan, layers };
   if (all && canvas) {
     [canvas.width, canvas.height] = [Math.round(at.W * px), Math.round(at.H * px)];
     canvas.style.height = `${at.H}px`;
@@ -142,13 +160,24 @@ async function paint(all: boolean): Promise<void> {
   scene.painted?.();
   performance.mark('scene'); // for measuring
   ask();
+  follow(); // it may have changed since this one was begun
 }
 
 // ---------- showing it
 
+// How far to scroll for the whole way from paint to paper, px. A short page goes as far as it can
+// scroll, so it always ends on clean paper. 0: there's no room for it.
+function trip(): number {
+  const H = F?.at.H ?? $('scene')?.offsetHeight ?? 1, most = document.documentElement.scrollHeight - window.innerHeight - 1;
+  return most < H * LEAST ? 0 : Math.min(most, F && apart() ? clamp(gone() / LAST, H * TRIP, H) : H * TRIP);
+}
 // Night over a light page (or the other way round): the words change colour with what's behind them,
-// so both wait until the words have scrolled away. 0 when the words are the same on both.
-const waits = () => (F && F.at.night !== pageDark() ? clamp((F.at.words - 40) / (F.at.H * TRIP), 0.2, 0.82) : 0);
+// so both wait until the words have scrolled away (under the menu, on a laptop). 0 when the words
+// are the same on both.
+const LAST = 0.82; // of the way: the latest it can begin
+const apart = () => F!.at.night !== pageDark();
+const gone = () => F!.at.words - (F!.at.wide ? ($('tabs')?.offsetHeight ?? 0) : 0);
+const waits = () => (F && apart() ? clamp(gone() / Math.max(1, trip()), 0.2, LAST) : 0);
 const behind = () => {
   const w = waits();
   return low() || cannot || !F ? 0 : smooth(0, 0.7, laid) * (flat() ? 1 : 1 - (w ? smooth(w, w + 0.14, p) : smooth(0.12, 0.5, p)));
@@ -167,8 +196,8 @@ function render(): void {
   };
   const show = layers.map((L): Shown => {
     const [a0, b0] = L.leaves ?? [0.3, 0.8], a = Math.max(a0, wait), b = Math.max(b0, wait ? Math.min(1, wait + 0.28) : 0), [c, d] = L.pencil ?? [0.72, 0.98], on = smooth(0, 1, clamp(laid * 1.6 - 0.6 * (L.comes ?? 0.5)));
-    const line = 1 - smooth(c, d, k);
-    return { ...L, paint: Math.min(1 - smooth(a, b, k), on) * 1.02 * (amount.get(L.name) ?? 1), ink: L.next ? rgb.blue : rgb.line, line: (L.thin ?? 1) * line, body: L.bare ? 0 : line, over: (L.over || 0) * (at.night ? 0.5 : 1), ...L.move?.(k, see) };
+    const line = 1 - smooth(c, d, k), { there = 1, drawn = 1, ...way } = L.move?.(k, see) ?? {};
+    return { ...L, paint: Math.min(1 - smooth(a, b, k), on) * 1.02 * (amount.get(L.name) ?? 1) * there, ink: L.next ? rgb.blue : rgb.line, line: (L.thin ?? 1) * line * there * drawn, body: L.bare ? 0 : line * there, over: (L.over || 0) * (at.night ? 0.5 : 1), ...way };
   });
   P.show(plan.env, show, { ...v, foot: [FOOT, px] }, canvas.width, canvas.height, rgb.paper);
 }
@@ -186,7 +215,10 @@ export function ask() {
 export const again = () => void (F && P && paint(false));
 // Where a scene is on the page now; null when it isn't, or not painted yet.
 export const shown = (who: Scene<never>) => (F && (scene as unknown) === who && $('scene') && !low() ? { at: F.at, p: flat() ? 0 : p } : null);
-const target = () => (flat() ? 0 : clamp(window.scrollY / Math.max(1, (F?.at.H ?? $('scene')?.offsetHeight ?? 1) * TRIP)));
+const target = () => {
+  const all = flat() ? 0 : trip();
+  return all ? clamp(window.scrollY / all) : 0;
+};
 function frame() {
   raf = 0;
   const stage = $('sceneStage');
@@ -221,15 +253,9 @@ function listen() {
   listening = true;
   window.addEventListener('scroll', () => $('scene') && !flat() && target() !== p && ask(), { passive: true });
   let soon: ReturnType<typeof setTimeout> | undefined;
-  const resized = () => {
-    const el = $('sceneStage'), now = el && `${el.clientWidth}x${el.clientHeight}`;
-    if (!now || now === size) return;
-    size = now;
-    if (P) void paint(true);
-  };
   const later = () => {
     clearTimeout(soon);
-    soon = setTimeout(resized, 160);
+    soon = setTimeout(follow, 160);
   };
   window.addEventListener('resize', later);
   // The words got longer or shorter.
@@ -281,11 +307,11 @@ const PAGE = {
   gone() {
     job++;
     if (P) for (const L of F?.layers || []) P.drop(L);
-    [F, whole] = [null, false];
+    [F, whole, busy] = [null, false, ''];
   },
   lost() {
     job++;
-    [F, whole] = [null, false];
+    [F, whole, busy] = [null, false, ''];
     colours();
   },
   cannot() {
@@ -298,7 +324,7 @@ const pageOf = (s: Scene) => pages.get(s) ?? pages.set(s, { ...PAGE, look: s.loo
 
 // The page was drawn, or what's in its picture changed.
 export function mount<M>(which: Scene<M>, now: M) {
-  const stage = $('sceneStage'), next = which as Scene, had = model;
+  const stage = $('sceneStage'), next = which as Scene;
   if (!stage?.clientWidth) return; // nothing to draw on
   listen();
   sit(stage, pageOf(next)); // (what was there is drawn once more, as it leaves)
@@ -308,10 +334,7 @@ export function mount<M>(which: Scene<M>, now: M) {
   watch?.observe(stage);
   mode();
   colours();
-  const at = `${stage.clientWidth}x${stage.clientHeight}`;
-  if (F && at !== size) void paint(true);
-  else if (F && JSON.stringify(had) !== JSON.stringify(now)) void paint(false);
-  size = at;
+  follow();
   if (F) stage.style.visibility = p >= 1 ? 'hidden' : '';
   ask();
 }

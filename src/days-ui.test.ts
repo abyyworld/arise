@@ -52,12 +52,19 @@ describe('the top of Days', () => {
     expect(name()).toContain('October 17');
   });
 
-  it('leaves the journal under it whole when the top can only say part of it', () => {
-    expect(D.saysAll('I woke up at 07:00.')).toBe(true);
-    const long = 'I went somewhere new and it was good. '.repeat(20).trim();
-    expect(D.saysAll(long)).toBe(false);
-    D.said('2026-10-17', long);
+  it('says the first sentences of a long day, and gives the journal under it the rest: nothing twice', () => {
+    expect(D.said('2026-10-17', 'I woke up at 07:00.')).toBe('');
+    const long = Array.from({ length: 20 }, (_, i) => `I went to place ${i} and it was good.`).join(' ');
+    const rest = D.said('2026-10-17', long);
     expect(why()!.length).toBeLessThan(345);
     expect(why()!.endsWith('.')).toBe(true);
+    expect(`${why()} ${rest}`).toBe(long);
+    expect(D.said('2026-10-17', '')).toBe('');
+  });
+  it('says less where the window is short', () => {
+    const text = 'I woke up at 07:00 after seven hours. I walked 4,000 steps before lunch. I read for an hour. I called Maya.';
+    expect(D.short(text, 250)).toBe(text);
+    expect(D.short(text, 80)).toBe('I woke up at 07:00 after seven hours. I walked 4,000 steps before lunch.');
+    expect(D.short('One long sentence that goes on.', 5)).toBe('One long sentence that goes on.');
   });
 });

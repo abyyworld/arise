@@ -1,9 +1,10 @@
 /* The painted scene at the top of a page in the Arise look (scene-ui.js, table/scene.ts): the
    picture stands behind the page's own words, from edge to edge, and ends in ragged paint. Each
-   page says how much room it needs under or beside its words. */
+   page says how much room it needs under or beside its words: less where the window is short, so the
+   first real thing on the page always shows under it. */
 
 [data-theme='arise'] body:has(#scene) { overflow-x: clip; }
-[data-theme='arise'] #app:has(> .scene, > .days-top) { max-width: none; padding-top: 0; }
+[data-theme='arise'] #app:has(> .scene, > .days-top) { max-width: none; padding-top: 0; overflow-x: clip; } /* what slides in from the side never makes a phone's page wider */
 .scene { position: relative; margin: 0 calc(-1 * var(--edge)); padding: calc(max(var(--safe-t), 14px) + 30px) var(--edge) 0; color: var(--words, var(--text)); }
 .scene-stage { position: absolute; inset: 0 0 -24px; overflow: hidden; pointer-events: none; }
 .scene-words { position: relative; }
@@ -12,34 +13,35 @@
 .scene :focus-visible { outline: 3px solid currentcolor; outline-offset: 4px; border-radius: 2px; }
 
 /* The List: a shelf with the next things on it. On a laptop the name of the page stands on it too. */
-.scene[data-scene='list'] { padding-bottom: 226px; margin-bottom: 18px; }
+.scene[data-scene='list'] { padding-bottom: clamp(150px, 40svh - 100px, 226px); margin-bottom: 18px; }
 
 /* The Calendar: the road through the hills, under the words or beside them. */
-.scene[data-scene='calendar'] { padding-top: calc(max(var(--safe-t), 14px) + 6px); padding-bottom: 178px; margin-bottom: 18px; }
+.scene[data-scene='calendar'] { padding-top: calc(max(var(--safe-t), 14px) + 6px); padding-bottom: clamp(78px, 44svh - 194px, 178px); margin-bottom: 18px; }
 [data-theme='arise'] #app .scene :is(.cal-here button, .cal-here :is(b, time), .cal-then, #calRemind p, .first-do button:not(.first-go)) { color: inherit; }
 [data-theme='arise'] #app .scene .first-do .first-go { background: var(--words, var(--text)); color: var(--on-words, var(--bg)); }
 [data-theme='arise'] #calFirst:not(:empty) { padding: 0 0 44px; }
 
 /* Days: the last two weeks as hills, as tall as the page can spare. What's on the ridge stands
    over it, and the hours of a day gone by are on the paper under it. */
-.scene[data-scene='days'] { height: 74svh; min-height: 560px; margin-bottom: 26px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.scene[data-scene='days'] { height: clamp(330px, 100svh - 270px, 74svh); margin-bottom: 26px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
 .dragging .scene { cursor: grabbing; }
 .scene[data-scene='days'] .scene-words { cursor: auto; }
 [data-theme='arise'] .days-top .first-title { font: var(--t-title); letter-spacing: -0.05em; }
-.days-top .first-why { max-width: 46em; margin-top: 14px; font-size: clamp(1.05rem, 1.35vw, 1.2rem); min-height: 2.7em; }
+.days-top .first-why { max-width: 46em; margin-top: 14px; font-size: clamp(1.05rem, 1.35vw, 1.2rem); min-height: 5.4em; }
 .days-top .first-do { margin-top: 16px; }
 .days-top .first-do button:not(.first-go) { color: inherit; }
 .days-top .first-do .first-go { background: var(--words, var(--text)); color: var(--on-words, var(--bg)); }
 .days-top .scene-stage { bottom: -8px; }
 .days-top .first-marks { bottom: -28px; }
+@media (max-width: 959px) and (max-height: 699px) { .scene { padding-top: calc(max(var(--safe-t), 14px) + 8px); } .days-top .first-why { min-height: 4.05em; margin-top: 8px; } .days-top .first-do { margin-top: 8px; } [data-theme='arise'] #app .scene .first-do { margin-top: 12px; } [data-theme='arise'] #app .scene ~ :is(.ls-add, .ls-areas) { margin-bottom: 10px; } }
 @media (max-width: 480px) { .days-top .first-do { gap: 0; } .days-top .first-do button { padding: 0 6px; } .days-top .first-do .first-go { padding: 0 18px; } }
 
 /* Me: your chair, beside the lamp. */
-.scene[data-scene='me'] { padding-bottom: 272px; margin-bottom: 20px; }
+.scene[data-scene='me'] { padding-bottom: clamp(150px, 56svh - 150px, 272px); margin-bottom: 20px; }
 [data-theme='arise'] #app .scene :is(.me-say, .coach-say, .cal-then) { color: inherit; }
 
 /* Coach: two cups on the table. With words in the chat the picture is a small one over them. */
-.scene[data-scene='coach'] { padding-top: calc(max(var(--safe-t), 14px) + 4px); padding-bottom: 232px; margin-bottom: 14px; }
+.scene[data-scene='coach'] { padding-top: calc(max(var(--safe-t), 14px) + 4px); padding-bottom: clamp(170px, 40svh - 90px, 232px); margin-bottom: 14px; }
 [data-theme='arise'] #app .scene .page-head { display: flex; flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin: 0; padding: 0; }
 [data-theme='arise'] #app .scene .page-head > div:first-child { flex: 0 1 auto; }
 [data-theme='arise'] #app .scene .page-head .kicker { display: block; margin: 0; color: inherit; }
@@ -51,25 +53,31 @@
 
 /* Settings: a small one, so the settings begin at once. */
 .scene[data-scene='settings'] { padding-bottom: 188px; margin-bottom: 6px; }
+[data-theme='arise'] #app:has(> .scene[data-scene='settings'][data-paint='live']) { min-height: calc(100svh + 180px); } /* room to scroll the whole way to paper */
 
 @media (min-width: 960px) {
   .scene { padding-top: calc(76px + 40px); }
-  .scene[data-scene='list'] { padding-top: 252px; padding-bottom: 82px; margin-bottom: 26px; }
-  .scene[data-scene='calendar'] { padding-top: calc(76px + 30px); padding-bottom: 92px; margin-bottom: 26px; }
+  .scene[data-scene='list'] { padding-top: 172px; padding-bottom: 82px; margin-bottom: 14px; }
+  [data-theme='arise'] #app .scene[data-scene='list'] ~ .ls-areas { margin-bottom: 18px; }
+  .scene[data-scene='calendar'] { padding-top: calc(76px + 14px); padding-bottom: 60px; margin-bottom: 26px; }
+  [data-theme='arise'] #app .scene .cal-say { font-size: clamp(2.6rem, 4.6vw, 4.2rem); }
+  [data-theme='arise'] #app .scene .cal-say.long { font-size: clamp(2rem, 3.4vw, 3.1rem); }
+  .scene[data-scene='calendar'] .first-do { margin-top: 16px; }
   .scene[data-scene='calendar'] .scene-words { max-width: min(48vw, 660px); }
-  .scene[data-scene='days'] { height: 78svh; padding-top: calc(76px + 34px); margin-bottom: 34px; }
+  .scene[data-scene='days'] { height: 78svh; min-height: 480px; padding-top: calc(76px + 34px); margin-bottom: 34px; }
   .days-top .scene-words { max-width: min(56vw, 800px); }
+  .days-top .first-why { min-height: 2.7em; }
   .scene[data-scene='me'] { height: 62svh; min-height: 430px; padding-bottom: 0; margin-bottom: 40px; }
   .scene[data-scene='me'] .scene-words { max-width: min(46vw, 640px); }
   .scene[data-scene='coach'] { height: 56svh; min-height: 400px; padding-top: calc(76px + 18px); padding-bottom: 0; margin-bottom: 30px; }
   .scene[data-scene='coach']:not(:has(.coach-say)) { height: 340px; min-height: 0; padding-bottom: 0; }
   .scene[data-scene='coach'] .coach-say { max-width: 9em; margin-top: 26px; }
-  .scene[data-scene='settings'] { height: 366px; padding-bottom: 0; margin-bottom: 36px; }
-  /* What to do first, two beside each other: the month begins sooner. */
-  [data-theme='arise'] .cal-first { display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; }
+  .scene[data-scene='settings'] { height: 396px; padding-top: calc(76px + 70px); padding-bottom: 0; margin-bottom: 36px; }
+  [data-theme='arise'] #app:has(> .scene[data-scene='settings'][data-paint='live']) { min-height: calc(100svh + 260px); }
 }
 
-/* The flat pictures (table/flat.ts). */
+/* The flat pictures (table/flat.ts, and Days' own from land/land.ts). */
+.scene-stage .land { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene-flat { position: absolute; right: 0; bottom: 0; width: 100%; height: 200px; overflow: visible; }
 .scene:is([data-scene='list'], [data-scene='me'], [data-scene='coach'], [data-scene='settings'])[data-paint='no'] .scene-stage { background: #c3d3c6; }
 .scene[data-scene='calendar'][data-paint='no'] .scene-stage { background: #bcdbe3; }

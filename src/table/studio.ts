@@ -59,9 +59,7 @@ export function sit(stage: HTMLElement, who: Page) {
     P = null;
     mine.classList.remove('in');
     page?.lost();
-    setTimeout(() => {
-      if (canvas === mine && !P && !starting && !document.hidden) giveUp(mine);
-    }, 5000);
+    setTimeout(() => wait(mine), 5000);
   });
   mine.addEventListener('webglcontextrestored', () => canvas === mine && start(mine));
   start(mine);
@@ -88,6 +86,13 @@ function start(mine: HTMLCanvasElement) {
     if (page) begin(page);
   })();
 }
+// It isn't coming back: the flat picture then. Out of sight it's asked again once the page is seen,
+// with a moment for the device to give it back.
+function wait(mine: HTMLCanvasElement) {
+  if (canvas !== mine || P || starting) return;
+  if (document.hidden) document.addEventListener('visibilitychange', () => setTimeout(() => wait(mine), 1500), { once: true });
+  else giveUp(mine);
+}
 function giveUp(mine: HTMLCanvasElement) {
   if (canvas !== mine) return;
   canvas = P = null;
@@ -107,7 +112,8 @@ function slip(stage: HTMLElement, last: Page) {
   ghost.className = 'table-was';
   ghost.style.height = `${(stage.clientWidth * h) / w}px`;
   stage.append(ghost);
-  ghost.animate([{ opacity: 1 }, { opacity: 0, transform: `translateX(${from * 16}%)` }], { duration: 240, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' }).onfinish = () => ghost.remove();
+  // Faint from the start, and gone soon, so it's never read through.
+  ghost.animate([{ opacity: 0.4 }, { opacity: 0, transform: `translateX(${from * 14}%)` }], { duration: 200, easing: 'cubic-bezier(.3,.3,.6,1)', fill: 'forwards' }).onfinish = () => ghost.remove();
 }
 
 // The page's first picture is drawn: it comes in from the side you're looking to.

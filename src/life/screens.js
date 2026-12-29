@@ -394,10 +394,15 @@ async function fillDay() {
   journal = STORYUI.withStory(k, journal, story);
   if (journal) journals.set(k, journal);
   const intro = journal?.doc.intro.trim() || '';
-  DAYSUI.said(k, intro);
-  box.classList.toggle('said', !!intro && DAYSUI.saysAll(intro) && !!$('#daysTop'));
+  const rest = DAYSUI.said(k, intro);
   box.innerHTML = `<div data-pane="journal" ${ui.pane === 'journal' ? '' : 'hidden'}>${journal ? journalHTML(k, journal) : ''}</div>
     <div data-pane="events" ${ui.pane === 'events' ? '' : 'hidden'}>${summaryHTML(k, events) + timelineHTML(events) + placesHTML(k, events)}</div>`;
+  // The top says its first sentences already: here only what comes after them is seen.
+  const said = $('#daysTop') && $('.journal-intro', box);
+  if (said) {
+    said.innerHTML = `<span hidden>${esc(intro.slice(0, intro.length - rest.length))}</span>${esc(rest)}`;
+    said.hidden = !rest;
+  }
 }
 
 function showPane(v) {

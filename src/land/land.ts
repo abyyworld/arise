@@ -78,7 +78,7 @@ export const still = () => lessMotion() || !!window.matchMedia?.('(prefers-reduc
 
 let options: LandOptions | null = null;
 let day = 0; // which ridge you're at, days back from the last one
-let flat: { canvas: HTMLCanvasElement; key: string; scene: Standing } | null = null; // the flat picture, when it's that
+let flat: { canvas: HTMLCanvasElement; key: string; scene: Standing } | null = null; // the flat picture, when it's that; no key: it's an old one
 const ridges = () => (flat ? null : (sceneOf('days') as Ridges | undefined) ?? null);
 
 // Whether it's the painted hills, that you can walk through.
@@ -109,29 +109,53 @@ export async function showLand(opts: LandOptions): Promise<void> {
   if (options === opts) show(); // (else the page was drawn again meanwhile, and asked for itself)
 }
 
-// The flat picture, worked out off the page (worker.ts).
-let asking = 0;
+// The flat picture, worked out off the page (worker.ts), one at a time. The first time a rough one
+// comes at once; after that the last one stays up until the new one is there.
+let worker: { stop(): void } | null = null;
+let wanted = ''; // what's being worked out
+let place: HTMLElement | null = null;
+function workOut(input: LandInput): Promise<Land | null> {
+  worker?.stop();
+  return new Promise((done) => {
+    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    const over = (land: Land | null) => {
+      if (worker === mine) worker = null;
+      w.terminate();
+      done(land);
+    };
+    const mine = (worker = { stop: () => over(null) });
+    w.onmessage = ({ data }: MessageEvent<Land>) => over(data);
+    w.onerror = mine.stop;
+    w.postMessage(input);
+  });
+}
+function putFlat() {
+  if (!flat || !place?.isConnected) return;
+  if (flat.canvas.parentElement !== place) place.replaceChildren(flat.canvas);
+  if (flat.key) options?.onScene({ ...flat.scene, day: Math.round(day), live: false, fresh: false });
+}
 async function drawFlat(stage: HTMLElement) {
   const opts = options, w = stage.clientWidth, h = stage.clientHeight;
   if (typeof Worker === 'undefined' || !opts || !w || !h) return;
+  place = stage;
   const now = Date.now(), today = todayOf(now), end = opts.end && opts.end < today ? opts.end : today, phone = w < 700;
   const hour = Math.round(hourOf(now) * 4) / 4, from = Math.min(phone ? 6 : 5, Math.floor(hour)), to = 24, sharp = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(SHARP / (w * h)));
-  const input: LandInput = { hours: hoursOf(end, now), now: end === today ? hour : 24, from, to, light: lightAt(hour, opts.dark), horizon: phone ? 0.6 : 0.56, width: Math.round(w * sharp), height: Math.round(h * sharp) };
-  const key = JSON.stringify(input), mine = ++asking;
-  if (flat?.key !== key) {
-    const land = await new Promise<Land | null>((done) => {
-      const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<Land>) => (worker.terminate(), done(data));
-      worker.onerror = () => (worker.terminate(), done(null));
-      worker.postMessage(input);
-    });
-    const canvas = Object.assign(document.createElement('canvas'), { className: 'land', width: input.width, height: input.height }), g = canvas.getContext('2d');
-    if (!land || !g || mine !== asking) return;
+  const input: LandInput = { hours: hoursOf(end, now), now: end === today ? hour : 24, from, to, light: lightAt(hour, opts.dark), horizon: phone ? 0.6 : 0.56, width: w, height: h };
+  const key = JSON.stringify(input);
+  if (flat && flat.key !== key) flat.key = ''; // of another time or size: nothing stands on it
+  putFlat();
+  if (flat?.key === key || wanted === key) return;
+  wanted = key;
+  for (const scale of flat ? [sharp] : [0.3, sharp]) {
+    const land = await workOut({ ...input, width: Math.round(w * scale), height: Math.round(h * scale) });
+    const canvas = Object.assign(document.createElement('canvas'), { className: 'land', width: land?.width ?? 0, height: land?.height ?? 0 }), g = canvas.getContext('2d');
+    if (wanted !== key) return;
+    if (!land || !g) return void (wanted = '');
     g.putImageData(new ImageData(land.pixels as Uint8ClampedArray<ArrayBuffer>, land.width, land.height), 0, 0);
     flat = { canvas, key, scene: { width: w, height: h, day: 0, end, from, to, crest: (at) => (land.crest[Math.max(0, Math.min(land.width - 1, Math.round(((at - from) / (to - from)) * land.width)))] * h) / land.height } };
+    putFlat();
   }
-  if (flat.canvas.parentElement !== stage && stage.isConnected) stage.replaceChildren(flat.canvas);
-  options?.onScene({ ...flat.scene, day: Math.round(day), live: false, fresh: false });
+  wanted = '';
 }
 
 // The life log changed a lot (an import, a wipe): read it again next time.

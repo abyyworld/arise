@@ -48,7 +48,8 @@ export function line(things: readonly Standing[], seats: number): { o: number; x
 
 function compose(at: At, { things, next }: Shelf): Plan {
   const { W, H, unit, A, wide, y } = at, cz = 2.4, cy = 0.34;
-  const k = wide ? clamp(W / 2.4, 400, 620) : clamp(W / 1.03, 290, 520); // page pixels to one of the room's measures
+  // Page pixels to one of the room's measures: smaller where there's little height over the shelf.
+  const k = wide ? clamp(Math.min(W / 2.4, at.base * 1.9), 380, 620) : clamp(Math.min(W / 1.03, (H - 74) * 1.42), 260, 520);
   const f = (k * (cz - 0.02)) / unit, seen = (unit * f * cy) / (cz - FRONT) - (unit * f * cy) / (cz - WALL_Z); // how much of its top you see
   const foot = wide && at.base > H * 0.5 ? at.base + 5 + seen : H - 74;
   const sh = y(foot) + (cy * f) / (cz - FRONT);

@@ -7,7 +7,7 @@ import type { LayerSpec, Painted, Shown } from './engine';
 import { OBJECT, shelved, shelfWords } from './objects';
 import type { At, Scene } from './scene';
 
-const did = vi.hoisted(() => ({ painted: [] as string[], live: new Set<object>(), shows: 0, last: [] as { name: string; paint: number }[], looks: [] as string[], freed: 0, on: 0, can: true }));
+const did = vi.hoisted(() => ({ painted: [] as string[], live: new Set<object>(), shows: 0, last: [] as { name: string; paint: number }[], looks: [] as string[], worn: '', wore: [] as string[], tall: 3000, during: null as (() => void) | null, freed: 0, on: 0, can: true }));
 vi.mock('./engine', () => ({
   Painter: class {
     static async on(_: unknown, look: string) {
@@ -20,9 +20,15 @@ vi.mock('./engine', () => ({
       did.looks.push(src);
       return true;
     }
+    wear(src: string) {
+      did.worn = src;
+      return true;
+    }
     *layer(_: unknown, L: LayerSpec): Generator<void, LayerSpec & Painted, void> {
       yield;
       did.painted.push(L.name);
+      did.wore.push(did.worn);
+      if (did.painted.length === 1) did.during?.();
       const c = {};
       did.live.add(c);
       return { ...L, c, d: c, w: 1, h: 1 };
@@ -133,12 +139,21 @@ describe('a scene on its page', () => {
     view: (_, cam) => ({ cam, x: 0 }),
   });
   const page = () => (document.body.innerHTML = '<div id="app"><section class="scene" id="scene"><div id="sceneStage"></div><div id="sceneWords"><h1 data-title>Your list</h1></div></section></div>');
+  const size = { w: 390 };
+  const scroll = async (y: number) => {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await new Promise((r) => setTimeout(r, 600));
+  };
   const until = (fn: () => boolean) => vi.waitFor(() => expect(fn()).toBe(true), { timeout: 3000, interval: 5 });
   beforeEach(async () => {
     vi.resetModules();
-    Object.assign(did, { painted: [], shows: 0, last: [], looks: [], freed: 0, on: 0, can: true });
+    Object.assign(did, { painted: [], shows: 0, last: [], looks: [], worn: '', wore: [], tall: 3000, during: null, freed: 0, on: 0, can: true });
     did.live.clear();
-    for (const [k, v] of [['clientWidth', 390], ['clientHeight', 360]] as const) vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(v);
+    size.w = 390;
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockImplementation(() => did.tall); // a page with something on it
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.w);
+    for (const [k, v] of [['clientHeight', 360]] as const) vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(v);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     page();
     host = await import('./scene');
@@ -209,17 +224,71 @@ describe('a scene on its page', () => {
     host.mount(simple(1), { n: 'a' });
     await until(() => did.last.length === 2 && did.last.every((l) => l.paint > 1));
     await vi.waitFor(() => expect(words()).toBe('rgb(241 240 231)'), { timeout: 3000 }); // light on the night
-    const scroll = async (y: number) => {
-      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
-      window.dispatchEvent(new Event('scroll'));
-      await new Promise((r) => setTimeout(r, 600));
-    };
     await scroll(120);
     expect(words()).toBe('rgb(241 240 231)');
     expect(did.last.every((l) => l.paint > 1)).toBe(true);
     await scroll(280);
     expect(words()).not.toBe('rgb(241 240 231)');
     await scroll(0);
+  });
+  it('ends on clean paper on a page that only scrolls a little, and stays the painting on one that doesn’t', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 16, 11) });
+    did.tall = window.innerHeight + 150; // less than the picture is tall
+    host.mount(simple(1), { n: 'a' });
+    await until(() => did.last.length === 2 && did.last.every((l) => l.paint > 1));
+    await scroll(149);
+    expect(did.last.every((l) => l.paint === 0)).toBe(true);
+    expect(document.getElementById('sceneStage')!.style.visibility).toBe('hidden');
+    await scroll(0);
+    did.tall = window.innerHeight + 40;
+    await scroll(39);
+    expect(did.last.every((l) => l.paint > 1)).toBe(true);
+    await scroll(0);
+  });
+  it('paints what changed while the first picture was on its way', async () => {
+    const s = simple(1);
+    did.during = () => host.mount(s, { n: 'b' }); // the wall is there, the thing isn't
+    host.mount(s, { n: 'a' });
+    await until(() => did.painted.length === 3);
+    expect(did.painted).toEqual(['wall', 'thing', 'thing']);
+    await until(() => did.live.size === 2);
+  });
+  it('paints every page from its own still life, however fast you go', async () => {
+    const [a, b] = [simple(1), simple(2)];
+    host.mount(a, { n: 'a' });
+    await until(() => did.painted.length === 2);
+    page();
+    host.mount(b, { n: 'a' });
+    page();
+    host.mount(a, { n: 'a' }); // back again before it was ready
+    await until(() => did.painted.length === 4);
+    expect(did.wore).toEqual(Array(4).fill('look 1'));
+  });
+  it('comes when a phone that was on its side is turned upright', async () => {
+    const { showScene, painted } = await import('../scene-ui.js');
+    document.body.innerHTML = `<div id="app">${painted('list', '<h1 data-title>Your list</h1>', 'A shelf')}</div>`;
+    size.w = 0; // no place for a picture (scene.css)
+    showScene('list', { things: [], next: null });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(document.querySelector('canvas')).toBeNull();
+    size.w = 390;
+    window.dispatchEvent(new Event('resize'));
+    await until(() => !!document.querySelector('#sceneStage canvas'));
+  });
+  it('tries again when it’s seen, if the device took the painter back out of sight', async () => {
+    host.mount(simple(1), { n: 'a' });
+    await until(() => did.painted.length === 2);
+    const canvas = document.querySelector('canvas')!, scene = document.getElementById('scene')!;
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(scene.dataset.paint).not.toBe('no'); // it may yet come back
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(scene.dataset.paint).toBe('no'); // it didn't: the flat picture
+    expect(document.querySelector('canvas')).toBeNull();
   });
   it('shows a flat picture where the device can’t paint', async () => {
     did.can = false;
@@ -228,5 +297,35 @@ describe('a scene on its page', () => {
     await until(() => !!document.querySelector('.scene-flat'));
     expect(document.getElementById('scene')!.dataset.paint).toBe('no');
     expect(document.querySelector('canvas')).toBeNull();
+  });
+});
+
+describe('Today under its picture', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+  it('keeps room for the drawing under the button, so the rest of the page never lies behind it', async () => {
+    vi.resetModules();
+    Object.assign(did, { painted: [], during: null, can: true });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1470);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(690);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(396);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.id === 'tableBig' ? 228 : 191; // a short list
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 400, this.className === 'first-do' ? 406 : 0); // the foot of the button
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    document.body.innerHTML = '<div id="app"><section class="table" id="first"><div id="tableTop"><p>12:00</p><div class="table-now"><h1>A long title</h1></div><div class="first-do"></div><canvas id="tableBig"></canvas></div><div id="tableStage"></div><section id="tableList"></section></section></div>';
+    const { mount, leave } = await import('./table');
+    mount({ things: [{ id: 'a', title: 'A long title', object: OBJECT.card, hue: 0.6, done: false, today: true }], next: 'a' } as never);
+    const app = document.getElementById('app')!, big = document.getElementById('tableBig') as HTMLCanvasElement;
+    await vi.waitFor(() => expect(big.style.top).toBe('440px'), { timeout: 3000, interval: 5 });
+    await new Promise((r) => setTimeout(r, 50));
+    const under = parseFloat(app.style.getPropertyValue('--under')), tall = parseFloat(app.style.getPropertyValue('--tall'));
+    expect(tall + under).toBeGreaterThan(440 + 100); // the drawing is about 200 px tall
+    leave();
   });
 });
