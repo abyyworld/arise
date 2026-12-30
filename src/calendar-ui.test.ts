@@ -427,6 +427,25 @@ describe('where an event stands, and something to do by a day', () => {
     expect(text('#calFirst')).toContain('Robot fair');
     expect(Object.values(S.state.events as Record<string, { by?: { done?: number } }>)[0].by?.done).toBeUndefined();
   });
+  it('puts what to do first beside the month on a wide page, over it on a phone', async () => {
+    let wide = true, turn = () => {};
+    window.matchMedia = ((q: string) => ({ get matches() { return wide && q.includes('min-width'); }, addEventListener: (_: string, fn: () => void) => { if (q.includes('min-width: 900')) turn = fn; }, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    const { S } = await boot(), day = S.addDays(S.todayKey(), 2);
+    for (const n of [1, 2, 3]) S.addEvent({ title: `Fair ${n}`, start: S.addDays(day, 14), allDay: true, by: { what: 'apply', day } });
+    for (const v of ['month', 'week', 'list']) {
+      view(v);
+      expect($('#calFirst')!.closest('.col')!.previousElementSibling, v).not.toBeNull();
+      expect($$('#calFirst li'), v).toHaveLength(2);
+      expect($$('#calFirst'), v).toHaveLength(1);
+    }
+    click('[data-act="cal-first-all"]');
+    expect($$('#calFirst li')).toHaveLength(3);
+    click('[data-act="cal-first-all"]');
+    wide = false;
+    turn();
+    expect($('#calFirst')!.nextElementSibling!.id).toBe('calTop');
+    expect($$('#calFirst li')).toHaveLength(3); // up to four
+  });
   it('shows a linked one its deadline and link, with Done on every device', async () => {
     const due = { id: 'calendar:ics:d', source: 'calendar', kind: 'event', at: new Date(2026, 10, 16).getTime(), end: new Date(2026, 10, 17).getTime(), title: 'DEADLINE CityHack', tier: 2, url: 'https://example.com/spy', meta: { app: 'ics', calendar: 'Hacks', allDay: true, status: 'maybe' } };
     const { S } = await boot({ linked: [due] });

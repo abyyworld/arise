@@ -8,6 +8,7 @@ import * as S from './store';
 import { flyTo, hoursOf, isLive, landWords } from './land/land';
 import { DAYS } from './land/hours';
 import { marksOf, usePlace, fill, sayIn, dayName } from './land-ui.js';
+import { painted } from './scene-ui.js';
 import { esc } from './ui.js';
 
 const $ = (sel, root = globalThis.document) => root?.querySelector(sel) ?? null;
@@ -15,7 +16,7 @@ let pick = () => {}; // (day): opens it, screens.js
 export const initDays = (o) => (pick = o.pick);
 
 let day = ''; // the day the words are about (while walking, the one being passed)
-const intros = new Map();
+const intros = new Map(); // day -> what the top says of its journal's first sentences
 
 const agoOf = (k) => Math.round((S.parseKey(S.todayKey()) - S.parseKey(k)) / 864e5);
 // The two weeks a day is seen in: the last ones, or for an older day the ones around it.
@@ -25,22 +26,22 @@ function weeksOf(k) {
 }
 let end = '';
 
-// The first sentences of its journal, as many as read well at this size.
-function short(text) {
-  const most = window.innerWidth < 700 ? 170 : 340;
+// The first sentences of its journal, as many as read well at this size: fewer where the window is
+// short, so the hills and the journal both have room.
+export function short(text, most = window.innerWidth >= 700 ? (window.innerHeight < 800 ? 170 : 250) : window.innerHeight < 700 ? 100 : 170) {
   if (text.length <= most) return text;
-  let out = '';
-  for (const s of text.match(/[^.!?]+[.!?]+(\s|$)/g) || [text]) {
-    if (out && (out + s).length > most) break;
-    out += s;
+  let end = 0;
+  for (const m of text.matchAll(/[.!?]+(?=\s|$)/g)) {
+    if (end && m.index + m[0].length > most) break;
+    end = m.index + m[0].length;
   }
-  return out.trim();
+  return end ? text.slice(0, end) : text;
 }
 
 function sayHTML() {
   const today = day === S.todayKey();
   const said = intros.get(day);
-  const why = said === undefined ? '' : said ? short(said) : today ? 'It fills in as the day goes.' : 'Nothing is written down for this day.';
+  const why = said === undefined ? '' : said ? said : today ? 'It fills in as the day goes.' : 'Nothing is written down for this day.';
   const near = agoOf(day) < 7;
   return `<h2 class="first-title ${near ? 'big' : ''}">${esc(dayName(day))}</h2>
     <p class="first-why">${esc(why)}</p>
@@ -53,10 +54,8 @@ function sayHTML() {
 
 const PLACE = {
   root: '#daysTop',
-  slot: '#daysLand',
+  slot: '#sceneStage',
   marks: '#daysMarks',
-  foot: 40,
-  horizon: () => (window.innerWidth < 700 ? 0.6 : 0.56),
   end: () => end,
   at: () => Math.round((S.parseKey(end) - S.parseKey(day)) / 864e5),
   far: () => DAYS - 1,
@@ -89,13 +88,9 @@ export function topHTML(k) {
   end = w.end;
   usePlace(PLACE);
   flyTo(w.at);
-  return `<section class="first days" id="daysTop" aria-label="${esc(dayName(k))}">
-    <div class="land-slot" id="daysLand" role="img" aria-label="${esc(landWords(hoursOf(end)))}"></div>
-    <div class="first-say" id="daysSay">${sayHTML()}</div>
-    <div class="first-marks away" id="daysMarks"></div>
-  </section>`;
+  return `<div class="days-top" id="daysTop" aria-label="${esc(dayName(k))}" role="region">${painted('days', `<div class="first-say" id="daysSay" data-title>${sayHTML()}</div>`, landWords(hoursOf(end)), '<div class="first-marks away" id="daysMarks"></div>')}</div>`;
 }
-export const fillTop = () => void fill().then(() => $('#daysLand')?.setAttribute('aria-label', landWords(hoursOf(end))));
+export const fillTop = () => void fill().then(() => $('#daysTop #sceneStage')?.setAttribute('aria-label', landWords(hoursOf(end))));
 
 // Another day, with the page where it is. False when the top isn't on the page.
 export function show(k) {
@@ -110,12 +105,13 @@ export function show(k) {
   return true;
 }
 
-// Its journal has been read.
+// Its journal has been read. Gives back what the top leaves out, for the journal under it: nothing
+// is said twice on one screen.
 export function said(k, intro) {
-  intros.set(k, intro || '');
+  const top = short(intro || '');
+  intros.set(k, top);
   if (intros.size > 60) intros.delete(intros.keys().next().value);
   if (k === day) say();
+  return (intro || '').slice(top.length).trim();
 }
 export const forget = () => intros.clear();
-// Whether the top already says all of it, so the journal under it needn't.
-export const saysAll = (text) => short(text || '') === (text || '');

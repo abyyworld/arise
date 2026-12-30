@@ -13,6 +13,7 @@
 
 import { glide } from './motion.js';
 import { moreBox } from './more.js';
+import { painted, showScene } from './scene-ui.js';
 import * as S from './store';
 import * as L from './life/log';
 import * as EV from './lib/events';
@@ -208,6 +209,7 @@ async function loadSoon() {
   } catch {}
   const el = $('#calSay');
   if (el) el.innerHTML = sayHTML();
+  if (el) paintRoad();
 }
 // Where they are for some days ("In Rome"), and the time there: once, instead of on every day.
 function hereHTML(items) {
@@ -230,6 +232,15 @@ function sayHTML() {
 }
 
 // ---------- pieces
+
+// The road at the top: which of the next seven days have something on them (not what goes on for
+// days, that's said in words).
+const ROAD = 'A painting of a road through the hills, seen from the window. The one in yellow is now, and each house by the road is a day of this week with something on it.';
+function paintRoad() {
+  if (isSystem()) return;
+  const items = soonItems().filter((i) => !isLong(i)), today = S.todayKey();
+  showScene('calendar', { days: Array.from({ length: 7 }, (_, n) => onDayOf(items, addDays(today, n)).length > 0) });
+}
 
 const swatch = (color) => `<i class="cal-sw c-${esc(color)}" aria-hidden="true"></i>`;
 const isLong = (i) => i.allDay && i.src !== 'todo' && i.lastDay > i.day; // goes on for days
@@ -481,14 +492,32 @@ function listHTML(items) {
 // ---------- the screen
 
 // What to do by a day, the soonest first (src/deadlines.ts).
+// On a wide page they stand at the top of the right column, so the month begins right under the
+// picture: two of them there, so the day's own list isn't far.
 let allFirst = false;
+const WIDE = '(min-width: 900px)'; // two columns (styles/pages.css)
+const beside = () => !isSystem() && !!window.matchMedia?.(WIDE).matches;
+function placeFirst() {
+  const first = $('#calFirst'), top = $('#calTop');
+  if (!first || !top) return;
+  const col = beside() && $('#calBody > .cols > .col:nth-child(2)');
+  if (col) col.prepend(first);
+  else top.before(first);
+}
+try {
+  window.matchMedia?.(WIDE).addEventListener?.('change', () => {
+    if (!$('#calFirst')) return;
+    $('#calFirst').innerHTML = firstHTML();
+    placeFirst();
+  });
+} catch {}
 function firstHTML() {
-  const open = DUE.openDeadlines();
-  const list = allFirst ? open : open.slice(0, 4);
+  const open = DUE.openDeadlines(), few = beside() ? 2 : 4;
+  const list = allFirst ? open : open.slice(0, few);
   if (!list.length) return '';
   return `<h2 class="cal-first-t">Do first</h2><ol class="cal-first">${list
     .map((d) => `<li class="${d.late ? 'late' : ''}" data-k="${esc(d.key)}"><b>${d.late ? 'Late' : d.left === 0 ? 'Today' : d.left}</b>${d.late || d.left === 0 ? '' : `<small>${d.left === 1 ? 'day' : 'days'}</small>`}<span class="cal-first-w"><span>${esc(d.title.replace(/^DEADLINE\b[:\s]*(?=\S)/, ''))}</span><small>${esc(d.words)}</small></span><button data-act="cal-deadline" data-k="${esc(d.key)}" aria-label="Done: ${esc(d.title)}">Done</button></li>`)
-    .join('')}</ol>${open.length > 4 ? `<button class="cal-first-all" data-act="cal-first-all" aria-expanded="${allFirst}">${allFirst ? 'Show fewer' : `All ${open.length} deadlines`}</button>` : ''}`;
+    .join('')}</ol>${open.length > few ? `<button class="cal-first-all" data-act="cal-first-all" aria-expanded="${allFirst}">${allFirst ? 'Show fewer' : `All ${open.length} deadlines`}</button>` : ''}`;
 }
 
 // Reminders, with one switch: on this device, for your events, deadlines and linked calendars. Says
@@ -523,10 +552,12 @@ function bodyHTML() {
   if (cal.view === 'month') {
     return `<div class="cols"><div class="col"><section class="panel cal" id="calMonth">${monthHTML(items)}</section></div><div class="col">${dayHTML(items)}</div></div>`;
   }
-  if (cal.view === 'week') return `<section class="panel cal cal-time" id="calWeek">${hoursHTML(items, Array.from({ length: 7 }, (_, i) => addDays(from, i)))}</section>`;
+  if (cal.view === 'week') return lone(`<section class="panel cal cal-time" id="calWeek">${hoursHTML(items, Array.from({ length: 7 }, (_, i) => addDays(from, i)))}</section>`);
   if (cal.view === 'day') return `<div class="cols"><div class="col"><section class="panel cal cal-time" id="calDayHours">${hoursHTML(items, [from])}</section></div><div class="col">${dayHTML(items)}</div></div>`;
-  return `<section class="panel cal" id="calList">${listHTML(items)}</section>`;
+  return lone(`<section class="panel cal" id="calList">${listHTML(items)}</section>`);
 }
+// The week and the list fill the page, unless there's something to do first beside them.
+const lone = (html) => (isSystem() ? html : `<div class="cols cal-lone"><div class="col">${html}</div><div class="col"></div></div>`);
 
 function footHTML() {
   const foot = `<section class="panel cal-foot">
@@ -555,13 +586,15 @@ export function renderCalendar(root) {
     ${
       isSystem()
         ? ''
-        : `<h1 class="sr-only">Calendar</h1><section class="cal-top"><div><div id="calSay" aria-live="polite">${sayHTML()}</div><div class="first-do"><button class="first-go" data-act="cal-new">New event</button><div id="calRemind">${remindersHTML()}</div></div></div><div id="calFirst">${firstHTML()}</div></section>`
+        : `${painted('calendar', `<h1 class="sr-only">Calendar</h1><div id="calSay" data-title aria-live="polite">${sayHTML()}</div><div class="first-do"><button class="first-go" data-act="cal-new">New event</button><div id="calRemind">${remindersHTML()}</div></div>`, ROAD)}<div id="calFirst">${firstHTML()}</div>`
     }
     ${!isSystem() ? '' : `<header class="page-head life-back-head"><button class="icon-btn" data-act="nav" data-v="today" aria-label="Back to Today">${icon('back')}</button><div><p class="kicker">Your events, to-dos and calendars</p><h1 class="display">Calendar</h1></div></header>`}
     <div id="calTop">${toolbar()}</div>
     <div id="calBody">${bodyHTML()}</div>
     ${footHTML()}`;
   scrolled = '';
+  placeFirst();
+  paintRoad();
   afterPaint();
   tick();
   void loadSoon();
@@ -603,10 +636,13 @@ function repaint() {
   if (say) say.innerHTML = sayHTML();
   const first = $('#calFirst');
   if (first) first.innerHTML = firstHTML();
+  paintRoad();
   const top = $('#calTop');
   if (top) top.innerHTML = toolbar();
   const keep = $('#calScroll')?.scrollTop;
+  if (first) top.before(first); // it may be in what's drawn again
   body.innerHTML = bodyHTML();
+  placeFirst();
   const box = $('#calScroll');
   if (box && keep != null) box.scrollTop = keep;
   if (held?.act === 'cal-day') $(`#calBody [data-act="cal-day"][data-d="${cal.day}"]`)?.focus({ preventScroll: true });

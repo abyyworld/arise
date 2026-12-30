@@ -61,7 +61,7 @@ export function arrived(view, app) {
   if (!changed || !canMove() || !app) return;
   // The screen's sentence (not Today's or Days', which have the land's own opening), word by word.
   // The words stay plain text in the page, so they read the same.
-  const head = app.querySelector('.cal-say, .me-say, .coach-say') || (view === 'settings' ? app.querySelector('.page-head h1.display') : null);
+  const head = app.querySelector('.cal-say, .me-say, .coach-say') || (view === 'settings' ? app.querySelector('.scene h1.display') : null);
   if (head && !head.children.length) {
     const html = (w) => w.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     let n = 0;

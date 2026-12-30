@@ -87,3 +87,16 @@ export function tableWords(done: number, left: number): string {
   const n = (x: number, one: string, many: string) => `${x === 1 ? 'One thing is' : `${x} things are`} ${x === 1 ? one : many}`;
   return `A painting of a table by a window.${done ? ` ${n(done, 'done, so it is painted in', 'done, so they are painted in')}.` : ''}${left ? ` ${n(left, 'still only drawn in pencil', 'still only drawn in pencil')}.` : ''}`;
 }
+
+// What stands on the List's shelf (shelf.ts), in order: the next thing, then the soonest ones, with
+// one that waits for someone else among the first three when there is one, since that one is painted.
+export function shelved<T extends { id: string }>(open: readonly T[], waiting: readonly T[], next: string | null | undefined, most = 5): T[] {
+  const first = open.find((x) => x.id === next), rest = open.filter((x) => x !== first), out = first ? [first] : [];
+  while (out.length < most && (rest.length || waiting.length)) {
+    if (waiting.length && out.length === Math.min(2, open.length)) out.push(...waiting.slice(0, 1));
+    else if (rest.length) out.push(rest.shift()!);
+    else break;
+  }
+  return [...out, ...waiting.slice(1)].slice(0, most);
+}
+export const shelfWords = (titles: readonly string[]): string => `A painting of a shelf on the wall${titles.length ? `, with ${titles.length === 1 ? 'this from your list on it' : 'the next things on your list on it'}: ${titles.join(', ')}` : ', with a jug and a plant on it'}.`;

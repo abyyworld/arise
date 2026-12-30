@@ -5,7 +5,7 @@
 import * as S from './store';
 import { logEvents } from './ahead';
 import { marksFor } from './lib/next';
-import { showLand, hourOf, flyTo, isLive, lean, pushIn, still, wake, dayAt } from './land/land';
+import { showLand, hourOf, flyTo, isLive, lean, still, dayAt } from './land/land';
 import { currentLook, schemeOf } from './look';
 import { esc } from './ui.js';
 
@@ -27,21 +27,19 @@ const here = () => (place && $(place.root) ? place : null);
 
 export function fill() {
   const p = here();
-  const slot = p && $(p.slot);
-  if (!slot) return Promise.resolve();
-  return showLand(slot, {
+  if (!p || !$(p.slot)?.clientWidth) return Promise.resolve();
+  return showLand({
     dark: schemeOf(currentLook()) === 'dark',
     end: p.end(),
-    horizon: p.horizon?.(),
     onScene: (s) => p === place && standOn(p, s),
-    onMove: (t) => {
+    // What stands on the ridge goes as the page does.
+    onMove: (k) => {
       const el = p === place && $(p.marks);
-      if (el) el.style.transform = t;
+      if (el) el.style.opacity = k ? String(Math.max(0, 1 - k * 4).toFixed(2)) : '';
     },
   }).catch(() => {});
 }
 
-// Goes to a day of these two weeks. The screen says it first, so the words are there on the way.
 export function walkTo(n) {
   const p = here();
   if (!p) return;
@@ -81,8 +79,8 @@ export function marksOf(now = Date.now()) {
 function standOn(p, s) {
   const el = $(p.marks);
   if (!el) return;
-  if (s.day && !s.live) return el.classList.add('away'); // a still picture only has the nearest ridge right
-  el.style.transformOrigin = `50% ${s.horizon * 100}%`;
+  if (s.day && !s.live) return el.classList.add('away'); // the flat picture only has the nearest ridge right
+  el.classList.toggle('painted', s.live); // the one in yellow is in the picture then
   const now = hourOf(Date.now());
   const k = S.addDays(s.end, -s.day);
   const past = k !== S.todayKey();
@@ -96,17 +94,18 @@ function standOn(p, s) {
   const words = s.width < 700 ? 132 : 176;
   const start = S.parseKey(k).getTime();
   const marks = marksFor(past ? timed(start, start + 864e5) : p.ahead(), { now: past ? s.from : now, from: s.from, to: s.to, room: words / per, tight: 58 / per }).filter((m) => !past || m.words);
-  // Its words stand clear of the land they're over, however it rises beside them.
-  const over = (m) => Math.min(...[0, 0.25, 0.5, 0.75, 1].map((q) => top(Math.min(s.to, m.hour + (m.words ? (q * words) / per : 0))))) - 62;
-  el.innerHTML = `<svg aria-hidden="true" width="${s.width}" height="${s.height}"><path pathLength="1" d="M${points.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L')}"/></svg>
-    ${past ? '' : `<i class="now-dot" style="transform:translate(${x(now).toFixed(1)}px,${top(now).toFixed(1)}px)"><i></i></i>
-    <p class="mark now" style="transform:translate(${Math.max(28, Math.min(s.width - 28, x(now))).toFixed(1)}px,${(top(now) + 16).toFixed(1)}px)"><span>Now</span></p>`}
-    ${(past ? [8, 13, 18, 22] : []).map((h) => `<p class="mark now" aria-hidden="true" style="transform:translate(${x(h).toFixed(1)}px,${s.height - (p.foot ?? 64)}px)"><span>${hhmm(h)}</span></p>`).join('')}
-    <ul aria-label="${past ? 'That day' : 'Still to come today'}">${marks.map((m, i) => `<li class="mark" style="--i:${i};--h:${(top(m.hour) - over(m)).toFixed(0)}px;transform:translate(${x(m.hour).toFixed(1)}px,${over(m).toFixed(1)}px)"><b>${hhmm(m.hour)}</b>${m.words ? `<span style="width:max-content;max-width:${Math.min(220, (marks[i + 1] ? x(marks[i + 1].hour) : s.width) - x(m.hour) - 18).toFixed(0)}px">${esc(m.title)}</span>` : `<span class="sr-only">${esc(m.title)}</span>`}</li>`).join('')}</ul>`;
+  // Each is a small sign on a post, clear of the ridge however it rises beside it.
+  const over = (m) => Math.min(...[0, 0.25, 0.5, 0.75, 1].map((q) => top(Math.min(s.to, m.hour + (m.words ? (q * words) / per : 0))))) - (m.words ? 60 : 38);
+  const flat = s.live ? '' : `<svg aria-hidden="true" width="${s.width}" height="${s.height}"><path pathLength="1" d="M${points.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L')}"/></svg>`;
+  el.innerHTML = `${flat}
+    ${past || s.live ? '' : `<i class="now-dot" style="transform:translate(${x(now).toFixed(1)}px,${top(now).toFixed(1)}px)"><i></i></i>`}
+    ${past ? '' : `<p class="mark now" style="transform:translate(${Math.max(28, Math.min(s.width - 28, x(now))).toFixed(1)}px,${(top(now) + 14).toFixed(1)}px)"><span>Now</span></p>`}
+    ${(past ? [8, 13, 18, 22] : []).map((h) => `<p class="mark now at" aria-hidden="true" style="left:${x(h).toFixed(1)}px"><span>${hhmm(h)}</span></p>`).join('')}
+    <ul aria-label="${past ? 'That day' : 'Still to come today'}">${marks.map((m, i) => `<li class="mark" style="--i:${i};--h:${(top(m.hour) - over(m)).toFixed(0)}px;transform:translate(${x(m.hour).toFixed(1)}px,${over(m).toFixed(1)}px)"><div><b>${hhmm(m.hour)}</b>${m.words ? `<span style="max-width:${Math.min(220, (marks[i + 1] ? x(marks[i + 1].hour) : s.width) - x(m.hour) - 34).toFixed(0)}px">${esc(m.title)}</span>` : `<span class="sr-only">${esc(m.title)}</span>`}</div></li>`).join('')}</ul>`;
   el.classList.remove('away');
   el.classList.toggle('arrive', s.fresh && !still());
   if (s.fresh) p.seen?.(s);
-  if (s.fresh && !still()) run(el, points, past ? 700 : 1100);
+  if (s.fresh && !s.live && !still()) run(el, points, past ? 700 : 1100);
 }
 
 // The line draws itself along the ridge, with the yellow dot at its tip until it stands on Now.
@@ -167,15 +166,6 @@ export function start() {
   try {
     window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', fill);
   } catch {}
-  document.addEventListener('visibilitychange', () => document.hidden || wake());
-  window.addEventListener(
-    'scroll',
-    () => {
-      document.body.classList.toggle('moved', window.scrollY > 24);
-      if (here()) pushIn(Math.min(1, window.scrollY / window.innerHeight)); // the page moves on, and so do you
-    },
-    { passive: true },
-  );
   hand();
 }
 
@@ -206,7 +196,7 @@ function hand() {
         if (Math.round(at) !== place.at()) place.pass(Math.round(at));
       }
     } else if (e.pointerType === 'mouse' && on(e.target)) {
-      lean((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
+      lean((e.clientX / window.innerWidth) * 2 - 1);
       name(isLive() && !busy(e.target) ? under(e) : null, e);
     } else name(null);
   });

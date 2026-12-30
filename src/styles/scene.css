@@ -1,0 +1,151 @@
+/* The painted scene at the top of a page in the Arise look (scene-ui.js, table/scene.ts): the
+   picture stands behind the page's own words, from edge to edge, and ends in ragged paint. Each
+   page says how much room it needs under or beside its words: less where the window is short, so the
+   first real thing on the page always shows under it. */
+
+[data-theme='arise'] body:has(#scene) { overflow-x: clip; }
+[data-theme='arise'] #app:has(> .scene, > .days-top) { max-width: none; padding-top: 0; overflow-x: clip; } /* what slides in from the side never makes a phone's page wider */
+.scene { position: relative; margin: 0 calc(-1 * var(--edge)); padding: calc(max(var(--safe-t), 14px) + 30px) var(--edge) 0; color: var(--words, var(--text)); }
+.scene-stage { position: absolute; inset: 0 0 -24px; overflow: hidden; pointer-events: none; }
+.scene-words { position: relative; }
+[data-theme='arise'] #app .scene h1.display { margin: 0 0 0 -0.045em; font: var(--t-title); letter-spacing: -0.05em; color: inherit; }
+.scene .base { display: inline-block; width: 0; height: 0; } /* where the letters stand */
+.scene :focus-visible { outline: 3px solid currentcolor; outline-offset: 4px; border-radius: 2px; }
+
+/* The List: a shelf with the next things on it. On a laptop the name of the page stands on it too. */
+.scene[data-scene='list'] { padding-bottom: clamp(150px, 40svh - 100px, 226px); margin-bottom: 18px; }
+
+/* The Calendar: the road through the hills, under the words or beside them. */
+.scene[data-scene='calendar'] { padding-top: calc(max(var(--safe-t), 14px) + 6px); padding-bottom: clamp(78px, 44svh - 194px, 178px); margin-bottom: 18px; }
+[data-theme='arise'] #app .scene :is(.cal-here button, .cal-here :is(b, time), .cal-then, #calRemind p, .first-do button:not(.first-go)) { color: inherit; }
+[data-theme='arise'] #app .scene .first-do .first-go { background: var(--words, var(--text)); color: var(--on-words, var(--bg)); }
+[data-theme='arise'] #calFirst:not(:empty) { padding: 0 0 44px; }
+
+/* Days: the last two weeks as hills, as tall as the page can spare. What's on the ridge stands
+   over it, and the hours of a day gone by are on the paper under it. */
+.scene[data-scene='days'] { height: clamp(330px, 100svh - 270px, 74svh); margin-bottom: 26px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.dragging .scene { cursor: grabbing; }
+.scene[data-scene='days'] .scene-words { cursor: auto; }
+[data-theme='arise'] .days-top .first-title { font: var(--t-title); letter-spacing: -0.05em; }
+.days-top .first-why { max-width: 46em; margin-top: 14px; font-size: clamp(1.05rem, 1.35vw, 1.2rem); min-height: 5.4em; }
+.days-top .first-do { margin-top: 16px; }
+.days-top .first-do button:not(.first-go) { color: inherit; }
+.days-top .first-do .first-go { background: var(--words, var(--text)); color: var(--on-words, var(--bg)); }
+.days-top .scene-stage { bottom: -8px; }
+.days-top .first-marks { bottom: -28px; }
+@media (max-width: 959px) and (max-height: 699px) { .scene { padding-top: calc(max(var(--safe-t), 14px) + 8px); } .days-top .first-why { min-height: 4.05em; margin-top: 8px; } .days-top .first-do { margin-top: 8px; } [data-theme='arise'] #app .scene .first-do { margin-top: 12px; } [data-theme='arise'] #app .scene ~ :is(.ls-add, .ls-areas) { margin-bottom: 10px; } }
+@media (max-width: 480px) { .days-top .first-do { gap: 0; } .days-top .first-do button { padding: 0 6px; } .days-top .first-do .first-go { padding: 0 18px; } }
+
+/* Me: your chair, beside the lamp. */
+.scene[data-scene='me'] { padding-bottom: clamp(150px, 56svh - 150px, 272px); margin-bottom: 20px; }
+[data-theme='arise'] #app .scene :is(.me-say, .coach-say, .cal-then) { color: inherit; }
+
+/* Coach: two cups on the table. With words in the chat the picture is a small one over them. */
+.scene[data-scene='coach'] { padding-top: calc(max(var(--safe-t), 14px) + 4px); padding-bottom: clamp(170px, 40svh - 90px, 232px); margin-bottom: 14px; }
+[data-theme='arise'] #app .scene .page-head { display: flex; flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin: 0; padding: 0; }
+[data-theme='arise'] #app .scene .page-head > div:first-child { flex: 0 1 auto; }
+[data-theme='arise'] #app .scene .page-head .kicker { display: block; margin: 0; color: inherit; }
+[data-theme='arise'] #app .scene .page-head h1.display { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-theme='arise'] #app .scene .head-btns { display: flex; gap: 24px; }
+[data-theme='arise'] #app .scene .head-btns .btn { color: inherit; }
+.scene[data-scene='coach'] .coach-say { margin-top: 14px; }
+.scene[data-scene='coach']:not(:has(.coach-say)) { padding-bottom: 196px; }
+
+/* Settings: a small one, so the settings begin at once. */
+.scene[data-scene='settings'] { padding-bottom: 188px; margin-bottom: 6px; }
+[data-theme='arise'] #app:has(> .scene[data-scene='settings'][data-paint='live']) { min-height: calc(100svh + 180px); } /* room to scroll the whole way to paper */
+
+@media (min-width: 960px) {
+  .scene { padding-top: calc(76px + 40px); }
+  .scene[data-scene='list'] { padding-top: 172px; padding-bottom: 82px; margin-bottom: 14px; }
+  [data-theme='arise'] #app .scene[data-scene='list'] ~ .ls-areas { margin-bottom: 18px; }
+  .scene[data-scene='calendar'] { padding-top: calc(76px + 14px); padding-bottom: 60px; margin-bottom: 26px; }
+  [data-theme='arise'] #app .scene .cal-say { font-size: clamp(2.6rem, 4.6vw, 4.2rem); }
+  [data-theme='arise'] #app .scene .cal-say.long { font-size: clamp(2rem, 3.4vw, 3.1rem); }
+  .scene[data-scene='calendar'] .first-do { margin-top: 16px; }
+  .scene[data-scene='calendar'] .scene-words { max-width: min(48vw, 660px); }
+  .scene[data-scene='days'] { height: 78svh; min-height: 480px; padding-top: calc(76px + 34px); margin-bottom: 34px; }
+  .days-top .scene-words { max-width: min(56vw, 800px); }
+  .days-top .first-why { min-height: 2.7em; }
+  .scene[data-scene='me'] { min-height: max(62svh, 430px); padding-bottom: 118px; margin-bottom: 40px; }
+  .scene[data-scene='me'] .scene-words { max-width: min(46vw, 640px); }
+  .scene[data-scene='coach'] { min-height: max(56svh, 400px); padding-top: calc(76px + 18px); padding-bottom: 146px; margin-bottom: 30px; }
+  .scene[data-scene='coach']:not(:has(.coach-say)) { min-height: 340px; }
+  .scene[data-scene='coach'] .coach-say { max-width: 9em; margin-top: 26px; }
+  .scene[data-scene='settings'] { height: 396px; padding-top: calc(76px + 70px); padding-bottom: 0; margin-bottom: 36px; }
+  [data-theme='arise'] #app:has(> .scene[data-scene='settings'][data-paint='live']) { min-height: calc(100svh + 260px); }
+}
+/* A laptop's window is often short: smaller words, higher up, so none lie on the hills, the floor or
+   the cloth. */
+@media (min-width: 960px) and (max-height: 799px) {
+  .scene { padding-top: calc(76px + 16px); }
+  .scene[data-scene='list'] { padding-top: 150px; }
+  .scene[data-scene='days'] { padding-top: calc(76px + 12px); }
+  [data-theme='arise'] #app .days-top .first-title { font-size: 84px; }
+  .days-top .first-why { margin-top: 8px; }
+  .days-top .first-do { margin-top: 8px; }
+  [data-theme='arise'] #app .scene .me-say { font-size: clamp(2.4rem, 4.3vw, 3.9rem); }
+  .scene[data-scene='coach'] { padding-top: calc(76px + 8px); }
+  [data-theme='arise'] #app .scene .coach-say { max-width: min(50vw, 13em); margin-top: 10px; font-size: clamp(2.4rem, 4vw, 3.6rem); }
+}
+@media (max-width: 359px) { [data-theme='arise'] #app .scene[data-scene='calendar'] .first-do { gap: 0; } [data-theme='arise'] #app .scene[data-scene='calendar'] .first-do button { padding: 0 0 0 10px; font-size: 0.95rem; } [data-theme='arise'] #app .scene[data-scene='calendar'] .first-do .first-go { padding: 0 14px; } }
+
+/* The flat pictures (table/flat.ts, and Days' own from land/land.ts). */
+.scene-stage .land { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-theme='arise'] #app .days-top .scene[data-paint='no'] .first-do button:not(.first-go) { padding: 0 14px; border-radius: 3px; background: var(--bg); color: var(--text); } /* the grey hills come up behind it */
+.scene-flat { position: absolute; right: 0; bottom: 0; width: 100%; height: 200px; overflow: visible; }
+.scene:is([data-scene='list'], [data-scene='me'], [data-scene='coach'], [data-scene='settings'])[data-paint='no'] .scene-stage { background: #c3d3c6; }
+.scene[data-scene='calendar'][data-paint='no'] .scene-stage { background: #bcdbe3; }
+.fl-paper { fill: var(--bg); }
+.fl-light { fill: #f0eccd; }
+.fl-bar { fill: none; stroke: #c3d3c6; stroke-width: 7; }
+.fl-board { fill: #b5553d; }
+.fl-edge { fill: #7d2c22; }
+.fl-card { fill: #f3e6d2; stroke: #10222e; stroke-width: 1.5; }
+.fl-next { fill: #eef0ea; stroke: #1f37d6; stroke-width: 1.5; }
+.fl-far { fill: #a9c3cf; }
+.fl-hill { fill: #8dbb87; }
+.fl-road { fill: #f1e8dd; }
+.fl-house { fill: #f6efe2; }
+.fl-roof { fill: #c25a40; }
+.fl-now { fill: #ffc62e; }
+.fl-head { fill: #5b382b; }
+.fl-wood { fill: #a8744a; }
+.fl-skirt { fill: #b9b6b4; }
+.fl-cloth { fill: #2f7476; }
+.fl-dark { fill: #3a4450; }
+.fl-leaf { fill: #3f7d4e; }
+.fl-pot { fill: #c98a34; }
+.fl-red { fill: #9c3436; }
+.fl-stripe { fill: #cfa58c; }
+.fl-blue { fill: #35688f; }
+.fl-key { fill: #a75a34; }
+.fl-strap { fill: none; stroke: #7a4a34; stroke-width: 4; }
+.scene.dark:is([data-scene='list'], [data-scene='me'], [data-scene='coach'], [data-scene='settings'])[data-paint='no'] .scene-stage { background: #26394a; }
+.scene.dark[data-scene='calendar'][data-paint='no'] .scene-stage { background: #1c2c4d; }
+.scene.dark .fl-light { fill: #34516a; }
+.scene.dark .fl-bar { stroke: #26394a; }
+.scene.dark .fl-board { fill: #74281e; }
+.scene.dark .fl-edge { fill: #521a15; }
+.scene.dark .fl-card, .scene.dark .fl-next { fill: #151a21; stroke: #f1f0e7; }
+.scene.dark .fl-next { stroke: #9aa5ff; }
+.scene.dark .fl-far { fill: #22365a; }
+.scene.dark .fl-hill { fill: #1f3d3a; }
+.scene.dark .fl-road { fill: #4b5470; }
+.scene.dark .fl-house { fill: #454c63; }
+.scene.dark .fl-roof { fill: #5c2a22; }
+.scene.dark .fl-wood { fill: #5f4231; }
+.scene.dark .fl-skirt { fill: #4a5560; }
+.scene.dark .fl-pot { fill: #7a5426; }
+.scene.dark .fl-leaf { fill: #28523a; }
+.scene.dark .fl-red { fill: #5f2026; }
+.scene.dark .fl-stripe { fill: #80594f; }
+.scene.dark .fl-cloth { fill: #1f5254; }
+
+/* No room for a picture. */
+@media (max-height: 480px) {
+  .scene-stage { display: none; }
+  .scene, .scene[data-scene] { padding-bottom: 20px; margin-bottom: 0; }
+}
+@media (max-height: 480px) and (min-width: 960px) { .scene, .scene[data-scene] { padding-top: 100px; } }
+@media (prefers-reduced-motion: reduce) { .table-paint { transition: none !important; } }

@@ -7,7 +7,7 @@ import * as L from './life/log';
 import * as S from './store';
 import type { LifeEvent } from './life/types';
 
-const PORT = '5200';
+const PORT = /^52[01]\d$/; // 5200, and the ones beside it when more than one copy is looked at
 const DAY_KEY = 'arise-sample-day';
 
 const forget = (name: string) =>
@@ -18,7 +18,7 @@ const forget = (name: string) =>
 
 // Clears yesterday's sample. True when this start should fill it in.
 export async function fresh(): Promise<boolean> {
-  if (location.port !== PORT) return false;
+  if (!PORT.test(location.port)) return false;
   const now = new Date();
   const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
   if (localStorage.getItem(DAY_KEY) === today) return false;
@@ -30,7 +30,7 @@ export async function fresh(): Promise<boolean> {
 }
 
 export async function fill(): Promise<void> {
-  if (location.port !== PORT || localStorage.getItem('arise-sample-full')) return;
+  if (!PORT.test(location.port) || localStorage.getItem('arise-sample-full')) return;
   localStorage.setItem('arise-look-hint', 'seen');
   localStorage.setItem('arise-version-seen', __APP_VERSION__);
   const key = (n: number) => S.addDays(S.todayKey(), n);

@@ -11,6 +11,8 @@ import * as IMP from './list-import-ui.js';
 import { onFinds } from './list-watch';
 import { saidItems } from './first-ui.js';
 import { moreBox } from './more.js';
+import { painted, showScene } from './scene-ui.js';
+import { hueOf, looksLike, shelved, shelfWords } from './table/objects';
 import { glide } from './motion.js';
 import { closeSheet, esc, icon, openSheet, toast } from './ui.js';
 import { isSystem } from './words';
@@ -71,13 +73,26 @@ function bodyHTML() {
     ${g.finished.length ? moreBox('list', `<ul class="ls-rows">${g.finished.slice(0, 50).map((t) => row(t, undefined, { showArea: !area })).join('')}</ul>`, `Finished (${g.finished.length})`) : ''}`;
 }
 
+// The shelf behind the name of the page: the next few things on the list. What waits to hear is
+// painted, since your part of it is done.
+function shelf() {
+  const g = grouped(S.state.todos), next = nextOf(g.dated) ?? null, open = [...g.dated, ...g.open], sent = (t) => stageOf(t) === 'waiting' || stageOf(t) === 'yes';
+  const things = shelved(open.filter((t) => t.id === next || !sent(t)), [...open.filter((t) => t.id !== next && sent(t)), ...g.waiting], next);
+  return { model: { things: things.map((t) => ({ id: t.id, title: t.title, object: looksLike(t.title), hue: hueOf(t.title), done: t.id !== next && sent(t) })), next }, label: shelfWords(things.map((t) => t.title)) };
+}
+const paintShelf = () => {
+  if (isSystem()) return;
+  const { model, label } = shelf();
+  showScene('list', model, label);
+};
+
 export function renderList(app) {
   picked = null;
   if (area && !items(S.state.todos).some((t) => t.area === area)) area = null;
   const from = (inner) => `<div class="ls-from">${inner}</div>`;
   const finds = `<span id="lsFinds">${IMP.findsLine()}</span>`;
   const file = '<button class="link" type="button" data-act="li-open">Add from a file</button>'; // after the list in the Arise look
-  app.innerHTML = `<header class="page-head"><div><h1 class="display">Your list</h1></div></header>
+  app.innerHTML = `${isSystem() ? '<header class="page-head"><div><h1 class="display">Your list</h1></div></header>' : painted('list', '<h1 class="display" data-title>Your list<i class="base"></i></h1>', shelf().label)}
     <form class="ls-add" data-form="ls-add">
       <label class="sr-only" for="lsIn">Add something to your list</label>
       <input id="lsIn" type="text" maxlength="500" autocomplete="off" enterkeyhint="done" placeholder="Grant by 12 January">
@@ -88,6 +103,7 @@ export function renderList(app) {
     ${isSystem() ? from(finds + file) : from(finds)}
     <div id="lsBody">${bodyHTML()}</div>
     ${isSystem() ? '' : from(file)}`;
+  paintShelf();
 }
 
 // ---------- on Today: what's due in the next two weeks
@@ -119,6 +135,7 @@ export const onListChange = (fn) => listeners.push(fn);
 function repaint() {
   const body = $('#lsBody');
   if (body) glide('#lsBody', 'data-ls', () => (body.innerHTML = bodyHTML()));
+  if (body) paintShelf();
   paintFinds();
   repaintCard();
   listeners.forEach((fn) => fn());
